@@ -66,6 +66,7 @@ const operationLevels = {
 	deleteTaxonomyRecord: "administer",
 	administerApiTokens: "administer",
 	administerAuthorizationGrants: "administer",
+	administerReleaseMonitoring: "administer",
 } as const satisfies Record<string, PermissionLevel>
 
 type ArchiveOperation = keyof typeof operationLevels

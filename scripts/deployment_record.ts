@@ -38,6 +38,13 @@ export function composeVersionAnnotations(record: VersionRecord): { tag: string;
 	return { tag, message: `commit ${record.commit} release ${tag}` }
 }
 
+/**
+ * The variable through which deployWorkerVersion hands the version's message to `cf build`, which
+ * cloudflare.config.ts writes into the text binding ARCHIVE_VERSION_RECORD, so the running Worker
+ * knows the commit and the release it was built from.
+ */
+export const VERSION_RECORD_VARIABLE = "SCHUBLADE_VERSION_RECORD"
+
 const versionMessagePattern = /^commit ([0-9a-f]{40})(?: release (archive-[1-9][0-9]*))?$/
 
 export function parseVersionRecord(message: string | undefined): VersionRecord | undefined {

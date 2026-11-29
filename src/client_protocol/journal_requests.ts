@@ -3,10 +3,12 @@ import { deniedTagsAllExist } from "../archive/document_listing"
 import { isRestrictedScope } from "../authorization/caller_authorization"
 import { apiTokens } from "../database/schema"
 import { sha256Hexadecimal } from "../ingestion/content_identity"
+import { readReleaseStanding } from "../release_monitoring/release_monitoring"
 import { formatJournalCursor, parseJournalCursor, readJournalIdentity, readJournalPage } from "./change_journal"
 import { problem, undefinedParameters } from "./problem_details"
 import type { AuthorizationScope, Caller } from "../authorization/caller_authorization"
 import type { ArchiveDatabase } from "../database/client"
+import type { ReleaseStanding } from "../release_monitoring/release_monitoring"
 import type { JournaledRecord, RecordChange } from "./change_journal"
 
 // This module owns the wire names of GET /api/v1/authorization and GET /api/v1/changes, which
@@ -30,16 +32,34 @@ function scopeDigest(scope: AuthorizationScope): Promise<string> {
 	return sha256Hexadecimal(new TextEncoder().encode(JSON.stringify(canonical)))
 }
 
+/** A creation time holds whole seconds, so its milliseconds are always zero. */
+const wireTime = (time: Date) => time.toISOString().replace(/\.000Z$/, "Z")
+
+/** The newest release is null while the check is off or has not received a list. */
+function wireReleases({ running, monitoring }: ReleaseStanding) {
+	const newest = monitoring.kind === "enabled" ? monitoring.newest : undefined
+	return {
+		running_release: running?.release ?? null,
+		newest_release:
+			newest === undefined
+				? null
+				: { number: newest.number, published_at: wireTime(newest.publishedAt), changes_url: newest.changesUrl },
+	}
+}
+
+/** `versionRecord` is the ARCHIVE_VERSION_RECORD binding, the message of the running Worker version. */
 export async function serveAuthorization(
 	database: ArchiveDatabase,
 	request: Request,
 	caller: ApiTokenCaller,
+	versionRecord: string,
 ): Promise<Response> {
 	const names = undefinedParameters(request, [])
 	if (names !== undefined) return problem(400, `This request takes no parameters, not ${names}`)
-	const [[token], journalIdentifier] = await Promise.all([
+	const [[token], journalIdentifier, releaseStanding] = await Promise.all([
 		database.select({ description: apiTokens.description }).from(apiTokens).where(eq(apiTokens.id, caller.tokenId)),
 		readJournalIdentity(database),
+		readReleaseStanding(database, versionRecord),
 	])
 	if (!token) throw new Error(`The API token ${caller.tokenId} was revoked while its request ran`)
 	return Response.json({
@@ -50,11 +70,9 @@ export async function serveAuthorization(
 			restricted: isRestrictedScope(caller.scope),
 			scope_digest: await scopeDigest(caller.scope),
 		},
+		...wireReleases(releaseStanding),
 	})
 }
-
-/** A creation time holds whole seconds, so its milliseconds are always zero. */
-const wireTime = (time: Date) => time.toISOString().replace(/\.000Z$/, "Z")
 
 function wireRecord(record: JournaledRecord) {
 	switch (record.kind) {

@@ -71,6 +71,13 @@
       "when": 1795305940485,
       "tag": "0009_journal_record_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795976001335,
+      "tag": "0010_record_release_monitoring",
+      "breakpoints": true
     }
   ]
 }

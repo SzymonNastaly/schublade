@@ -18,8 +18,10 @@ import type { ClientRouteMatch } from "./client_paths"
  * so the answer reveals no token. Every answer but a route's success is a problem details
  * document, and no answer may be stored, because each one is for the token that asked.
  */
+type ClientRequestEnvironment = UploadEnvironment & Pick<Env, "ARCHIVE_VERSION_RECORD">
+
 export async function serveClientRequest(
-	environment: UploadEnvironment,
+	environment: ClientRequestEnvironment,
 	request: Request,
 	match: ClientRouteMatch,
 ): Promise<Response> {
@@ -29,7 +31,7 @@ export async function serveClientRequest(
 }
 
 async function answerClientRequest(
-	environment: UploadEnvironment,
+	environment: ClientRequestEnvironment,
 	request: Request,
 	match: ClientRouteMatch,
 ): Promise<Response> {
@@ -50,7 +52,7 @@ async function answerClientRequest(
 	try {
 		switch (route.kind) {
 			case "authorization":
-				return await serveAuthorization(database, request, caller)
+				return await serveAuthorization(database, request, caller, environment.ARCHIVE_VERSION_RECORD)
 			case "changes":
 				return await serveChanges(database, request, caller)
 			case "document_representation":

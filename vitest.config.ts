@@ -30,6 +30,8 @@ export default defineConfig({
 							compatibilityFlags: ["nodejs_compat"],
 							modulesRules: [{ type: "Data", include: ["**/*.pdf"] }],
 							d1Databases: ["DATABASE"],
+							// A build that deployWorkerVersion did not record, as a dev server is.
+							bindings: { ARCHIVE_VERSION_RECORD: "" },
 							r2Buckets: ["DOCUMENT_STORAGE"],
 							kvNamespaces: ["OAUTH_KV"],
 							durableObjects: { ARCHIVE_COORDINATOR: { className: "ArchiveCoordinator", useSQLite: true } },

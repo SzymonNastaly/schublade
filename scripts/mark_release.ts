@@ -1,3 +1,4 @@
+import { recordArchiveRelease } from "./archive_release_list.ts"
 import { runCommand } from "./command_execution.ts"
 import { decideReleaseMarking, describeReleaseMarkingRefusal } from "./deployment_admission.ts"
 import { readDeploymentParameters, requireProvisioned } from "./deployment_parameters.ts"
@@ -28,7 +29,8 @@ async function markRelease(): Promise<void> {
 	})
 	if (marking.kind === "refused") throw new CommandRefused(describeReleaseMarkingRefusal(marking.refusal))
 
-	const tag = releaseTagName(marking.kind === "mark" ? marking.release : marking.release.number)
+	const release = marking.kind === "mark" ? marking.release : marking.release.number
+	const tag = releaseTagName(release)
 	if (marking.kind === "mark") {
 		await runCommand("git", [
 			"tag",
@@ -44,12 +46,20 @@ async function markRelease(): Promise<void> {
 	} else {
 		console.log(`  Tag ${tag}: already on HEAD`)
 	}
-	if (origin.releaseCommits.has(tag)) {
-		console.log(`\norigin holds ${tag} already.`)
-		return
-	}
+	const taggedAt = (await runCommand("git", ["for-each-ref", "--format=%(taggerdate:iso-strict)", `refs/tags/${tag}`]))
+		.standardOutput
+	const recorded = recordArchiveRelease({ number: release, published: new Date(taggedAt.trim()) })
+	console.log(`  Website record: ${recorded ? "added to" : "already in"} public_website/src/archive_releases.json`)
+
+	const steps = [
+		...(origin.releaseCommits.has(tag) ? [] : [`git push origin refs/tags/${tag}`]),
+		...(recorded
+			? [`git commit -m "Record the archive release ${release}" public_website/src/archive_releases.json`]
+			: []),
+		"pnpm --dir public_website run deploy",
+	]
 	console.log(
-		`\n${tag} is not on origin. Push it, with the owner's go, by running:\n  git push origin refs/tags/${tag}`,
+		`\n${origin.releaseCommits.has(tag) ? `origin holds ${tag} already.` : `${tag} is not on origin.`} With the owner's go, publish it to every archive's daily check by running:\n${steps.map((step) => `  ${step}`).join("\n")}`,
 	)
 }
 

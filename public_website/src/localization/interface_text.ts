@@ -130,7 +130,7 @@ const english: InterfaceText = {
 		principles: ["Open source (AGPL-3.0)", "Runs on your own Cloudflare account", "Your documents never reach us"],
 		ownershipHeading: "Open source. Self-hosted. Bring your own everything.",
 		ownershipLead:
-			"Schublade is software, not a service. There is no Schublade account and no Schublade server. You deploy the archive to your own Cloudflare account, and every app talks only to that archive. Your documents never reach us.",
+			"Schublade is software, not a service. There is no Schublade account and no Schublade server. You deploy the archive to your own Cloudflare account, and every app talks only to that archive. Your documents never reach us. Once a day the archive asks schublade.org whether a new release exists, which you can turn off in its Settings.",
 		ownershipItems: [
 			{
 				title: "Your Cloudflare account",
@@ -420,7 +420,7 @@ const german: InterfaceText = {
 		],
 		ownershipHeading: "Open Source. Selbst gehostet. Alles bringst du selbst mit.",
 		ownershipLead:
-			"Schublade ist Software, kein Dienst. Es gibt kein Schublade-Konto und keinen Schublade-Server. Du richtest das Archiv auf deinem eigenen Cloudflare-Konto ein, und jede App spricht nur mit diesem Archiv. Deine Dokumente erreichen uns nie.",
+			"Schublade ist Software, kein Dienst. Es gibt kein Schublade-Konto und keinen Schublade-Server. Du richtest das Archiv auf deinem eigenen Cloudflare-Konto ein, und jede App spricht nur mit diesem Archiv. Deine Dokumente erreichen uns nie. Einmal am Tag fragt das Archiv bei schublade.org nach einer neuen Version, was du in seinen Einstellungen ausschalten kannst.",
 		ownershipItems: [
 			{
 				title: "Dein Cloudflare-Konto",

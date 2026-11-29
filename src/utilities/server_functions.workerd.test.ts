@@ -27,10 +27,12 @@ const {
 	retrieveDocumentStatuses,
 	retrieveFailedDocumentCount,
 	retrieveFailedDocuments,
+	retrieveReleaseStanding,
 	revokeAuthorizedClientRecord,
 	submitDocumentDeletion,
 	submitDocumentIngestionRetry,
 	submitDocumentRevision,
+	submitReleaseMonitoring,
 	submitTaxonomyDeletion,
 	submitTaxonomyMerge,
 	submitTaxonomyRename,
@@ -77,6 +79,7 @@ test("each server function of the failed documents and the document page refuses
 		retrieveFailedDocumentCount: [retrieveFailedDocumentCount, token("ingest"), token("read"), undefined],
 		retrieveDocument: [retrieveDocument, token("ingest"), token("read"), { documentId }],
 		retrieveDocumentStatuses: [retrieveDocumentStatuses, token("ingest"), token("read"), { documentIds: [documentId] }],
+		retrieveReleaseStanding: [retrieveReleaseStanding, token("ingest"), token("read"), undefined],
 		submitDocumentRevision: [submitDocumentRevision, token("read"), token("modify"), { documentId }],
 		submitDocumentIngestionRetry: [submitDocumentIngestionRetry, token("read"), token("modify"), { documentId }],
 		submitTaxonomyRename: [submitTaxonomyRename, token("read"), token("modify"), { ...record, name: "Werkhof" }],
@@ -95,6 +98,7 @@ test("each server function of the failed documents and the document page refuses
 			{ kind: "member_session" },
 			{ grantId: recordId },
 		],
+		submitReleaseMonitoring: [submitReleaseMonitoring, token("modify"), { kind: "member_session" }, { enabled: false }],
 	} as const
 
 	const outcomes: Record<string, { below: unknown; at: unknown }> = {}
@@ -110,6 +114,14 @@ test("each server function of the failed documents and the document page refuses
 		retrieveFailedDocumentCount: { below: "This action requires the read permission", at: 0 },
 		retrieveDocument: { below: "This action requires the read permission", at: null },
 		retrieveDocumentStatuses: { below: "This action requires the read permission", at: [] },
+		retrieveReleaseStanding: {
+			below: "This action requires the read permission",
+			at: {
+				running: undefined,
+				monitoring: { kind: "enabled", newest: undefined, checkedAt: undefined },
+				available: undefined,
+			},
+		},
 		submitDocumentRevision: {
 			below: "This action requires the modify permission",
 			at: `Document ${documentId} does not exist`,
@@ -130,6 +142,7 @@ test("each server function of the failed documents and the document page refuses
 		submitTaxonomyDeletion: { below: "This action requires the administer permission", at: undefined },
 		listAuthorizedClientRecords: { below: "This action requires the administer permission", at: [] },
 		revokeAuthorizedClientRecord: { below: "This action requires the administer permission", at: undefined },
+		submitReleaseMonitoring: { below: "This action requires the administer permission", at: undefined },
 	})
 })
 

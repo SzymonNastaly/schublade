@@ -234,6 +234,27 @@ export const changeJournalIdentity = sqliteTable(
 )
 
 /**
+ * The one row holds the daily check for new archive releases: whether it runs, which release
+ * https://schublade.org/archive/releases.json named newest at its last answer, and when the check
+ * last asked. Without the row the check runs and knows no release. Turning the check off clears
+ * what it knew.
+ */
+export const releaseMonitoring = sqliteTable(
+	"release_monitoring",
+	{
+		singleRow: integer("single_row").primaryKey(),
+		monitoringEnabled: integer("monitoring_enabled", { mode: "boolean" }).notNull(),
+		// The three newest release columns are null together, until a list answers.
+		newestReleaseNumber: integer("newest_release_number"),
+		newestReleasePublishedAt: integer("newest_release_published_at", { mode: "timestamp" }),
+		newestReleaseChangesUrl: text("newest_release_changes_url"),
+		// The scheduled time of the last request, answered or not, so a failed check waits a day too.
+		checkedAt: integer("checked_at", { mode: "timestamp" }),
+	},
+	(table) => [check("release_monitoring_single_row_check", sql`${table.singleRow} = 1`)],
+)
+
+/**
  * The tables whose rows a client copies, each with the kind of record a row belongs to. A tag link
  * and an extracted field belong to their document. `change_journal.workerd.test.ts` fails when a
  * table of the database is in neither this list nor the next one, or when a journaled table lacks
@@ -249,13 +270,17 @@ export const journaledTables = {
 	tags: "tag",
 } as const satisfies Record<string, JournaledRecordKind>
 
-/** The tables no client copies: what the archive keeps about contents, credentials, and the journal itself. */
+/**
+ * The tables no client copies: what the archive keeps about contents, credentials, the journal
+ * itself, and the release check.
+ */
 export const tablesNotReplicated = [
 	"contents",
 	"api_tokens",
 	"authorization_grants",
 	"change_journal",
 	"change_journal_identity",
+	"release_monitoring",
 ] as const
 
 // Insert schemas parse input that crosses a boundary. Each omits the identifier and the

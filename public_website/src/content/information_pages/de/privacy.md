@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzerklärung"
 description: "Die Schublade-Apps erheben keine Daten für ihren Entwickler: kein Konto, keine Analyse, kein Tracking. Deine Dokumente gehen nur in dein eigenes Archiv."
-updatedOn: 2026-11-24
+updatedOn: 2026-11-29
 ---
 
 Diese Erklärung gilt für die Schublade-Apps für iPhone und Mac, für das Schublade-Archiv, das du selbst betreibst, und für diese Website.
@@ -27,7 +27,7 @@ Die Apps sprechen nur mit dem Archiv, mit dem du sie verbindest. Das ist dein ei
 
 ## Dein Archiv
 
-Du richtest das Archiv in deinem eigenen Cloudflare-Konto ein, und es gehört dir. Du bestimmst, was hineinkommt und wer sich anmelden darf. Cloudflare betreibt es als dein Anbieter, nach deinem Vertrag mit Cloudflare. Der Entwickler von Schublade hat keinen Zugriff auf dein Archiv und erhält keine Daten daraus.
+Du richtest das Archiv in deinem eigenen Cloudflare-Konto ein, und es gehört dir. Du bestimmst, was hineinkommt und wer sich anmelden darf. Cloudflare betreibt es als dein Anbieter, nach deinem Vertrag mit Cloudflare. Der Entwickler von Schublade hat keinen Zugriff auf dein Archiv und erhält weder seine Dokumente noch seine Einträge. Einmal am Tag fragt das Archiv bei schublade.org, ob es eine neue Version gibt. Diese Anfrage enthält nichts über das Archiv oder seine Dokumente, aber Cloudflare fügt jeder Anfrage eines Workers die Domain hinzu, unter der das Archiv läuft. Diese Website kann daher die Domain und die Uhrzeit sehen. Du kannst die Prüfung in den Einstellungen des Archivs (Settings) ausschalten, dann sendet das Archiv keine solche Anfrage.
 
 ## Diese Website
 

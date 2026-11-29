@@ -830,6 +830,7 @@ impl ArchiveReader for ScriptedArchive {
             permission_level: archive.permission_level,
             restricted: archive.scope.is_restricted(),
             scope_digest: archive.scope.digest(),
+            releases: archive_access::ArchiveReleases::default(),
         })
     }
 

@@ -8,7 +8,7 @@ const destination =
 
 /** The sections and the upload, within reach of a thumb. It sets no z-index, so a dialog covers it. */
 export function PhoneNavigationBar() {
-	const failedDocumentCount = useLoaderData({ from: "__root__" })
+	const { failedDocumentCount } = useLoaderData({ from: "__root__" })
 	const section = useRouterState({ select: (state) => archiveSectionOfPath(state.location.pathname) })
 	return (
 		<nav

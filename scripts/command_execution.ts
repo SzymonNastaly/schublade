@@ -9,10 +9,20 @@ function describeCommand(executable: string, commandArguments: Array<string>): s
 	return [basename(executable), ...commandArguments].join(" ")
 }
 
+/** Variables a command receives beside those of this process. */
+type AddedEnvironment = Record<string, string>
+
 /** Runs a command with its output captured, and resolves with its exit code whatever it is. */
-export function runCommandForExitCode(executable: string, commandArguments: Array<string>) {
+export function runCommandForExitCode(
+	executable: string,
+	commandArguments: Array<string>,
+	addedEnvironment: AddedEnvironment = {},
+) {
 	return new Promise<{ exitCode: number | null; standardOutput: string; standardError: string }>((resolve, reject) => {
-		const child = spawn(executable, commandArguments, { stdio: ["ignore", "pipe", "pipe"] })
+		const child = spawn(executable, commandArguments, {
+			stdio: ["ignore", "pipe", "pipe"],
+			env: { ...process.env, ...addedEnvironment },
+		})
 		let standardOutput = ""
 		let standardError = ""
 		child.stdout.on("data", (chunk: Buffer) => (standardOutput += chunk.toString()))
@@ -22,8 +32,16 @@ export function runCommandForExitCode(executable: string, commandArguments: Arra
 	})
 }
 
-export async function runCommand(executable: string, commandArguments: Array<string>) {
-	const { exitCode, standardOutput, standardError } = await runCommandForExitCode(executable, commandArguments)
+export async function runCommand(
+	executable: string,
+	commandArguments: Array<string>,
+	addedEnvironment: AddedEnvironment = {},
+) {
+	const { exitCode, standardOutput, standardError } = await runCommandForExitCode(
+		executable,
+		commandArguments,
+		addedEnvironment,
+	)
 	if (exitCode === 0) return { standardOutput, standardError }
 	const output = `${standardOutput}\n${standardError}`.trim().split("\n").slice(-40).join("\n")
 	throw new Error(`\`${describeCommand(executable, commandArguments)}\` exited with ${exitCode}:\n${output}`)
@@ -40,8 +58,8 @@ export function runCommandInTerminal(executable: string, commandArguments: Array
 	})
 }
 
-export function runCloudflare(commandArguments: Array<string>) {
-	return runCommand(cloudflareExecutable, commandArguments)
+export function runCloudflare(commandArguments: Array<string>, addedEnvironment: AddedEnvironment = {}) {
+	return runCommand(cloudflareExecutable, commandArguments, addedEnvironment)
 }
 
 export function runCloudflareInTerminal(commandArguments: Array<string>) {

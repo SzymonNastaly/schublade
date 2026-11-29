@@ -73,6 +73,7 @@ test("the migrations turn an archive written under the first schema into the cur
 			"0007_index_original_digests.sql",
 			"0008_record_change_journal.sql",
 			"0009_journal_record_changes.sql",
+			"0010_record_release_monitoring.sql",
 		],
 		categories: [
 			{

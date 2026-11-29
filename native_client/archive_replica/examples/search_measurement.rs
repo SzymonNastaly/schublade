@@ -333,6 +333,7 @@ fn main() {
                 permission_level: PermissionLevel::Read,
                 restricted: false,
                 scope_digest: "0".repeat(64),
+                releases: archive_access::ArchiveReleases::default(),
             },
             "measurement",
         )

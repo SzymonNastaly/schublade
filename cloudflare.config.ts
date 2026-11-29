@@ -4,6 +4,7 @@ import {
 	readDevelopmentParameters,
 	requireProvisioned,
 } from "./scripts/deployment_parameters.ts"
+import { VERSION_RECORD_VARIABLE, parseVersionRecord } from "./scripts/deployment_record.ts"
 import type {
 	DeploymentParameters,
 	DevelopmentParameters,
@@ -84,6 +85,19 @@ function resourceBindings(target: ConfigurationTarget) {
 	}
 }
 
+/**
+ * The message of the Worker version, which deployWorkerVersion hands to `cf build`, so the archive
+ * knows which release it runs. A local mode and a build without it record nothing.
+ */
+function versionRecord(target: ConfigurationTarget): string {
+	const message = process.env[VERSION_RECORD_VARIABLE]
+	if (target.kind === "local" || message === undefined) return ""
+	if (parseVersionRecord(message) === undefined) {
+		throw new Error(`${VERSION_RECORD_VARIABLE} holds no version record: ${JSON.stringify(message)}`)
+	}
+	return message
+}
+
 // A custom hostname replaces workers.dev only in deployments. pnpm run provision extends the Access
 // application to the custom hostname before the deployment that moves the route.
 function hosting(target: ConfigurationTarget) {
@@ -106,8 +120,8 @@ export default defineConfig(({ mode }) => {
 			previewUrls: false,
 			...hosting(target),
 			// Indexes archived documents that AI Search lacks, such as those archived before the
-			// workflow indexed documents or whose index step failed. Local development does not
-			// run Cron Triggers.
+			// workflow indexed documents or whose index step failed, and checks once a day for a new
+			// archive release. Local development does not run Cron Triggers.
 			triggers: [
 				triggers.scheduled({ schedule: "*/15 * * * *" }),
 				// `cf deploy` creates and updates the Email Routing rule that sends this address to the
@@ -141,6 +155,7 @@ export default defineConfig(({ mode }) => {
 				DESCRIPTION_MODEL: bindings.text(parameters.descriptionModel ?? "@cf/google/gemma-4-26b-a4b-it"),
 				CLASSIFICATION_MODEL: bindings.text(parameters.classificationModel ?? "@cf/cloudflare/clairic-flash"),
 				PERSON_ASSIGNMENT_MODEL: bindings.text(parameters.personAssignmentModel ?? "@cf/cloudflare/clef-flash"),
+				ARCHIVE_VERSION_RECORD: bindings.text(versionRecord(target)),
 			},
 		},
 	}

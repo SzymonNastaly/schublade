@@ -982,6 +982,7 @@ impl ArchiveReader for RepeatingCursorReader {
             permission_level: PermissionLevel::Read,
             restricted: false,
             scope_digest: archive_access::UNRESTRICTED_SCOPE_DIGEST.to_owned(),
+            releases: archive_access::ArchiveReleases::default(),
         })
     }
 

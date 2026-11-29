@@ -1,7 +1,7 @@
 ---
 title: "Privacy policy"
 description: "Schublade's apps collect no data for their developer: no account, analytics, tracking, or ads. Your documents go only to the archive you run yourself."
-updatedOn: 2026-11-24
+updatedOn: 2026-11-29
 ---
 
 This policy covers the Schublade apps for iPhone and Mac, the Schublade archive you deploy yourself, and this website.
@@ -27,7 +27,7 @@ The apps talk only to the archive you connect them to. That archive is your own 
 
 ## Your archive
 
-You deploy the archive on your own Cloudflare account, and it belongs to you. You decide what goes into it and who may sign in. Cloudflare runs it as your provider, under your agreement with Cloudflare. The developer of Schublade has no access to your archive and receives no data from it.
+You deploy the archive on your own Cloudflare account, and it belongs to you. You decide what goes into it and who may sign in. Cloudflare runs it as your provider, under your agreement with Cloudflare. The developer of Schublade has no access to your archive and receives none of its documents or records. Once a day the archive asks schublade.org whether a new release exists. That request carries nothing about the archive or its documents, but Cloudflare adds the domain the archive runs under to every request a Worker sends, so this website can see that domain and the time. You can turn the check off in the archive's Settings, and the archive then sends no such request.
 
 ## This website
 

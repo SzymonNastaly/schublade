@@ -19,6 +19,7 @@ import {
 	tags,
 } from "../database/schema"
 import { contentObjectKey, submittedThumbnailObjectKey } from "../ingestion/source_file"
+import { checkReleasesOnSchedule } from "../release_monitoring/release_monitoring"
 import { createRequestDispatcher } from "../request_dispatch"
 import type { AuthorizationScope } from "../authorization/caller_authorization"
 
@@ -46,6 +47,7 @@ const environment = {
 	...env,
 	ACCESS_TEAM_DOMAIN: "archive-test.cloudflareaccess.com",
 	ACCESS_AUD: "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2",
+	ARCHIVE_VERSION_RECORD: "commit 164e08f3a9c2d7b1e5f04a6c8d2b9e7f1a3c5d08 release archive-4",
 }
 const database = connectDatabase(env.DATABASE)
 const tokens = { unrestricted: "", invoicesOnly: "", fourLists: "" }
@@ -176,6 +178,19 @@ beforeAll(async () => {
 	await env.DOCUMENT_STORAGE.put(contentObjectKey(note), "# Note", {
 		httpMetadata: { contentType: "text/markdown; charset=utf-8" },
 	})
+	await checkReleasesOnSchedule(database, new Date("2026-12-04T09:00:00Z"), () =>
+		Promise.resolve(
+			Response.json({
+				releases: [
+					{
+						number: 5,
+						published_at: "2026-12-03T10:15:00Z",
+						changes_url: "https://github.com/SzymonNastaly/schublade/compare/archive-4...archive-5",
+					},
+				],
+			}),
+		),
+	)
 	tokens.unrestricted = (await issueApiToken(database, { description: "MacBook of Jonas", level: "read" })).token
 	tokens.invoicesOnly = await issueScopedToken("Tax adviser", { level: "read", allowedCategories: [invoice] })
 	tokens.fourLists = await issueScopedToken("Auditor", {

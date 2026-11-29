@@ -1,6 +1,8 @@
 import handler from "@tanstack/react-start/server-entry"
 import { startWaitingMailRendering } from "./ingestion/document_ingestion"
 import { receiveInboundMail } from "./ingestion/inbound_mail"
+import { connectDatabase } from "./database/client"
+import { checkReleasesOnSchedule } from "./release_monitoring/release_monitoring"
 import { createRequestDispatcher } from "./request_dispatch"
 import { indexMissingDocumentsOnSchedule } from "./search/document_indexing"
 import type { Caller } from "./authorization/caller_authorization"
@@ -28,11 +30,15 @@ export default {
 	fetch: (request, environment, context) => dispatchRequest(request, environment, context),
 	// Only the Cron Trigger in cloudflare.config.ts invokes this handler. No request reaches it,
 	// so no Access assertion applies.
-	scheduled: async (_controller, environment) => {
+	scheduled: async (controller, environment) => {
 		// Each task logs its own failure instead of rejecting, so one failure does not end the run before the others finish.
 		const tasks: Array<[string, Promise<void>]> = [
 			["search indexing", indexMissingDocumentsOnSchedule(environment)],
 			["mail rendering", startWaitingMailRendering(environment)],
+			[
+				"release check",
+				checkReleasesOnSchedule(connectDatabase(environment.DATABASE), new Date(controller.scheduledTime)),
+			],
 		]
 		await Promise.all(
 			tasks.map(([name, task]) => task.catch((error: unknown) => console.error(`Scheduled ${name} failed`, error))),

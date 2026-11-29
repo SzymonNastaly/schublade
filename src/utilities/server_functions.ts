@@ -18,6 +18,7 @@ import { database } from "../database/client"
 import { retryDocumentIngestion } from "../ingestion/document_ingestion"
 import { MAXIMUM_DOCUMENTS_PER_STATUS_REQUEST } from "../ingestion/document_lifecycle"
 import { listAuthorizedClients, revokeAuthorizedClient } from "../model_context_protocol/authorization_grants"
+import { readReleaseStanding, setReleaseMonitoring } from "../release_monitoring/release_monitoring"
 import { searchCriteriaSchema } from "../search/search_criteria"
 import { searchDocuments } from "../search/document_search"
 
@@ -76,6 +77,18 @@ export const revokeAuthorizedClientRecord = createServerFn({ method: "POST" })
 	.handler(({ context, data }) => {
 		authorizeOperation(context, "administerAuthorizationGrants")
 		return revokeAuthorizedClient(database, data.grantId)
+	})
+
+export const retrieveReleaseStanding = createServerFn({ method: "GET" }).handler(({ context }) => {
+	authorizeOperation(context, "readArchive")
+	return readReleaseStanding(database, env.ARCHIVE_VERSION_RECORD)
+})
+
+export const submitReleaseMonitoring = createServerFn({ method: "POST" })
+	.validator(z.strictObject({ enabled: z.boolean() }))
+	.handler(({ context, data }) => {
+		authorizeOperation(context, "administerReleaseMonitoring")
+		return setReleaseMonitoring(database, data.enabled)
 	})
 
 export const retrieveFailedDocuments = createServerFn({ method: "GET" }).handler(({ context }) => {

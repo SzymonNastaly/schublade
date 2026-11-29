@@ -12,6 +12,7 @@ import { decideDeployment, describeDeploymentRefusal } from "./deployment_admiss
 import { readDeploymentParameters, requireProvisioned } from "./deployment_parameters.ts"
 import {
 	RELEASE_TAG_LISTING_FORMAT,
+	VERSION_RECORD_VARIABLE,
 	composeVersionAnnotations,
 	describeVersionRecord,
 	parseCommitIdentifier,
@@ -200,30 +201,36 @@ export async function deployWorkerVersion(options: {
 		deploymentAdmission: parameters.deploymentAdmission ?? "main_branch_commits",
 	})
 	const { tag, message } = composeVersionAnnotations(plan.record)
+	const versionRecordEnvironment = { [VERSION_RECORD_VARIABLE]: message }
 	console.log(`  Commit: ${describeVersionRecord(plan.record)}, admitted (${admission})`)
 	console.log(`  Live version: ${describeLiveDeployment(plan.replaces)}`)
 
 	if (options.dryRun) {
 		const { pending } = await applyPendingMigrations(databaseIdentifier, { dryRun: true })
 		console.log(`  D1 migrations: ${pending} pending, none applied`)
-		const { standardOutput, standardError } = await runCloudflare(["deploy", "--dry-run"])
+		const { standardOutput, standardError } = await runCloudflare(["deploy", "--dry-run"], versionRecordEnvironment)
 		console.log(`  Dry run of cf deploy: passed\n${`${standardOutput}\n${standardError}`.trim()}`)
 		console.log(`  Worker version: not uploaded; it would record tag ${tag} and message "${message}"`)
 		return { plan, hostname, commandOutput: "" }
 	}
 
-	await runCloudflare(["build"])
+	await runCloudflare(["build"], versionRecordEnvironment)
 	const built = await readWorkingTree()
 	if (built.headCommit !== plan.record.commit || built.modifiedPaths.length > 0) {
 		throw new Error(
 			`The checkout moved during the build: HEAD is ${built.headCommit.slice(0, 7)} with ${built.modifiedPaths.length} modified paths. Nothing was migrated or uploaded.`,
 		)
 	}
-	const builtWorkerName = z
-		.object({ name: z.string() })
-		.parse(JSON.parse(readFileSync(BUILT_WORKER_CONFIGURATION, "utf8"))).name
-	if (builtWorkerName !== workerName)
-		throw new Error(`The build names the Worker ${builtWorkerName}, not ${workerName}.`)
+	const builtConfiguration = z
+		.object({ name: z.string(), env: z.object({ ARCHIVE_VERSION_RECORD: z.object({ value: z.string() }) }) })
+		.parse(JSON.parse(readFileSync(BUILT_WORKER_CONFIGURATION, "utf8")))
+	if (builtConfiguration.name !== workerName)
+		throw new Error(`The build names the Worker ${builtConfiguration.name}, not ${workerName}.`)
+	if (builtConfiguration.env.ARCHIVE_VERSION_RECORD.value !== message) {
+		throw new Error(
+			`The build records "${builtConfiguration.env.ARCHIVE_VERSION_RECORD.value}" as its version, not "${message}". Nothing was migrated or uploaded.`,
+		)
+	}
 	console.log("  Build: built")
 
 	const { pending } = await applyPendingMigrations(databaseIdentifier, { dryRun: false })

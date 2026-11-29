@@ -8,8 +8,8 @@ use std::thread;
 use std::time::Duration;
 
 use archive_access::{
-    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveToken, ContentDigest, DocumentIdentifier,
-    PermissionLevel, Timestamp,
+    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveReleases, ArchiveToken, ContentDigest,
+    DocumentIdentifier, PermissionLevel, PublishedRelease, Timestamp,
 };
 use archive_replica::replica_records::{
     CalendarDate, CategoryIdentifier, CategoryRecord, DocumentCondition, DocumentRecord, ExtractedField, FailureReason,
@@ -58,6 +58,14 @@ fn the_reader_parses_the_fixtures_into_the_records_they_hold() {
             permission_level: PermissionLevel::Read,
             restricted: false,
             scope_digest: "6cd8cec706fa11110d83fb46f97df1f9be43b4c570f3390e7c7f6a5173f595e6".to_owned(),
+            releases: ArchiveReleases {
+                running: Some(4),
+                newest: Some(PublishedRelease {
+                    number: 5,
+                    published_at: "2026-12-03T10:15:00Z".to_owned(),
+                    changes_url: "https://github.com/SzymonNastaly/schublade/compare/archive-4...archive-5".to_owned(),
+                }),
+            },
         })
     );
     let unclassified = |identifier: &str,

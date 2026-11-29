@@ -78,9 +78,21 @@ function UtilityLink({
 	)
 }
 
+/** The dot beside Settings while a newer archive release is available. */
+function ReleaseAvailableMark() {
+	const { releaseStanding } = useLoaderData({ from: "__root__" })
+	if (releaseStanding.available === undefined) return null
+	return (
+		<>
+			<span aria-hidden className="size-2 rounded-full bg-settings" />
+			<span className="sr-only">, a new archive release is available</span>
+		</>
+	)
+}
+
 /** Failed documents and Settings, small at the top right, as the archive matters more than either. */
 function UtilityLinks({ section }: { section: ArchiveSection }) {
-	const failedDocumentCount = useLoaderData({ from: "__root__" })
+	const { failedDocumentCount } = useLoaderData({ from: "__root__" })
 	return (
 		<nav
 			aria-label="Failed documents and settings"
@@ -103,6 +115,7 @@ function UtilityLinks({ section }: { section: ArchiveSection }) {
 			)}
 			<UtilityLink to="/settings" current={section === "settings"}>
 				Settings
+				<ReleaseAvailableMark />
 			</UtilityLink>
 		</nav>
 	)
@@ -119,11 +132,14 @@ function ApplicationHeader({ section }: { section: ArchiveSection }) {
 				<UtilityLinks section={section} />
 				<Link
 					to="/settings"
-					aria-label="Settings"
 					aria-current={section === "settings" ? "page" : undefined}
-					className={`flex size-11 items-center justify-center rounded-list text-on-header md:hidden ${section === "settings" ? "bg-on-header/18" : ""}`}
+					className={`relative flex size-11 items-center justify-center rounded-list text-on-header md:hidden ${section === "settings" ? "bg-on-header/18" : ""}`}
 				>
 					<SettingsGlyph />
+					<span className="sr-only">Settings</span>
+					<span className="absolute top-2 right-2 flex">
+						<ReleaseAvailableMark />
+					</span>
 				</Link>
 			</div>
 		</header>

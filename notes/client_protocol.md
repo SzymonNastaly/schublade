@@ -94,6 +94,12 @@ Authorization: Bearer schublade_…
 		"permission_level": "read",
 		"restricted": false,
 		"scope_digest": "6cd8cec706fa11110d83fb46f97df1f9be43b4c570f3390e7c7f6a5173f595e6"
+	},
+	"running_release": 4,
+	"newest_release": {
+		"number": 5,
+		"published_at": "2026-12-03T10:15:00Z",
+		"changes_url": "https://github.com/SzymonNastaly/schublade/compare/archive-4...archive-5"
 	}
 }
 ```
@@ -105,8 +111,15 @@ Authorization: Bearer schublade_…
 | `token.permission_level`   | string  | `ingest`, `read`, `modify`, or `administer`, in ascending order                                                        |
 | `token.restricted`         | boolean | True when the token's scope holds any of `allowedCategories`, `allowedTags`, `deniedTags`, or `allowedSenders`          |
 | `token.scope_digest`       | string  | The SHA-256, as 64 lowercase hexadecimal digits, of what the token may see                                             |
+| `running_release`          | integer or null | The `n` of the `archive-<n>` the archive runs, null for a version that is no release, such as a commit on `main` or a bare `cf deploy` |
+| `newest_release`           | object or null  | The newest release that the archive's daily check read from `https://schublade.org/archive/releases.json`, null while the check is off in Settings or has received no list |
+| `newest_release.number`        | integer | The `n` of `archive-<n>`                                                                                        |
+| `newest_release.published_at`  | string  | When the release was marked, RFC 3339 in whole seconds                                                          |
+| `newest_release.changes_url`   | string  | An `https` page of what changed since the release before it                                                     |
 
 `scope_digest` is the SHA-256 of the JSON text of an array of the four lists in the order `allowedCategories`, `allowedTags`, `deniedTags`, `allowedSenders`. Each list is deduplicated and sorted, and an absent list is `null`. The level takes no part. An unrestricted token's digest is the digest of `[null,null,null,null]`, which is `6cd8cec706fa11110d83fb46f97df1f9be43b4c570f3390e7c7f6a5173f595e6`. Two tokens with equal digests see the same records, so a client keeps its copy when a person replaces one with the other.
+
+A client offers an update only when `running_release` is a number below `newest_release.number`, as `ArchiveReleases::available` in `native_client/archive_access/src/archive_authorization.rs` decides. A version that is no release may already hold the newest release, so it is never told to update. An archive older than the release check answers neither member, and a client reads both as null. The two members change from day to day, so a client never compares them to decide whether it mirrors the same archive.
 
 ## GET /api/v1/changes
 
@@ -322,7 +335,7 @@ Nothing in the Worker's TypeScript writes the journal. `pnpm run provision`, whi
 
 ### The lists in the schema
 
-`src/database/schema.ts` holds `journaledTables`, which maps each of the seven tables to its record kind, and `tablesNotReplicated`: `contents`, `api_tokens`, `authorization_grants`, `change_journal`, and `change_journal_identity`. `change_journal.workerd.test.ts` applies every migration, reads `sqlite_master`, and fails when a table of the database is in neither list, or when a journaled table lacks one of its three triggers. A migration that recreates a table drops its triggers without a word, and that migration must create them again.
+`src/database/schema.ts` holds `journaledTables`, which maps each of the seven tables to its record kind, and `tablesNotReplicated`: `contents`, `api_tokens`, `authorization_grants`, `change_journal`, `change_journal_identity`, and `release_monitoring`. `change_journal.workerd.test.ts` applies every migration, reads `sqlite_master`, and fails when a table of the database is in neither list, or when a journaled table lacks one of its three triggers. A migration that recreates a table drops its triggers without a word, and that migration must create them again.
 
 ### Reading a page
 
