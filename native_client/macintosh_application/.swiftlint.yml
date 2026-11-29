@@ -10,6 +10,9 @@ included:
   - ../library_presentation_tests
   - ../document_reading
   - ../document_reading_tests
+  - ../document_embedding
+  - ../document_embedding_tests
+  - embedding_measurement
 excluded:
   - build
   - generated_bindings

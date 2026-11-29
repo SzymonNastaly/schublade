@@ -11,6 +11,10 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1
+  # Its Tokenizers product reads multilingual-e5-small's SentencePiece Unigram tokenizer for DocumentEmbedding.
+  Transformers:
+    url: https://github.com/huggingface/swift-transformers
+    exactVersion: 1.4.0
 configFiles:
   Debug: configuration/signing.xcconfig
   Release: configuration/signing.xcconfig
@@ -82,6 +86,21 @@ targets:
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+  # Foundation, CoreML, and the Tokenizers product only: multilingual-e5-small in Core ML.
+  DocumentEmbedding:
+    type: library.static
+    platform: macOS
+    sources: [../document_embedding]
+    dependencies:
+      - package: Transformers
+        product: Tokenizers
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        # Hub, which Tokenizers imports, imports the C module yyjson. Xcode hands its module map to package
+        # targets only, so the module scan of this target names it.
+        OTHER_SWIFT_FLAGS: -Xcc -fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/yyjson.modulemap
 
   ApplicationPresentation:
     type: library.static
@@ -163,9 +182,17 @@ targets:
   ApplicationPresentationTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [application_presentation_tests, ../library_presentation_tests, ../document_reading_tests]
+    sources:
+      - application_presentation_tests
+      - ../library_presentation_tests
+      - ../document_reading_tests
+      - path: ../document_embedding_tests
+        excludes: ["*.json"]
     dependencies:
       - target: DocumentReading
+      - target: DocumentEmbedding
+      - package: Transformers
+        product: Tokenizers
       - target: ApplicationPresentation
       - target: LibraryPresentation
       - target: ApplicationBindings
@@ -211,6 +238,22 @@ targets:
           -lapplication_bindings -framework Security -framework CoreFoundation -framework CoreServices -liconv
           -Wl,-fatal_warnings
 
+  # Times DocumentEmbedding on each kind of compute unit; see embedding_measurement/main.swift.
+  EmbeddingMeasurement:
+    type: tool
+    platform: macOS
+    sources: [embedding_measurement]
+    dependencies:
+      - target: DocumentEmbedding
+      - package: Transformers
+        product: Tokenizers
+    settings:
+      base:
+        PRODUCT_NAME: EmbeddingMeasurement
+        # MLComputePlan, which reports where each operation runs, needs macOS 14.4; the tool runs on the build Mac.
+        MACOSX_DEPLOYMENT_TARGET: "14.4"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
 schemes:
   Schublade:
     build:
@@ -218,6 +261,7 @@ schemes:
         ApplicationPresentation: all
         Schublade: all
         InterfaceRenderer: all
+        EmbeddingMeasurement: all
         ApplicationPresentationTests: [test]
         ApplicationEndToEndTests: [test]
     test:

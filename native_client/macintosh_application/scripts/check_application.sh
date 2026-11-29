@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 
 # The shared library sources sit beside this directory, so the configuration is named.
 swiftformat --lint --quiet --config .swiftformat . ../library_presentation ../library_presentation_tests \
-	../document_reading ../document_reading_tests
+	../document_reading ../document_reading_tests ../document_embedding ../document_embedding_tests
 swiftlint lint --strict --quiet
 interface_builder_files="$(find . -path ./build -prune -o \( -name "*.xib" -o -name "*.storyboard" \) -print)"
 if [ -n "$interface_builder_files" ]; then
