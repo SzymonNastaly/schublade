@@ -40,12 +40,12 @@ One gate in `src/client_protocol/client_requests.ts` answers every route in this
 
 The order follows how much of the household's papers a level exposes. Adding a document exposes nothing, so `ingest` is the lowest level, and reading is a grant a member makes on purpose.
 
-| Level    | Settings calls it                              | Routes it reaches                                                                                          |
-| -------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `ingest` | "Scanner, script, or Shortcut: adds documents" | `GET /api/v1/authorization`, the collector's routes, and `submitted_documents`                                 |
-| `read`   | "Schublade app: reads and adds documents"      | Every route of `ingest`, and `GET /api/v1/changes`, `/original`, `/text`, and `/thumbnail` of a document  |
+| Level    | Settings lists it as       | Routes it reaches                                                                                         |
+| -------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `ingest` | "Adds documents"           | `GET /api/v1/authorization`, the collector's routes, and `submitted_documents`                            |
+| `read`   | "Reads and adds documents" | Every route of `ingest`, and `GET /api/v1/changes`, `/original`, `/text`, and `/thumbnail` of a document |
 
-A token of level `ingest` never reads a title, a summary, a text, or an original. The document status route and the lookup answer it only an identifier, a status, and a failure reason. Settings issues both kinds, and the form starts with `ingest`. No route for a token needs `modify` or `administer`, and Settings issues neither.
+A token of level `ingest` never reads a title, a summary, a text, or an original. The document status route and the lookup answer it only an identifier, a status, and a failure reason. Since 2026-11-29 Settings issues only app tokens, of the level `read`; an `ingest` token issued before keeps working. No route for a token needs `modify` or `administer`, and Settings issues neither.
 
 A token issued before 2026-11-22 has the level `ingest`. It keeps uploading and cannot read, so a native application that shows the library needs a new token of the level `read`.
 
