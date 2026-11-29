@@ -30,7 +30,7 @@ Schublade accepts PDF, JPEG, PNG, and WebP files. One upload takes up to 20 file
 
 - **The browser.** Drag files into the archive. On a phone, add Schublade to the home screen and use the camera.
 - **Email.** Forward a message from an allowed address to the address you set up. Schublade archives the attachments. Schublade prints a message without one to a PDF and archives that.
-- **A scanner, script, or Shortcut.** Issue a token in Settings and post files to the archive. Any program that can send a multipart form works.
+- **A scanner, script, or Shortcut.** Issue a token in Settings, and the program sends files to the archive with it.
 - **A folder on your Mac.** The Mac app watches folders you choose and sends only the files the archive does not hold yet.
 
 Schublade keeps one document per file. Send the same bytes twice, from any of these paths, and the second upload answers with the document that already holds them. [How Schublade keeps one document per file](/blog/one-file-one-document/) explains how.

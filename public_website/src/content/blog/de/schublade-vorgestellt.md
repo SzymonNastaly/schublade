@@ -30,7 +30,7 @@ Schublade nimmt PDF, JPEG, PNG und WebP an. Ein Upload fasst bis zu 20 Dateien, 
 
 - **Im Browser.** Zieh die Dateien ins Archiv. Auf dem Handy legst du Schublade auf den Home-Bildschirm und nimmst die Kamera.
 - **Per E-Mail.** Leite eine Nachricht von einer freigegebenen Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert die Anhänge. Eine Mail ohne Anhang druckt es als PDF und archiviert sie so.
-- **Mit Scanner, Skript oder Kurzbefehl.** Erstelle unter Settings ein Token und schick die Dateien ans Archiv. Jedes Programm, das ein Multipart-Formular senden kann, funktioniert.
+- **Mit Scanner, Skript oder Kurzbefehl.** Erstelle unter Settings ein Token, mit dem das Programm die Dateien ans Archiv schickt.
 - **Aus einem Ordner auf dem Mac.** Die Mac-App beobachtet Ordner, die du auswählst, und schickt nur die Dateien, die dem Archiv noch fehlen.
 
 Schublade führt zu jeder Datei genau ein Dokument. Schickst du dieselben Bytes zweimal, auf welchem Weg auch immer, antwortet der zweite Upload mit dem Dokument, das sie schon enthält. Wie das funktioniert, steht in [Eine Datei, ein Dokument](/de/blog/eine-datei-ein-dokument/).

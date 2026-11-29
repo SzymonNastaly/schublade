@@ -171,7 +171,7 @@ const english: InterfaceText = {
 					paragraphs: [
 						"Upload in the browser: up to 20 files at once, 25 MB each and 50 MB in total. Schublade accepts PDF, JPEG, PNG, and WebP. On a phone, add Schublade to your home screen and use the camera.",
 						"Forward mail from an allowed address to the address you set up. Schublade archives the attachments and prints a message without one to a PDF.",
-						"Issue a token in Settings and post files from a scanner or a script. Any app that sends a multipart form works, such as an Apple Shortcut.",
+						"Issue a token in Settings, and a scanner or a script sends files to your archive with it. The routes are described in the repository.",
 						"A collector watches your folders, asks the archive which files it lacks, and sends only those.",
 					],
 				},
@@ -462,7 +462,7 @@ const german: InterfaceText = {
 					paragraphs: [
 						"Im Browser hochladen: bis zu 20 Dateien auf einmal, je 25 MB und zusammen 50 MB. Schublade nimmt PDF, JPEG, PNG und WebP. Auf dem Handy legst du Schublade auf den Home-Bildschirm und nutzt die Kamera.",
 						"Leite Post von einer erlaubten Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert die Anhänge und druckt eine Nachricht ohne Anhang als PDF.",
-						"Erstell in den Einstellungen ein Token und schick Dateien von einem Scanner oder einem Skript. Jede App, die ein Multipart-Formular senden kann, funktioniert, zum Beispiel ein Apple-Kurzbefehl.",
+						"Erstell in den Einstellungen ein Token, mit dem ein Scanner oder ein Skript Dateien an dein Archiv schickt. Die Schnittstelle ist im Repository beschrieben.",
 						"Ein Sammler beobachtet deine Ordner, fragt das Archiv, welche Dateien ihm fehlen, und schickt nur diese.",
 					],
 				},
