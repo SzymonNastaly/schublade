@@ -60,12 +60,14 @@ struct CollectorWordingTests {
 	private static let collectingDownloads = FolderStatus(
 		folder: downloads,
 		admission: .collecting,
-		unavailability: nil
+		unavailability: nil,
+		rules: .none
 	)
 	private static let missingScans = FolderStatus(
 		folder: scans,
 		admission: .surveying(filesUnderExamination: 4),
-		unavailability: .missing
+		unavailability: .missing,
+		rules: .none
 	)
 
 	@Test func attentionNamesEachItemWithTheFolderNameAndItsControl() {
@@ -117,7 +119,8 @@ struct CollectorWordingTests {
 		let surveying = FolderStatus(
 			folder: Self.scans,
 			admission: .surveying(filesUnderExamination: 4),
-			unavailability: nil
+			unavailability: nil,
+			rules: .none
 		)
 		#expect(CollectorWording.folderState(Self.collectingDownloads).label == "Collecting")
 		#expect(CollectorWording.folderState(Self.missingScans) == FolderStatePresentation(

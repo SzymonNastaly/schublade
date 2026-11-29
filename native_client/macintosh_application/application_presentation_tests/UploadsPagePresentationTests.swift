@@ -95,6 +95,24 @@ struct UploadsPagePresentationTests {
 		#expect(skipped.rows.map(\.folder) == ["Downloads › Manuals"])
 	}
 
+	@Test func aFileHeldByItsFolderRulesIsListedAsSkippedWithTheRuleThatHoldsIt() {
+		let page = Self.resolve(
+			[
+				Self.upload("Rechnung.pdf", pages: 1),
+				Self.upload("Books/Statistik.pdf", pages: 412, .heldByRule(rule: .excludedDirectory)),
+				Self.upload("Papers/Long.pdf", pages: 80, .heldByRule(rule: .exceedsPages)),
+				Self.upload("Old/Brief.pdf", pages: 1, daysAgo: 4000, .heldByRule(rule: .modifiedBefore)),
+			],
+			filter: .skipped
+		)
+		#expect(page.heading == "1 file waiting · 3 skipped")
+		#expect(page.rows.map(\.status) == [
+			"Subfolder left out",
+			"Longer than the folder's limit",
+			"Older than the folder's limit",
+		])
+	}
+
 	@Test func aRetryCountsItsFailures() {
 		let page = Self.resolve([
 			Self.upload("a.pdf", .retrying(failures: 1, retryNotBefore: nil)),

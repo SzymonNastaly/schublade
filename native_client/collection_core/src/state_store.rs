@@ -17,6 +17,7 @@ use crate::domain_types::{
     PathKey, SubmissionControl, Timestamp, TimingPolicy,
 };
 use crate::folder_admission::{FolderAdmission, SurveyProgress};
+use crate::folder_rules::{FolderRules, RuleExclusion};
 use crate::path_lifecycle::{PathState, PathTransition};
 use crate::status_report::{BacklogSummary, ContentAttention, Receipt, StateCounts};
 use crate::upload_arrangement::UploadArrangement;
@@ -30,6 +31,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_collector_state.sql"),
     include_str!("migrations/0002_submission_pause.sql"),
     include_str!("migrations/0003_upload_arrangement.sql"),
+    include_str!("migrations/0004_folder_rules.sql"),
 ];
 
 /// A waiting content as the store holds it; the coordinator adds the absolute path and whether a
@@ -44,9 +46,24 @@ pub struct WaitingUploadRecord {
     pub copies: u64,
     pub page_count: Option<u32>,
     pub skipped_at: Option<Timestamp>,
+    /// The rule that refuses its first file, while no file of it passes its folder's rules.
+    pub held_by: Option<RuleExclusion>,
     pub prioritized: bool,
     pub failures: u32,
     pub retry_not_before: Option<Timestamp>,
+}
+
+/// One file of a folder whose content the archive lacks, for the review before its backlog is
+/// decided: the person's limits are checked against these in the application.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderCandidate {
+    pub content: ContentDigest,
+    pub path: PathKey,
+    pub relative_path: String,
+    pub byte_size: u64,
+    pub modified_nanoseconds: i64,
+    pub page_count: Option<u32>,
+    pub pages_counted: bool,
 }
 
 /// The only owner of the SQLite connection, used only on the coordinator thread.
@@ -122,6 +139,12 @@ const STORED_EXCLUSION_REASONS: &[(ExclusionReason, &str)] = &[
     (ExclusionReason::ExceedsSizeLimit, "exceeds_size_limit"),
     (ExclusionReason::CloudPlaceholder, "cloud_placeholder"),
     (ExclusionReason::UnrecognizedContent, "unrecognized_content"),
+];
+
+const STORED_RULE_EXCLUSIONS: &[(RuleExclusion, &str)] = &[
+    (RuleExclusion::ExcludedDirectory, "excluded_directory"),
+    (RuleExclusion::ModifiedBefore, "modified_before"),
+    (RuleExclusion::ExceedsPages, "exceeds_pages"),
 ];
 
 const STORED_REFUSAL_REASONS: &[(RefusalReason, &str)] = &[
@@ -345,6 +368,26 @@ fn lock_beside(database: &Path) -> Result<std::fs::File, StoreOpenFailure> {
 /// after the decision sort first, then the backlog in discovery order.
 const ARRIVAL_ORDER: &str = "CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END, \
     p.first_observed_at";
+
+/// Whether the rules of path `p`'s folder admit it as a source of content `c`. A page limit holds
+/// a content back until its pages are counted; a picture, counted without pages, passes it. A
+/// content a person asked to upload next passes every rule, because that request is explicit.
+const ADMITTED_BY_RULES: &str = "(c.prioritized_at IS NOT NULL OR (NOT EXISTS (SELECT 1 FROM folder_excluded_directories x \
+        WHERE x.folder_identifier = p.folder_identifier AND (p.directory_key = x.directory_key \
+            OR substr(p.directory_key, 1, length(x.directory_key) + 1) = x.directory_key || '/')) \
+    AND NOT EXISTS (SELECT 1 FROM folder_rules r WHERE r.folder_identifier = p.folder_identifier AND ( \
+        (r.modified_since IS NOT NULL AND p.modification_nanoseconds < r.modified_since * 1000000) \
+        OR (r.maximum_pages IS NOT NULL AND (c.pages_counted_at IS NULL OR c.page_count > r.maximum_pages))))))";
+
+/// The first rule of path `p`'s folder that refuses it, by the names of `RuleExclusion`.
+const RULE_EXCLUSION: &str = "CASE WHEN EXISTS (SELECT 1 FROM folder_excluded_directories x \
+        WHERE x.folder_identifier = p.folder_identifier AND (p.directory_key = x.directory_key \
+            OR substr(p.directory_key, 1, length(x.directory_key) + 1) = x.directory_key || '/')) \
+        THEN 'excluded_directory' \
+    WHEN EXISTS (SELECT 1 FROM folder_rules r WHERE r.folder_identifier = p.folder_identifier \
+        AND r.modified_since IS NOT NULL AND p.modification_nanoseconds < r.modified_since * 1000000) \
+        THEN 'modified_before' \
+    ELSE 'exceeds_pages' END";
 
 /// The order of contents over the `digested` rows of a lookup or a submission: what a person asked
 /// to upload next, the latest request first, then arrivals in the order they arrived, then the
@@ -605,8 +648,9 @@ impl StateStore {
                        MIN(CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END) AS backlog, \
                        MIN(p.first_observed_at) AS first_observed_at, \
                        MAX(p.modification_nanoseconds) AS modified_nanoseconds, \
-                       MAX(w.admission = 'collecting') AS admitted \
+                       MAX(w.admission = 'collecting' AND {ADMITTED_BY_RULES}) AS admitted \
                 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+                JOIN contents c USING (content_digest) \
                 WHERE p.lifecycle = 'digested' AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
                 GROUP BY p.content_digest) \
              SELECT c.content_digest FROM contents c JOIN digested d USING (content_digest) \
@@ -638,7 +682,8 @@ impl StateStore {
                        MIN(p.first_observed_at) AS first_observed_at, \
                        MAX(p.modification_nanoseconds) AS modified_nanoseconds \
                 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
-                WHERE p.lifecycle = 'digested' AND w.admission = 'collecting' \
+                JOIN contents c USING (content_digest) \
+                WHERE p.lifecycle = 'digested' AND w.admission = 'collecting' AND {ADMITTED_BY_RULES} \
                   AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
                 GROUP BY p.content_digest) \
              SELECT {CONTENT_COLUMNS} FROM contents c JOIN digested d USING (content_digest) \
@@ -661,8 +706,9 @@ impl StateStore {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut sources = self.connection.prepare(&format!(
             "SELECT {PATH_COLUMNS} FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+             JOIN contents c USING (content_digest) \
              WHERE p.content_digest = :digest AND p.lifecycle = 'digested' AND w.admission = 'collecting' \
-               AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
+               AND {ADMITTED_BY_RULES} AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
              ORDER BY {ARRIVAL_ORDER}"
         ))?;
         let mut contents_to_submit = Vec::with_capacity(records.len());
@@ -820,6 +866,14 @@ impl StateStore {
                 "SELECT COUNT(*) FROM contents WHERE archive_standing = '{standing}'"
             ))
         };
+        let held_by_rules = count(&format!(
+            "SELECT COUNT(*) FROM contents c WHERE c.archive_standing = 'absent' AND c.skipped_at IS NULL \
+             AND EXISTS (SELECT 1 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+                 WHERE p.content_digest = c.content_digest AND p.lifecycle = 'digested' AND w.admission = 'collecting') \
+             AND NOT EXISTS (SELECT 1 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+                 WHERE p.content_digest = c.content_digest AND p.lifecycle = 'digested' AND w.admission = 'collecting' \
+                   AND {ADMITTED_BY_RULES})"
+        ))?;
         Ok(StateCounts {
             paths_stabilizing: paths("stabilizing")?,
             paths_awaiting_digest: paths("stable")?,
@@ -829,10 +883,12 @@ impl StateStore {
             contents_unresolved: contents("unresolved")?,
             contents_awaiting_submission: count(
                 "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NULL",
-            )?,
+            )?
+            .saturating_sub(held_by_rules),
             contents_skipped: count(
                 "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NOT NULL",
             )?,
+            contents_held_by_rules: held_by_rules,
             contents_present: contents("present")?,
             contents_deleted: contents("deleted")?,
             contents_refused: contents("refused")?,
@@ -849,20 +905,24 @@ impl StateStore {
         let mut statement = self.connection.prepare(&format!(
             "WITH d AS (\
                 SELECT p.content_digest, p.folder_identifier, p.directory_key, p.entry_name, p.byte_size, \
-                       ROW_NUMBER() OVER (PARTITION BY p.content_digest ORDER BY {ARRIVAL_ORDER}) AS source_rank, \
+                       ROW_NUMBER() OVER (PARTITION BY p.content_digest \
+                           ORDER BY {ADMITTED_BY_RULES} DESC, {ARRIVAL_ORDER}) AS source_rank, \
+                       MAX({ADMITTED_BY_RULES}) OVER (PARTITION BY p.content_digest) AS any_admitted, \
+                       {RULE_EXCLUSION} AS rule_exclusion, \
                        COUNT(*) OVER (PARTITION BY p.content_digest) AS copies, \
                        MIN(CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END) \
                            OVER (PARTITION BY p.content_digest) AS backlog, \
                        MIN(p.first_observed_at) OVER (PARTITION BY p.content_digest) AS first_observed_at, \
                        MAX(p.modification_nanoseconds) OVER (PARTITION BY p.content_digest) AS modified_nanoseconds \
                 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+                JOIN contents c USING (content_digest) \
                 WHERE p.lifecycle = 'digested' AND w.admission = 'collecting') \
              SELECT c.content_digest, c.skipped_at, c.prioritized_at, c.submission_failures, c.retry_not_before, \
                     c.page_count, d.folder_identifier, d.directory_key, d.entry_name, d.byte_size, \
-                    d.modified_nanoseconds, d.copies \
+                    d.modified_nanoseconds, d.copies, d.any_admitted, d.rule_exclusion \
              FROM contents c JOIN d ON d.content_digest = c.content_digest AND d.source_rank = 1 \
              WHERE c.archive_standing = 'absent' \
-             ORDER BY c.skipped_at IS NOT NULL, {CONTENT_ORDER}"
+             ORDER BY c.skipped_at IS NOT NULL, NOT d.any_admitted, {CONTENT_ORDER}"
         ))?;
         let records = statement.query_map([], |row| {
             let source = path_key_from_row(row)?;
@@ -877,12 +937,70 @@ impl StateStore {
                     .get::<_, Option<i64>>("page_count")?
                     .and_then(|count| u32::try_from(count).ok()),
                 skipped_at: optional_timestamp(row, "skipped_at")?,
+                held_by: if row.get::<_, bool>("any_admitted")? {
+                    None
+                } else {
+                    Some(stored_variant(
+                        STORED_RULE_EXCLUSIONS,
+                        &row.get::<_, String>("rule_exclusion")?,
+                    )?)
+                },
                 prioritized: row.get::<_, Option<i64>>("prioritized_at")?.is_some(),
                 failures: row.get::<_, i64>("submission_failures")?.try_into().unwrap_or(u32::MAX),
                 retry_not_before: optional_timestamp(row, "retry_not_before")?,
             })
         })?;
         records.collect()
+    }
+
+    pub fn folder_rules(&self, folder: FolderIdentifier) -> rusqlite::Result<FolderRules> {
+        let (modified_since, maximum_pages) = self
+            .connection
+            .query_row(
+                "SELECT modified_since, maximum_pages FROM folder_rules WHERE folder_identifier = ?1",
+                params![folder.value()],
+                |row| Ok((row.get::<_, Option<i64>>(0)?, row.get::<_, Option<i64>>(1)?)),
+            )
+            .optional()?
+            .unwrap_or((None, None));
+        let mut statement = self.connection.prepare(
+            "SELECT directory_key FROM folder_excluded_directories WHERE folder_identifier = ?1 ORDER BY directory_key",
+        )?;
+        let excluded_directories = statement
+            .query_map(params![folder.value()], |row| {
+                Ok(DirectoryKey::from_stored_text(row.get(0)?))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(FolderRules {
+            excluded_directories,
+            modified_since: modified_since.map(Timestamp),
+            maximum_pages: maximum_pages.and_then(|pages| u32::try_from(pages).ok()),
+        })
+    }
+
+    /// Every Digested file of the folder whose content the archive lacks, in discovery order.
+    pub fn folder_candidates(&self, folder: FolderIdentifier) -> rusqlite::Result<Vec<FolderCandidate>> {
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT {PATH_COLUMNS}, c.page_count, c.pages_counted_at FROM path_observations p \
+             JOIN contents c USING (content_digest) \
+             WHERE p.folder_identifier = ?1 AND p.lifecycle = 'digested' AND c.archive_standing = 'absent' \
+             ORDER BY p.first_observed_at, p.directory_key, p.entry_name"
+        ))?;
+        let candidates = statement.query_map(params![folder.value()], |row| {
+            let path = path_key_from_row(row)?;
+            Ok(FolderCandidate {
+                content: digest_from_row(row, "content_digest")?,
+                relative_path: relative_path_text(&path),
+                byte_size: row.get::<_, i64>("byte_size")?.try_into().unwrap_or(0),
+                modified_nanoseconds: row.get("modification_nanoseconds")?,
+                page_count: row
+                    .get::<_, Option<i64>>("page_count")?
+                    .and_then(|count| u32::try_from(count).ok()),
+                pages_counted: row.get::<_, Option<i64>>("pages_counted_at")?.is_some(),
+                path,
+            })
+        })?;
+        candidates.collect()
     }
 
     /// The newest sighting of a content, withdrawn ones last, as the status names a file.
@@ -1230,6 +1348,35 @@ impl StoreTransaction<'_> {
         Ok(())
     }
 
+    /// Replaces the folder's rules. The root is never excluded, so a key naming it is left out.
+    pub fn store_folder_rules(&self, folder: FolderIdentifier, rules: &FolderRules) -> rusqlite::Result<()> {
+        self.transaction.execute(
+            "INSERT INTO folder_rules (folder_identifier, modified_since, maximum_pages) VALUES (?1, ?2, ?3) \
+             ON CONFLICT (folder_identifier) DO UPDATE SET modified_since = excluded.modified_since, \
+                maximum_pages = excluded.maximum_pages",
+            params![
+                folder.value(),
+                rules.modified_since.map(|since| since.0),
+                rules.maximum_pages.filter(|pages| *pages > 0)
+            ],
+        )?;
+        self.transaction.execute(
+            "DELETE FROM folder_excluded_directories WHERE folder_identifier = ?1",
+            params![folder.value()],
+        )?;
+        let mut insert = self
+            .transaction
+            .prepare("INSERT INTO folder_excluded_directories (folder_identifier, directory_key) VALUES (?1, ?2)")?;
+        for directory in rules
+            .excluded_directories
+            .iter()
+            .filter(|directory| !directory.is_root())
+        {
+            insert.execute(params![folder.value(), directory.as_str()])?;
+        }
+        Ok(())
+    }
+
     /// Applies to unresolved and absent contents only, so a content the archive holds keeps its
     /// standing. A second skip keeps the time of the first.
     pub fn arrange_contents(
@@ -1351,16 +1498,16 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("collector.sqlite");
         let store = StateStore::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 3);
+        assert_eq!(store.schema_version().unwrap(), 4);
         drop(store);
         let again = StateStore::open(&path).unwrap();
-        assert_eq!(again.schema_version().unwrap(), 3);
+        assert_eq!(again.schema_version().unwrap(), 4);
         again.connection.pragma_update(None, "user_version", 99).unwrap();
         drop(again);
         match StateStore::open(&path) {
             Err(StoreOpenFailure::NewerSchema {
                 found: 99,
-                supported: 3,
+                supported: 4,
             }) => {}
             other => panic!("expected NewerSchema, found {other:?}"),
         }
@@ -2029,6 +2176,133 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_s_rules_hold_back_its_excluded_old_and_long_files_and_say_which_rule_did() {
+        let now = Timestamp(100 * MINUTE);
+        let timing = TimingPolicy::default();
+        let capacity = LaneCapacity {
+            submission: 8,
+            ..LaneCapacity::default()
+        };
+        let mut store = StateStore::open_in_memory().unwrap();
+        let folder = {
+            let transaction = store.begin().unwrap();
+            let folder = transaction
+                .enroll_folder(Path::new("/Downloads"), Timestamp(1))
+                .unwrap();
+            transaction
+                .store_admission(
+                    folder,
+                    FolderAdmission::Collecting {
+                        decided_at: Timestamp(50 * MINUTE),
+                    },
+                )
+                .unwrap();
+            transaction.commit().unwrap();
+            folder
+        };
+        let rules = FolderRules {
+            excluded_directories: [DirectoryKey::from_stored_text("Books".to_owned())].into(),
+            modified_since: Some(Timestamp(1_577_836_800_000)),
+            maximum_pages: Some(50),
+        };
+        let modified_in = |inode: u64, seconds: i64| {
+            classify_signature(FileSignature {
+                modification_nanoseconds: seconds * 1_000_000_000,
+                ..signature(inode, 512)
+            })
+            .unwrap()
+        };
+        write(&mut store, |transaction| {
+            transaction.store_folder_rules(folder, &rules)?;
+            for (directory, name, inode, seconds, byte, pages) in [
+                ("", "invoice.pdf", 1, 1_790_000_000, 0x31, Some(Some(2))),
+                (
+                    "Books/Statistics",
+                    "statistik.pdf",
+                    2,
+                    1_790_000_000,
+                    0x32,
+                    Some(Some(412)),
+                ),
+                ("Papers", "old.pdf", 3, 1_400_000_000, 0x33, Some(Some(9))),
+                ("Papers", "long.pdf", 4, 1_790_000_000, 0x34, Some(Some(80))),
+                ("", "uncounted.pdf", 5, 1_790_000_000, 0x35, None),
+                ("", "photo.jpg", 6, 1_790_000_000, 0x36, Some(None)),
+                ("Bookshelf", "receipt.pdf", 7, 1_790_000_000, 0x37, Some(Some(1))),
+            ] {
+                transaction.apply_path(
+                    &key(folder, directory, name),
+                    &PathTransition::Store(PathState::Digested {
+                        signature: modified_in(inode, seconds),
+                        content: digest(byte),
+                    }),
+                    Timestamp(60 * MINUTE),
+                )?;
+                transaction.store_standing(
+                    &digest(byte),
+                    &ArchiveStanding::Absent {
+                        looked_up_at: Timestamp(now.0 - MINUTE),
+                        failures: SubmissionFailures::default(),
+                    },
+                )?;
+                if let Some(pages) = pages {
+                    transaction.store_page_count(&digest(byte), pages, now)?;
+                }
+            }
+            Ok(())
+        });
+
+        assert_eq!(store.folder_rules(folder).unwrap(), rules);
+        let mut submitted: Vec<ContentDigest> = store
+            .work_candidates(&Reservations::default(), &capacity, &[folder], now, &timing)
+            .unwrap()
+            .contents_to_submit
+            .iter()
+            .map(|(record, _)| record.digest)
+            .collect();
+        submitted.sort();
+        assert_eq!(submitted, vec![digest(0x31), digest(0x36), digest(0x37)]);
+        let held: BTreeMap<String, Option<RuleExclusion>> = store
+            .waiting_uploads()
+            .unwrap()
+            .into_iter()
+            .map(|record| (record.relative_path, record.held_by))
+            .collect();
+        assert_eq!(
+            held,
+            BTreeMap::from([
+                ("invoice.pdf".to_owned(), None),
+                ("photo.jpg".to_owned(), None),
+                ("Bookshelf/receipt.pdf".to_owned(), None),
+                (
+                    "Books/Statistics/statistik.pdf".to_owned(),
+                    Some(RuleExclusion::ExcludedDirectory)
+                ),
+                ("Papers/old.pdf".to_owned(), Some(RuleExclusion::ModifiedBefore)),
+                ("Papers/long.pdf".to_owned(), Some(RuleExclusion::ExceedsPages)),
+                ("uncounted.pdf".to_owned(), Some(RuleExclusion::ExceedsPages)),
+            ])
+        );
+        let counts = store.state_counts().unwrap();
+        assert_eq!(
+            (counts.contents_awaiting_submission, counts.contents_held_by_rules),
+            (3, 4)
+        );
+        write(&mut store, |transaction| {
+            transaction.arrange_contents(&[digest(0x32)], UploadArrangement::Prioritize, now)
+        });
+        let counts = store.state_counts().unwrap();
+        assert_eq!(
+            (counts.contents_awaiting_submission, counts.contents_held_by_rules),
+            (4, 3)
+        );
+        assert_eq!(store.folder_candidates(folder).unwrap().len(), 7);
+        for (_, name) in STORED_RULE_EXCLUSIONS {
+            assert!(RULE_EXCLUSION.contains(&format!("'{name}'")), "{name}");
+        }
+    }
+
+    #[test]
     fn lane_limits_count_the_free_capacity_plus_the_reservations() {
         let now = Timestamp(100 * MINUTE);
         let (store, [collecting, surveying, _]) = populated_store(now);
@@ -2092,6 +2366,7 @@ mod tests {
                 contents_unresolved: 4,
                 contents_awaiting_submission: 7,
                 contents_skipped: 0,
+                contents_held_by_rules: 0,
                 contents_present: 4,
                 contents_deleted: 0,
                 contents_refused: 1,

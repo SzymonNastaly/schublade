@@ -121,8 +121,8 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 
-	func withdrawFolder(_ folder: FolderIdentifier) async throws(WithdrawalRefusal) {
-		try await collectorCommand(WithdrawalRefusal.Application) { collector in
+	func withdrawFolder(_ folder: FolderIdentifier) async throws(FolderRefusal) {
+		try await collectorCommand(FolderRefusal.Application) { collector in
 			try await collector.withdrawFolder(folder: folder)
 		}
 	}

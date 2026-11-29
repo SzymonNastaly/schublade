@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use crate::domain_types::{ContentDigest, FolderIdentifier, Timestamp};
+use crate::folder_rules::RuleExclusion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UploadArrangement {
@@ -44,5 +45,9 @@ pub enum UploadDisposition {
     },
     Skipped {
         since: Timestamp,
+    },
+    /// No file of it passes its folder's rules; `rule` is what refuses the file listed.
+    HeldByRule {
+        rule: RuleExclusion,
     },
 }

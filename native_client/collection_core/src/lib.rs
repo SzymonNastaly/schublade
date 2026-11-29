@@ -12,6 +12,7 @@ pub mod document_reading;
 pub mod domain_types;
 pub mod file_system_observation;
 pub mod folder_admission;
+pub mod folder_rules;
 pub mod path_lifecycle;
 pub mod state_store;
 pub mod status_report;
@@ -30,6 +31,7 @@ pub use archive_access::{Clock, ManualClock, SystemClock};
 pub use archive_client::{ArchiveClient, HttpArchiveClient};
 pub use document_reading::{DerivedRepresentations, DocumentReader, EmptyDocumentReader};
 pub use domain_types::{ContentDigest, FolderIdentifier, SubmissionControl, Timestamp, TimingPolicy};
+pub use folder_rules::{FolderFile, FolderRules, RuleExclusion};
 pub use status_report::{
     Activity, AttentionItem, BacklogSummary, CollectorStatus, ConnectionStatus, FolderStatus, Receipt, StateCounts,
 };
@@ -263,6 +265,15 @@ pub enum CollectorCommand {
         contents: Vec<ContentDigest>,
         reply: Sender<Result<(), CommandRefusal>>,
     },
+    SetFolderRules {
+        folder: FolderIdentifier,
+        rules: FolderRules,
+        reply: Sender<Result<(), CommandRefusal>>,
+    },
+    ReadFolderFiles {
+        folder: FolderIdentifier,
+        reply: Sender<Result<Vec<FolderFile>, CommandRefusal>>,
+    },
     ReadWaitingUploads {
         reply: Sender<Result<Vec<WaitingUpload>, CommandRefusal>>,
     },
@@ -457,6 +468,16 @@ impl Collector {
             contents: contents.to_vec(),
             reply,
         })
+    }
+
+    /// Replaces the folder's rules, which apply to its backlog and every later file alike.
+    pub fn set_folder_rules(&self, folder: FolderIdentifier, rules: FolderRules) -> Result<(), CommandRefusal> {
+        self.command(|reply| CollectorCommand::SetFolderRules { folder, rules, reply })
+    }
+
+    /// The folder's files whose contents the archive lacks, for the review before its decision.
+    pub fn folder_files(&self, folder: FolderIdentifier) -> Result<Vec<FolderFile>, CommandRefusal> {
+        self.command(|reply| CollectorCommand::ReadFolderFiles { folder, reply })
     }
 
     /// Every content the archive lacks with a file in a collecting folder, skipped ones included,

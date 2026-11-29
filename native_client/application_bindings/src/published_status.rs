@@ -6,6 +6,8 @@
 
 use std::time::{Duration, SystemTime};
 
+use crate::published_uploads::{FolderRules, publish_folder_rules};
+
 use archive_access::{ArchiveCondition, Timestamp};
 use archive_replica::{ReplicaStatus, SynchronizationState};
 
@@ -109,6 +111,7 @@ pub struct FolderStatus {
     pub admission: FolderAdmission,
     /// `None` while the folder can be read.
     pub unavailability: Option<FolderUnavailability>,
+    pub rules: FolderRules,
 }
 
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
@@ -170,7 +173,8 @@ pub struct CollectionProgress {
     /// carry it. Each becomes one document when it is submitted, after its folder's decision
     /// while the folder awaits one.
     pub documents_awaiting_submission: u64,
-    /// Distinct contents the archive lacks that a person skipped; they never upload until restored.
+    /// Distinct contents the archive lacks that a person skipped or a folder's rules hold back;
+    /// they never upload until restored or the rules change.
     pub documents_skipped: u64,
     /// Files still settling or waiting to be read, plus the distinct contents still waiting for
     /// the archive's answer.
@@ -456,6 +460,7 @@ fn folder_status(status: collection_core::FolderStatus) -> FolderStatus {
         availability,
         files_under_examination,
         backlog,
+        rules,
     } = status;
     FolderStatus {
         folder: FolderReference {
@@ -481,6 +486,7 @@ fn folder_status(status: collection_core::FolderStatus) -> FolderStatus {
             }
         },
         unavailability: folder_unavailability(availability),
+        rules: publish_folder_rules(rules),
     }
 }
 
@@ -567,6 +573,7 @@ fn collection_progress(counts: collection_core::StateCounts) -> CollectionProgre
         contents_unresolved,
         contents_awaiting_submission,
         contents_skipped,
+        contents_held_by_rules,
         contents_present,
         contents_deleted: _,
         contents_refused: _,
@@ -575,7 +582,7 @@ fn collection_progress(counts: collection_core::StateCounts) -> CollectionProgre
     CollectionProgress {
         documents_in_archive: contents_present,
         documents_awaiting_submission: contents_awaiting_submission,
-        documents_skipped: contents_skipped,
+        documents_skipped: contents_skipped + contents_held_by_rules,
         files_under_examination: paths_stabilizing + paths_awaiting_digest + contents_unresolved,
     }
 }
@@ -723,6 +730,7 @@ mod tests {
                     availability: FolderAvailability::Available,
                     files_under_examination: 0,
                     backlog: Some(backlog.clone()),
+                    rules: collection_core::FolderRules::default(),
                 },
                 collection_core::FolderStatus {
                     folder: scans,
@@ -733,6 +741,7 @@ mod tests {
                     availability: FolderAvailability::Missing,
                     files_under_examination: 0,
                     backlog: None,
+                    rules: collection_core::FolderRules::default(),
                 },
             ],
             backlog: Some(backlog),
@@ -748,6 +757,7 @@ mod tests {
                 contents_unresolved: 4,
                 contents_awaiting_submission: 5,
                 contents_skipped: 2,
+                contents_held_by_rules: 1,
                 contents_present: 6,
                 contents_deleted: 1,
                 contents_refused: 0,
@@ -825,17 +835,19 @@ mod tests {
                             },
                         },
                         unavailability: None,
+                        rules: FolderRules::default(),
                     },
                     FolderStatus {
                         folder: scans.clone(),
                         admission: FolderAdmission::Collecting,
                         unavailability: Some(FolderUnavailability::Missing),
+                        rules: FolderRules::default(),
                     },
                 ],
                 progress: CollectionProgress {
                     documents_in_archive: 6,
                     documents_awaiting_submission: 5,
-                    documents_skipped: 2,
+                    documents_skipped: 3,
                     files_under_examination: 7,
                 },
                 activities: vec![

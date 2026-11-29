@@ -24,7 +24,7 @@ struct CollectorNoticesTests {
 	private static func status(_ admission: FolderAdmission, attention: [AttentionItem] = []) -> CollectorStatus {
 		CollectorStatus(
 			revision: 1,
-			folders: [FolderStatus(folder: downloads, admission: admission, unavailability: nil)],
+			folders: [FolderStatus(folder: downloads, admission: admission, unavailability: nil, rules: .none)],
 			submissions: .proceeding,
 			progress: CollectionProgress(
 				documentsInArchive: 0,

@@ -170,8 +170,13 @@ final class RendererFixtures {
 		CollectorStatus(
 			revision: 4,
 			folders: [
-				FolderStatus(folder: downloads, admission: .collecting, unavailability: nil),
-				FolderStatus(folder: paperwork, admission: paperworkAdmission, unavailability: paperworkUnavailability),
+				FolderStatus(folder: downloads, admission: .collecting, unavailability: nil, rules: .none),
+				FolderStatus(
+					folder: paperwork,
+					admission: paperworkAdmission,
+					unavailability: paperworkUnavailability,
+					rules: .none
+				),
 			],
 			submissions: .proceeding,
 			progress: CollectionProgress(

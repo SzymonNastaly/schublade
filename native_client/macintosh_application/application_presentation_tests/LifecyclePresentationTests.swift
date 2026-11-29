@@ -22,7 +22,8 @@ struct LifecyclePresentationTests {
 					root: "/Users/owner/\(index)"
 				),
 				admission: .collecting,
-				unavailability: nil
+				unavailability: nil,
+				rules: .none
 			)
 		}
 		return .running(ApplicationStatuses(

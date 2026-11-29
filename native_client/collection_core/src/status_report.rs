@@ -10,6 +10,7 @@ use crate::candidate_classification::{DisregardReason, ExclusionReason};
 use crate::content_synchronization::RefusalReason;
 use crate::domain_types::{DocumentIdentifier, DocumentStatus, FolderIdentifier, SubmissionControl, Timestamp};
 use crate::folder_admission::{FolderAdmission, FolderAvailability};
+use crate::folder_rules::FolderRules;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CollectorStatus {
@@ -65,6 +66,7 @@ pub struct FolderStatus {
     /// This folder's own counts while it awaits its decision, for a confirmation asked once per
     /// folder; None in every other admission.
     pub backlog: Option<BacklogSummary>,
+    pub rules: FolderRules,
 }
 
 /// "1,240 files: 310 already in the archive, 930 new, holding 902 distinct contents."
@@ -101,6 +103,8 @@ pub struct StateCounts {
     pub contents_awaiting_submission: u64,
     /// Absent contents a person skipped; they never upload until restored.
     pub contents_skipped: u64,
+    /// Absent contents with files in collecting folders, none of which its folder's rules admit.
+    pub contents_held_by_rules: u64,
     pub contents_present: u64,
     pub contents_deleted: u64,
     pub contents_refused: u64,

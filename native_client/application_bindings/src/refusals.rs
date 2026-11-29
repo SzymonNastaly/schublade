@@ -65,7 +65,7 @@ pub enum EnrollmentRefusal {
 }
 
 #[derive(uniffi::Error, Clone, Debug, PartialEq, Eq)]
-pub enum WithdrawalRefusal {
+pub enum FolderRefusal {
     FolderUnknown,
     Application { fault: ApplicationFault },
 }
@@ -236,9 +236,9 @@ pub(crate) fn enrollment_refusal(
     }
 }
 
-pub(crate) fn withdrawal_refusal(refusal: CommandRefusal) -> WithdrawalRefusal {
+pub(crate) fn folder_refusal(refusal: CommandRefusal) -> FolderRefusal {
     match refusal {
-        CommandRefusal::FolderUnknown { folder: _ } => WithdrawalRefusal::FolderUnknown,
+        CommandRefusal::FolderUnknown { folder: _ } => FolderRefusal::FolderUnknown,
         CommandRefusal::CollectorStopped => ApplicationFault::Stopped.into(),
         CommandRefusal::StoreFailed { detail } => ApplicationFault::StoreFailed { detail }.into(),
         refusal @ (CommandRefusal::ArchiveAddressInvalid { .. }
@@ -298,7 +298,7 @@ exported_error!(
     ApplicationFault,
     ConnectionRefusal,
     EnrollmentRefusal,
-    WithdrawalRefusal,
+    FolderRefusal,
     DecisionRefusal,
     RepresentationRefusal
 );
@@ -316,7 +316,7 @@ macro_rules! from_application_fault {
 from_application_fault!(
     ConnectionRefusal,
     EnrollmentRefusal,
-    WithdrawalRefusal,
+    FolderRefusal,
     DecisionRefusal,
     RepresentationRefusal
 );

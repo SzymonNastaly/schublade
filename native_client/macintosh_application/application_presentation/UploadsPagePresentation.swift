@@ -297,16 +297,19 @@ public enum UploadSelectionCommand: Equatable, Sendable {
 }
 
 extension WaitingUpload {
+	/// Skipped by a person or held back by its folder's rules: either way it does not upload, so
+	/// the Skipped tab lists it.
 	var isSkipped: Bool {
-		if case .skipped = disposition {
-			return true
+		switch disposition {
+		case .skipped, .heldByRule: true
+		case .waiting, .next, .uploading, .retrying: false
 		}
-		return false
 	}
 }
 
 extension UploadDisposition {
-	/// "Waiting", "Next", "Uploading", "Retrying after 2 failures", or "Skipped".
+	/// "Waiting", "Next", "Uploading", "Retrying after 2 failures", "Skipped", or the folder rule
+	/// that holds it back.
 	var statusText: String {
 		switch self {
 		case .waiting: "Waiting"
@@ -315,6 +318,9 @@ extension UploadDisposition {
 		case let .retrying(failures, _):
 			"Retrying after \(DocumentFormatting.countText(UInt64(failures), singular: "failure"))"
 		case .skipped: "Skipped"
+		case .heldByRule(.excludedDirectory): "Subfolder left out"
+		case .heldByRule(.modifiedBefore): "Older than the folder's limit"
+		case .heldByRule(.exceedsPages): "Longer than the folder's limit"
 		}
 	}
 
@@ -326,6 +332,7 @@ extension UploadDisposition {
 		case .retrying: 2
 		case .waiting: 3
 		case .skipped: 4
+		case .heldByRule: 5
 		}
 	}
 }

@@ -26,6 +26,7 @@ use crate::file_system_observation::{DirectoryHint, FolderWatcher, absolute_path
 use crate::folder_admission::{
     FolderAdmission, FolderAvailability, availability_after_root_listing, conclude_survey, decide,
 };
+use crate::folder_rules::FolderFile;
 use crate::path_lifecycle::{DigestFinding, PathEvent, advance_path};
 use crate::state_store::{FolderRecord, StateStore, StoreTransaction};
 use crate::status_report::{Activity, AttentionItem, BacklogSummary, CollectorStatus, ConnectionStatus, FolderStatus};
@@ -160,6 +161,10 @@ enum Reply {
         Sender<Result<Vec<WaitingUpload>, CommandRefusal>>,
         Result<Vec<WaitingUpload>, CommandRefusal>,
     ),
+    FolderFiles(
+        Sender<Result<Vec<FolderFile>, CommandRefusal>>,
+        Result<Vec<FolderFile>, CommandRefusal>,
+    ),
 }
 
 impl Reply {
@@ -177,6 +182,9 @@ impl Reply {
             Reply::WaitingUploads(sender, result) => {
                 let _ = sender.send(result);
             }
+            Reply::FolderFiles(sender, result) => {
+                let _ = sender.send(result);
+            }
         }
     }
 
@@ -192,6 +200,9 @@ impl Reply {
                 let _ = sender.send(Err(refusal));
             }
             Reply::WaitingUploads(sender, _) => {
+                let _ = sender.send(Err(refusal));
+            }
+            Reply::FolderFiles(sender, _) => {
                 let _ = sender.send(Err(refusal));
             }
         }
@@ -391,6 +402,7 @@ impl VolatileState {
             command,
             CollectorCommand::ReadStatus { .. }
                 | CollectorCommand::ReadWaitingUploads { .. }
+                | CollectorCommand::ReadFolderFiles { .. }
                 | CollectorCommand::ReadLockedArchiveOrigin { .. }
                 | CollectorCommand::WaitUntilIdle { .. }
         ) {
@@ -440,6 +452,22 @@ impl VolatileState {
                     });
                 outcome.replies.push(Reply::Unit(reply, result));
             }
+            CollectorCommand::SetFolderRules { folder, rules, reply } => {
+                let result = if self.folders.contains_key(&folder) {
+                    transaction
+                        .store_folder_rules(folder, &rules)
+                        .map_err(|error| CommandRefusal::StoreFailed {
+                            detail: error.to_string(),
+                        })
+                } else {
+                    Err(CommandRefusal::FolderUnknown { folder })
+                };
+                outcome.replies.push(Reply::Unit(reply, result));
+            }
+            CollectorCommand::ReadFolderFiles { folder, reply } => {
+                let result = self.folder_files(store, folder);
+                outcome.replies.push(Reply::FolderFiles(reply, result));
+            }
             CollectorCommand::ReadWaitingUploads { reply } => {
                 let result = self
                     .waiting_uploads(store)
@@ -458,6 +486,32 @@ impl VolatileState {
         Ok(())
     }
 
+    fn folder_files(&self, store: &StateStore, folder: FolderIdentifier) -> Result<Vec<FolderFile>, CommandRefusal> {
+        let root = &self
+            .folders
+            .get(&folder)
+            .ok_or(CommandRefusal::FolderUnknown { folder })?
+            .root;
+        let candidates = store
+            .folder_candidates(folder)
+            .map_err(|error| CommandRefusal::StoreFailed {
+                detail: error.to_string(),
+            })?;
+        Ok(candidates
+            .into_iter()
+            .map(|candidate| FolderFile {
+                content: candidate.content,
+                path: absolute_path(root, &candidate.path.directory, candidate.path.name.as_os_str()),
+                directory: candidate.path.directory,
+                relative_path: candidate.relative_path,
+                byte_size: candidate.byte_size,
+                modified_at: Timestamp(candidate.modified_nanoseconds.div_euclid(1_000_000)),
+                page_count: candidate.page_count,
+                pages_counted: candidate.pages_counted,
+            })
+            .collect())
+    }
+
     /// The store's list with each file's absolute path and the submissions in flight.
     fn waiting_uploads(&self, store: &StateStore) -> rusqlite::Result<Vec<WaitingUpload>> {
         Ok(store
@@ -469,6 +523,8 @@ impl VolatileState {
                     UploadDisposition::Uploading
                 } else if let Some(since) = record.skipped_at {
                     UploadDisposition::Skipped { since }
+                } else if let Some(rule) = record.held_by {
+                    UploadDisposition::HeldByRule { rule }
                 } else if record.failures > 0 {
                     UploadDisposition::Retrying {
                         failures: record.failures,
@@ -1138,6 +1194,7 @@ impl VolatileState {
                 availability,
                 files_under_examination: progress.paths_stabilizing_or_stable + progress.contents_unresolved,
                 backlog,
+                rules: store.folder_rules(record.folder)?,
             });
             if availability != FolderAvailability::Available {
                 attention.push(AttentionItem::FolderUnavailable {

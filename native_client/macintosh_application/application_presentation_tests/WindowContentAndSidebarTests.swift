@@ -100,7 +100,8 @@ struct WindowContentAndSidebarTests {
 				FolderStatus(
 					folder: FolderReference(identifier: FolderIdentifier(value: 1), root: "/Users/owner/Documents"),
 					admission: .collecting,
-					unavailability: nil
+					unavailability: nil,
+					rules: .none
 				),
 			],
 			submissions: .proceeding,
@@ -185,20 +186,6 @@ struct WindowContentAndSidebarTests {
 	}
 
 	@Test func aFolderShowsOnlyWhatIsUnusualAboutIt() throws {
-		func folder(
-			_ value: Int64,
-			_ admission: FolderAdmission,
-			_ unavailability: FolderUnavailability? = nil
-		) -> FolderStatus {
-			FolderStatus(
-				folder: FolderReference(
-					identifier: FolderIdentifier(value: value),
-					root: "/Users/owner/Folder \(value)"
-				),
-				admission: admission,
-				unavailability: unavailability
-			)
-		}
 		let backlog = BacklogSummary(
 			filesNew: 3,
 			newContents: 3,
@@ -210,11 +197,11 @@ struct WindowContentAndSidebarTests {
 		)
 		var statuses = Self.makeStatuses()
 		statuses.collector?.folders = [
-			folder(1, .collecting),
-			folder(2, .surveying(filesUnderExamination: 4)),
-			folder(3, .awaitingDecision(backlog: backlog)),
-			folder(4, .collecting, .missing),
-			folder(5, .collecting, .accessDenied),
+			numberedFolder(1, .collecting),
+			numberedFolder(2, .surveying(filesUnderExamination: 4)),
+			numberedFolder(3, .awaitingDecision(backlog: backlog)),
+			numberedFolder(4, .collecting, .missing),
+			numberedFolder(5, .collecting, .accessDenied),
 		]
 		let sidebar = SidebarPresentation.resolve(statuses: statuses, facets: nil, context: Self.fixedContext())
 
@@ -271,4 +258,18 @@ struct WindowContentAndSidebarTests {
 			action: nil
 		))
 	}
+}
+
+/// A folder named by its number, as the sidebar tests list several.
+private func numberedFolder(
+	_ value: Int64,
+	_ admission: FolderAdmission,
+	_ unavailability: FolderUnavailability? = nil
+) -> FolderStatus {
+	FolderStatus(
+		folder: FolderReference(identifier: FolderIdentifier(value: value), root: "/Users/owner/Folder \(value)"),
+		admission: admission,
+		unavailability: unavailability,
+		rules: .none
+	)
 }

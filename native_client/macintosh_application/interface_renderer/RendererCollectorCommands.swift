@@ -8,7 +8,7 @@ final class RendererCollectorCommands: CollectorCommands {
 		throw .Application(fault: .Stopped)
 	}
 
-	func withdrawFolder(_: FolderIdentifier) async throws(WithdrawalRefusal) {
+	func withdrawFolder(_: FolderIdentifier) async throws(FolderRefusal) {
 		throw .Application(fault: .Stopped)
 	}
 

@@ -57,7 +57,8 @@ struct StatusLinePresentationTests {
 				FolderStatus(
 					folder: FolderReference(identifier: FolderIdentifier(value: 1), root: "/Users/owner/Downloads"),
 					admission: admission,
-					unavailability: nil
+					unavailability: nil,
+					rules: .none
 				),
 			],
 			submissions: submissions,

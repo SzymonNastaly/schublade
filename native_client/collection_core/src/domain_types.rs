@@ -27,7 +27,7 @@ impl FolderIdentifier {
 /// A directory relative to its folder root, '/'-separated, in Unicode normalization form C.
 /// The root itself is the empty key. Watcher paths and walker paths normalize to the same key,
 /// so a decomposed name from FSEvents finds the rows the walker wrote.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
 pub struct DirectoryKey(String);
 
 impl DirectoryKey {

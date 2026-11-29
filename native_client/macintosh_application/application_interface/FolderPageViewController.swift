@@ -306,9 +306,9 @@ extension FolderPageViewController {
 		let name = context.folderName(folder.folder.root)
 		let withdraw = { [weak self] in
 			self?.perform(
-				{ commands throws(WithdrawalRefusal) in try await commands.withdrawFolder(folder.folder.identifier) },
+				{ commands throws(FolderRefusal) in try await commands.withdrawFolder(folder.folder.identifier) },
 				withdrawing: true,
-				describing: { CollectorRefusalWording.withdrawalRefusalSentence($0) }
+				describing: { CollectorRefusalWording.folderRefusalSentence($0) }
 			)
 		}
 		guard renderMode == .interactive, let window = view.window else {

@@ -20,7 +20,7 @@ public enum CollectorRefusalWording {
 		}
 	}
 
-	public static func withdrawalRefusalSentence(_ refusal: WithdrawalRefusal) -> String {
+	public static func folderRefusalSentence(_ refusal: FolderRefusal) -> String {
 		switch refusal {
 		case .FolderUnknown:
 			"This folder is no longer collected."

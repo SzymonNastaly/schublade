@@ -15,6 +15,7 @@ use collection_core::{
     ConnectionStatus, FolderIdentifier, StartFailure, SubmissionControl, Timestamp, TimingPolicy, UploadArrangement,
     UploadDisposition,
 };
+use collection_core::{FolderRules, RuleExclusion};
 use scripted_archive::ScriptedArchive;
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
@@ -257,6 +258,93 @@ fn a_skipped_content_never_uploads_until_restored_and_a_prioritized_one_leads() 
     settle(&collector, &clock, Duration::from_secs(60));
     assert_eq!(archive.submission_count(&invoice), 1);
     assert_eq!(listed(&collector), Vec::new());
+}
+
+#[test]
+fn rules_set_before_the_decision_keep_an_excluded_subfolder_out_of_the_backlog_and_later() {
+    let temporary = tempfile::tempdir().unwrap();
+    let folder_root = temporary.path().join("Downloads");
+    std::fs::create_dir_all(folder_root.join("Books")).unwrap();
+    std::fs::write(folder_root.join("Invoice.pdf"), b"%PDF-1.7 an invoice").unwrap();
+    std::fs::write(folder_root.join("Books/Statistik.pdf"), b"%PDF-1.7 a book").unwrap();
+    let archive = Arc::new(ScriptedArchive::new());
+    let clock = Arc::new(ManualClock::starting_at(Timestamp(1_700_000_000_000)));
+    let (collector, _events) = start(&temporary.path().join("collector.sqlite"), &archive, &clock);
+    collector
+        .connect_archive(
+            ArchiveAddress::parse("https://archive.example.org").unwrap(),
+            ArchiveToken::new("token".to_owned()),
+        )
+        .unwrap();
+    let folder = collector.enroll_folder(folder_root.clone()).unwrap();
+    settle(&collector, &clock, Duration::from_secs(60));
+
+    let mut files: Vec<(String, String)> = collector
+        .folder_files(folder)
+        .unwrap()
+        .into_iter()
+        .map(|file| (file.directory.as_str().to_owned(), file.relative_path))
+        .collect();
+    files.sort();
+    assert_eq!(
+        files,
+        vec![
+            (String::new(), "Invoice.pdf".to_owned()),
+            ("Books".to_owned(), "Books/Statistik.pdf".to_owned()),
+        ]
+    );
+    assert_eq!(
+        collector.set_folder_rules(FolderIdentifier::new(99), FolderRules::default()),
+        Err(CommandRefusal::FolderUnknown {
+            folder: FolderIdentifier::new(99)
+        })
+    );
+    let books = collector
+        .folder_files(folder)
+        .unwrap()
+        .into_iter()
+        .find(|file| !file.directory.is_root())
+        .unwrap()
+        .directory;
+    collector
+        .set_folder_rules(
+            folder,
+            FolderRules {
+                excluded_directories: [books].into(),
+                ..FolderRules::default()
+            },
+        )
+        .unwrap();
+    collector.decide_backlog(&[folder]).unwrap();
+    std::fs::write(folder_root.join("Books/Analysis.pdf"), b"%PDF-1.7 another book").unwrap();
+    // The watcher's hint about the new file arrives on no clock, so the test settles until it has.
+    let mut collected = settle(&collector, &clock, Duration::from_secs(60));
+    for _ in 0..50 {
+        if collected.counts.contents_held_by_rules == 2 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        collected = settle(&collector, &clock, Duration::from_secs(60));
+    }
+
+    assert_eq!(archive.submission_count(&content_digest_of(b"%PDF-1.7 an invoice")), 1);
+    assert_eq!(archive.submission_count(&content_digest_of(b"%PDF-1.7 a book")), 0);
+    assert_eq!(
+        archive.submission_count(&content_digest_of(b"%PDF-1.7 another book")),
+        0
+    );
+    assert_eq!(collected.counts.contents_held_by_rules, 2);
+    assert_eq!(collected.folders[0].rules.excluded_directories.len(), 1);
+    assert!(
+        collector
+            .waiting_uploads()
+            .unwrap()
+            .iter()
+            .all(|upload| upload.disposition
+                == UploadDisposition::HeldByRule {
+                    rule: RuleExclusion::ExcludedDirectory
+                })
+    );
 }
 
 #[test]

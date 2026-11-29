@@ -51,20 +51,20 @@ pub use published_submission::{
     DocumentSubmissionAnswer, DocumentSubmissionRequest, SubmissionPreparationRefusal, prepare_document_submission,
     read_document_submission_answer,
 };
-pub use published_uploads::{UploadArrangement, UploadDisposition, WaitingUpload};
+pub use published_uploads::{
+    FolderFile, FolderRules, RuleExclusion, UploadArrangement, UploadDisposition, WaitingUpload,
+};
 pub use refusals::{
-    ApplicationFault, ApplicationStartFailure, ConnectionRefusal, DecisionRefusal, EnrollmentRefusal,
-    RepresentationRefusal, WithdrawalRefusal,
+    ApplicationFault, ApplicationStartFailure, ConnectionRefusal, DecisionRefusal, EnrollmentRefusal, FolderRefusal,
+    RepresentationRefusal,
 };
 
 use published_library::{
     document_detail, library_facets, listing_answer, published_permission_level, to_core_listing_request,
 };
 use published_status::{origin_host, path_text, publish};
-use published_uploads::publish_waiting_upload;
-use refusals::{
-    application_fault, collector_connection_refusal, decision_refusal, enrollment_refusal, withdrawal_refusal,
-};
+use published_uploads::{core_folder_rules, publish_folder_file, publish_waiting_upload};
+use refusals::{application_fault, collector_connection_refusal, decision_refusal, enrollment_refusal, folder_refusal};
 use status_following::{LibraryAnnouncements, RevisionAnnouncements};
 
 /// Where the application keeps its databases, its downloaded cache, and its credential, and what
@@ -642,10 +642,10 @@ impl Collector {
     }
 
     /// Stops collecting from a folder. The archive keeps what it received.
-    pub async fn withdraw_folder(self: Arc<Self>, folder: FolderIdentifier) -> Result<(), WithdrawalRefusal> {
+    pub async fn withdraw_folder(self: Arc<Self>, folder: FolderIdentifier) -> Result<(), FolderRefusal> {
         blocking::unblock(move || {
             with_collector_core(&self.core, |core| {
-                core.withdraw_folder(folder.into()).map_err(withdrawal_refusal)
+                core.withdraw_folder(folder.into()).map_err(folder_refusal)
             })
         })
         .await
@@ -655,6 +655,32 @@ impl Collector {
     pub async fn pause_submissions(self: Arc<Self>) -> Result<(), ApplicationFault> {
         blocking::unblock(move || {
             with_collector_core(&self.core, |core| core.pause_submissions().map_err(application_fault))
+        })
+        .await
+    }
+
+    /// Replaces a folder's rules, for its backlog and every later file alike.
+    pub async fn set_folder_rules(
+        self: Arc<Self>,
+        folder: FolderIdentifier,
+        rules: FolderRules,
+    ) -> Result<(), FolderRefusal> {
+        blocking::unblock(move || {
+            with_collector_core(&self.core, |core| {
+                core.set_folder_rules(folder.into(), core_folder_rules(rules))
+                    .map_err(folder_refusal)
+            })
+        })
+        .await
+    }
+
+    /// The folder's files whose contents the archive lacks, for the review before its decision.
+    pub async fn folder_files(self: Arc<Self>, folder: FolderIdentifier) -> Result<Vec<FolderFile>, FolderRefusal> {
+        blocking::unblock(move || {
+            with_collector_core(&self.core, |core| {
+                let files = core.folder_files(folder.into()).map_err(folder_refusal)?;
+                Ok(files.into_iter().map(publish_folder_file).collect())
+            })
         })
         .await
     }
@@ -818,7 +844,7 @@ mod tests {
             Err(DecisionRefusal::SurveyIncomplete { folder: folder.clone() })
         );
         assert_eq!(decide(7), Err(DecisionRefusal::FolderUnknown));
-        assert_eq!(withdraw(7), Err(WithdrawalRefusal::FolderUnknown));
+        assert_eq!(withdraw(7), Err(FolderRefusal::FolderUnknown));
 
         assert!(connect(ARCHIVE_ADDRESS).is_ok());
         assert_eq!(
@@ -843,10 +869,7 @@ mod tests {
             enroll(&root),
             Err(EnrollmentRefusal::Application { fault: stopped.clone() })
         );
-        assert_eq!(
-            withdraw(1),
-            Err(WithdrawalRefusal::Application { fault: stopped.clone() })
-        );
+        assert_eq!(withdraw(1), Err(FolderRefusal::Application { fault: stopped.clone() }));
         assert_eq!(decide(1), Err(DecisionRefusal::Application { fault: stopped }));
     }
 
