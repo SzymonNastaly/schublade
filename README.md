@@ -16,11 +16,10 @@ You need:
 ```bash
 pnpm install
 pnpm exec cf auth login
-echo '{ "household_members": ["Alex Meyer", "Sam Meyer"] }' > household.json
-pnpm run provision -- --worker-name schublade --access-email alex@example.com --household-members household.json
+pnpm run provision
 ```
 
-`pnpm run provision` creates the database, storage, search index, and sign-in rules, then deploys the Worker. Run it again at any time, and it reuses what exists.
+`pnpm run provision` asks for the Worker name, an optional domain, the addresses that may sign in, and the household members, and shows a summary to confirm. It then creates the database, storage, search index, and sign-in rules, and deploys the Worker. Run it again at any time, and it reuses what exists. Without a terminal, pass the answers as flags instead, such as `pnpm run provision -- --worker-name schublade --access-email alex@example.com --household-member "Alex Meyer" --household-member "Sam Meyer"`.
 
 - Repeat `--access-email` for each person who may sign in and send mail.
 - To use a domain on your account instead of `workers.dev`, add `--hostname archive.example.com`.
