@@ -184,8 +184,20 @@ impl RepresentationCache {
         content: ContentDigest,
         download: impl FnOnce(&mut dyn Write) -> Result<bool, RepresentationRefusal>,
     ) -> Result<Option<PathBuf>, RepresentationRefusal> {
-        let path = self.thumbnails.join(content.hexadecimal());
+        let path = self.thumbnail_path(content);
         Ok(self.retrieve(&path, None, download)?.then_some(path))
+    }
+
+    /// The file of a picture when it is kept, which counts as handing it out, and never a
+    /// download.
+    pub fn kept_thumbnail(&self, content: ContentDigest) -> Option<PathBuf> {
+        let path = self.thumbnail_path(content);
+        let _downloads = self.downloads();
+        handed_out(&path).then_some(path)
+    }
+
+    fn thumbnail_path(&self, content: ContentDigest) -> PathBuf {
+        self.thumbnails.join(content.hexadecimal())
     }
 
     fn downloads(&self) -> MutexGuard<'_, HashSet<PathBuf>> {

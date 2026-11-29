@@ -40,7 +40,8 @@ pub use published_library::{
     DocumentListing, DocumentPerson, DocumentRow, FailureReason, FieldValue, IngestionStage, LibraryCopy,
     LibraryCounts, LibraryFacets, LibraryScope, LibraryStatus, ListingAnswer, ListingDifference, ListingHeading,
     ListingOrder, ListingRequest, ListingRow, LocalFile, MemberIdentifier, NamedScope, OriginalKind, OriginalStorage,
-    PublishedPermissionLevel, RowPassage, ScopeCount, SenderIdentifier, TagIdentifier,
+    PublishedPermissionLevel, RowPassage, ScopeCount, SenderIdentifier, SpotlightCatalog, SpotlightDocument,
+    SpotlightRevision, TagIdentifier,
 };
 pub use published_status::{
     Activity, ArchiveConnection, ArchivePermission, AttentionItem, BacklogSummary, CollectionProgress, CollectorStatus,
@@ -60,7 +61,8 @@ pub use refusals::{
 };
 
 use published_library::{
-    document_detail, library_facets, listing_answer, published_permission_level, to_core_listing_request,
+    document_detail, library_facets, listing_answer, published_permission_level, spotlight_catalog,
+    to_core_listing_request,
 };
 use published_status::{origin_host, path_text, publish};
 use published_uploads::{core_folder_rules, publish_folder_file, publish_waiting_upload};
@@ -518,6 +520,40 @@ impl Library {
                 return Ok(None);
             };
             Ok(replica.document(&identifier)?.map(document_detail))
+        })
+        .await
+    }
+
+    /// Each archived document with its revision, for Spotlight.
+    pub async fn spotlight_catalog(self: Arc<Self>) -> Result<SpotlightCatalog, ApplicationFault> {
+        blocking::unblock(move || {
+            let replica = replica_handle(&self.core)?;
+            Ok(spotlight_catalog(replica.document_revisions()?))
+        })
+        .await
+    }
+
+    /// What Spotlight shows of a document, or `None` when the copy does not hold it. Nothing is
+    /// read from the archive.
+    pub async fn spotlight_document(
+        self: Arc<Self>,
+        document: DocumentIdentifier,
+    ) -> Result<Option<SpotlightDocument>, ApplicationFault> {
+        blocking::unblock(move || {
+            let replica = replica_handle(&self.core)?;
+            let Some(identifier) = archive_access::DocumentIdentifier::parse(&document.value) else {
+                return Ok(None);
+            };
+            let Some(detail) = replica.document(&identifier)? else {
+                return Ok(None);
+            };
+            Ok(Some(SpotlightDocument {
+                detail: document_detail(detail),
+                text: replica.held_text(&identifier)?,
+                thumbnail: replica
+                    .kept_thumbnail(&identifier)?
+                    .map(|path| LocalFile { path: path_text(&path) }),
+            }))
         })
         .await
     }

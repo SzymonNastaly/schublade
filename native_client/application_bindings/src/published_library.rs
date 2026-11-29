@@ -319,6 +319,39 @@ pub struct DocumentDetail {
     pub suggested_file_name: String,
 }
 
+/// What Spotlight holds of the library: each archived document with the revision at which what it
+/// shows last changed, so an application renews only the documents whose revision moved.
+#[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
+pub enum SpotlightCatalog {
+    /// The copy mirrors no archive, so Spotlight holds none of its documents.
+    Unattached,
+    Attached {
+        archive_origin: String,
+        /// Another identifier is another file of the copy, whose revisions start again, so no
+        /// revision read under the former one says anything of it.
+        copy_identifier: String,
+        /// In the order of their identifiers.
+        documents: Vec<SpotlightRevision>,
+    },
+}
+
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct SpotlightRevision {
+    pub document: DocumentIdentifier,
+    pub content_revision: u64,
+}
+
+/// What Spotlight shows of one document, from the copy alone: neither the text nor the picture
+/// is requested from the archive for it.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct SpotlightDocument {
+    pub detail: DocumentDetail,
+    /// The extracted Markdown, when the copy holds it.
+    pub text: Option<String>,
+    /// The picture of the first page, when this device keeps it.
+    pub thumbnail: Option<LocalFile>,
+}
+
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct LocalFile {
     pub path: String,
@@ -517,6 +550,36 @@ pub(crate) fn document_detail(detail: archive_replica::DocumentDetail) -> Docume
         arrived_at: system_time(arrived_at),
         archive_page,
         suggested_file_name,
+    }
+}
+
+pub(crate) fn spotlight_catalog(revisions: Option<archive_replica::DocumentRevisions>) -> SpotlightCatalog {
+    let Some(archive_replica::DocumentRevisions {
+        archive_origin,
+        copy_identifier,
+        documents,
+    }) = revisions
+    else {
+        return SpotlightCatalog::Unattached;
+    };
+    SpotlightCatalog::Attached {
+        archive_origin,
+        copy_identifier,
+        documents: documents
+            .into_iter()
+            .map(|revision| {
+                let archive_replica::DocumentRevision {
+                    document,
+                    content_revision,
+                } = revision;
+                SpotlightRevision {
+                    document: DocumentIdentifier {
+                        value: document.as_str().to_owned(),
+                    },
+                    content_revision,
+                }
+            })
+            .collect(),
     }
 }
 

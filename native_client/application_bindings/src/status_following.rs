@@ -331,7 +331,7 @@ mod tests {
         Amount, ArchiveConnection, ArchivePermission, BacklogSummary, CalendarDate, CollectionPlacement,
         CollectionProgress, ConnectionCondition, DocumentCondition, DocumentIdentifier, DocumentRow, FolderAdmission,
         FolderIdentifier, FolderReference, LibraryCopy, LibraryScope, ListingHeading, ListingOrder, ListingRequest,
-        ListingRow, OriginalKind, RowPassage, SkipReason, SkippedCount,
+        ListingRow, OriginalKind, RowPassage, SkipReason, SkippedCount, SpotlightCatalog,
     };
 
     const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../test_fixtures/collection_corpus");
@@ -674,12 +674,43 @@ mod tests {
             pollster::block_on(Arc::clone(&library).extracted_text(pub_first_id.clone())).unwrap(),
             "Ihr Stromzählerstand beträgt 48213 kWh."
         );
+        let SpotlightCatalog::Attached {
+            archive_origin,
+            documents: indexed,
+            ..
+        } = pollster::block_on(Arc::clone(&library).spotlight_catalog()).unwrap()
+        else {
+            panic!("the copy mirrors the archive");
+        };
+        assert_eq!(archive_origin, "https://archive.example.org");
+        assert_eq!(
+            indexed
+                .into_iter()
+                .map(|revision| revision.document)
+                .collect::<Vec<_>>(),
+            vec![pub_first_id.clone()]
+        );
+        // Spotlight takes the text the copy holds and no picture until a window downloaded one.
+        let unpictured = pollster::block_on(Arc::clone(&library).spotlight_document(pub_first_id.clone()))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            unpictured.text.as_deref(),
+            Some("Ihr Stromzählerstand beträgt 48213 kWh.")
+        );
+        assert_eq!(unpictured.thumbnail, None);
+        assert_eq!(unpictured.detail, detail);
+
         let original = pollster::block_on(Arc::clone(&library).original(pub_first_id.clone())).unwrap();
         assert_eq!(std::fs::read(&original.path).unwrap(), pdf_bytes);
-        let thumbnail = pollster::block_on(Arc::clone(&library).thumbnail(pub_first_id))
+        let thumbnail = pollster::block_on(Arc::clone(&library).thumbnail(pub_first_id.clone()))
             .unwrap()
             .unwrap();
         assert_eq!(std::fs::read(&thumbnail.path).unwrap(), png_bytes);
+        let pictured = pollster::block_on(Arc::clone(&library).spotlight_document(pub_first_id))
+            .unwrap()
+            .unwrap();
+        assert_eq!(pictured.thumbnail, Some(thumbnail));
 
         // A second document added later produces a listing difference against the preceding listing.
         fixture.archive.put_document(DocumentRecord {

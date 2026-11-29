@@ -59,6 +59,24 @@ pub struct RepresentationSource {
     pub kind: OriginalKind,
 }
 
+/// Each archived document of the copy with the revision at which what it shows last changed, for
+/// an index outside the copy that renews only what changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentRevisions {
+    pub archive_origin: String,
+    /// Another identifier is another file, whose revisions start again.
+    pub copy_identifier: String,
+    /// In the order of their identifiers.
+    pub documents: Vec<DocumentRevision>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentRevision {
+    pub document: DocumentIdentifier,
+    /// Rises with every change of the document's record, of a name it shows, or of its text.
+    pub content_revision: u64,
+}
+
 impl ReplicaQueries {
     /// Opens a copy that `ReplicaStore::open` created.
     pub fn open(path: &Path) -> rusqlite::Result<ReplicaQueries> {
@@ -237,6 +255,33 @@ impl ReplicaQueries {
                 })
             })
             .optional()
+    }
+
+    /// `None` while the copy mirrors no archive. A document in ingestion or one that failed is
+    /// not listed, because it has nothing to show yet.
+    pub fn document_revisions(&mut self) -> rusqlite::Result<Option<DocumentRevisions>> {
+        let snapshot = self.connection.transaction()?;
+        let mirror: Option<(String, String)> = snapshot
+            .prepare_cached("SELECT archive_origin, copy_identifier FROM mirror")?
+            .query_row([], |row| Ok((row.get("archive_origin")?, row.get("copy_identifier")?)))
+            .optional()?;
+        let Some((archive_origin, copy_identifier)) = mirror else {
+            return Ok(None);
+        };
+        let documents = snapshot
+            .prepare_cached("SELECT id, content_revision FROM documents WHERE status = 'archived' ORDER BY id")?
+            .query_map([], |row| {
+                Ok(DocumentRevision {
+                    document: stored(row, "id", DocumentIdentifier::parse)?,
+                    content_revision: stored_count(row, "content_revision")?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<DocumentRevision>>>()?;
+        Ok(Some(DocumentRevisions {
+            archive_origin,
+            copy_identifier,
+            documents,
+        }))
     }
 
     /// `None` when the copy does not hold the document.

@@ -8,8 +8,9 @@
 //! The two search tables have no trigger. `write_document`, `remove_record`, and the upsert of
 //! a member, sender, category, or tag name the documents whose search rows they leave stale,
 //! and `write_page` rewrites those rows before it ends. `record_texts` writes the text search
-//! rows. All of it happens in the transaction of the record, so a search never sees a name the
-//! records no longer hold.
+//! rows. Either gives the documents whose rows it wrote the copy's new `content_revision`, which
+//! tells an index outside the copy what to renew. All of it happens in the transaction of the
+//! record, so a search never sees a name the records no longer hold.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,7 +30,7 @@ use crate::text_retrieval::{AwaitedText, RetrievedText};
 
 /// The `user_version` of a file with the schema of `replica_schema.sql`. Raise it with every
 /// change of the schema: a file of another version is replaced and filled again.
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
 const SCHEMA: &str = include_str!("replica_schema.sql");
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -265,25 +266,28 @@ impl ReplicaStore {
         }
         // The search rows come after every text row and in the order of their rows, for the
         // reason `StaleSearchRows` gives.
-        let mut indexed_text = false;
+        let indexed: Vec<i64> = recorded
+            .iter()
+            .filter_map(|(document_row, markdown)| markdown.map(|_| *document_row))
+            .collect();
+        if indexed.is_empty() {
+            return transaction.commit();
+        }
+        run(
+            &transaction,
+            "UPDATE mirror SET content_revision = content_revision + 1",
+            [],
+        )?;
         for (document_row, markdown) in &recorded {
             if let Some(markdown) = markdown {
-                let indexed = index_body_text(markdown);
                 run(
                     &transaction,
                     "INSERT INTO document_text_search (rowid, markdown) VALUES (?1, ?2)",
-                    params![document_row, indexed.as_ref()],
+                    params![document_row, index_body_text(markdown).as_ref()],
                 )?;
-                indexed_text = true;
             }
         }
-        if indexed_text {
-            run(
-                &transaction,
-                "UPDATE mirror SET content_revision = content_revision + 1",
-                [],
-            )?;
-        }
+        mark_revised(&transaction, &indexed)?;
         transaction.commit()
     }
 
@@ -439,7 +443,8 @@ impl StaleSearchRows {
     /// Writes the detail search rows from the records as they stand: the title, the names the
     /// document refers to, the document's own date, its field values, and its summary. Both the
     /// trigram table (`document_detail_search`) and the word-prefix table (`document_detail_words`)
-    /// are updated in ascending `document_row` order.
+    /// are updated in ascending `document_row` order. Each document that is still there then
+    /// takes the mirror's `content_revision`, which the page has raised before.
     fn rewrite(self, transaction: &Transaction<'_>) -> rusqlite::Result<()> {
         for document_row in &self.texts {
             run(
@@ -515,8 +520,24 @@ impl StaleSearchRows {
                 )?;
             }
         }
-        Ok(())
+        mark_revised(transaction, &self.details)
     }
+}
+
+/// Gives each document the mirror's `content_revision`, after the search rows of the transaction,
+/// for the reason `StaleSearchRows` gives. A document that is gone changes nothing.
+fn mark_revised<'rows>(
+    transaction: &Transaction<'_>,
+    document_rows: impl IntoIterator<Item = &'rows i64>,
+) -> rusqlite::Result<()> {
+    for document_row in document_rows {
+        run(
+            transaction,
+            "UPDATE documents SET content_revision = (SELECT content_revision FROM mirror) WHERE document_row = ?1",
+            [document_row],
+        )?;
+    }
+    Ok(())
 }
 
 fn recreate_database(path: &Path) -> rusqlite::Result<Connection> {
@@ -837,7 +858,6 @@ fn write_page(
     for removed in &page.removed {
         changed += remove_record(transaction, removed, &mut stale)?;
     }
-    stale.rewrite(transaction)?;
     if changed > 0 {
         run(
             transaction,
@@ -845,6 +865,7 @@ fn write_page(
             [],
         )?;
     }
+    stale.rewrite(transaction)?;
     let unsettled_documents = transaction.query_row(
         "SELECT count(*) AS unsettled FROM documents WHERE status NOT IN ('archived', 'failed')",
         [],

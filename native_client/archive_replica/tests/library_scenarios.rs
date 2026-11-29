@@ -651,3 +651,100 @@ fn a_person_sees_the_space_originals_hold_lowers_their_limit_and_removes_them() 
     assert_eq!(archive.original_downloads(), downloads + 1);
     replica.shutdown();
 }
+
+/// The revision of each listed document, by its number.
+fn revisions_of(replica: &Replica) -> BTreeMap<usize, u64> {
+    replica
+        .document_revisions()
+        .unwrap()
+        .unwrap()
+        .documents
+        .into_iter()
+        .map(|revision| {
+            let number = revision.document.as_str().rsplit('-').next().unwrap();
+            (usize::from_str_radix(number, 16).unwrap(), revision.content_revision)
+        })
+        .collect()
+}
+
+#[test]
+fn a_document_revision_rises_exactly_when_what_the_document_shows_changes() {
+    let archive = Arc::new(ScriptedArchive::with_page_entries(250));
+    let utility = SenderIdentifier::parse(&identifier(2, 1)).unwrap();
+    archive.put_sender(SenderRecord {
+        identifier: utility.clone(),
+        name: "Stadtwerke Talbrück".to_owned(),
+    });
+    let statement = b"Jahresabrechnung Strom 2025";
+    archive.put_document(DocumentRecord {
+        sender: Some(utility.clone()),
+        original: Some(content_of(statement)),
+        ..letter(1, "Jahresabrechnung Strom", "2026-02-10")
+    });
+    archive.put_text(
+        &document_identifier(1),
+        "Ihr Zählerstand am 31.12.2025 betrug 48.213 kWh.",
+    );
+    archive.put_thumbnail(&document_identifier(1), b"first page");
+    archive.put_document(letter(2, "Hausratversicherung Nachtrag", "2025-11-03"));
+    archive.put_document(arriving(3));
+    let directory = tempfile::tempdir().unwrap();
+    let (replica, events) = start_replica(&archive, directory.path(), None);
+    assert_eq!(replica.document_revisions().unwrap(), None);
+    attach(&replica, &archive);
+    let revision = settled(&replica, &events, 0);
+
+    let mirrored = replica.document_revisions().unwrap().unwrap();
+    assert_eq!(mirrored.archive_origin, ARCHIVE_ORIGIN);
+    assert_eq!(mirrored.copy_identifier.len(), 32);
+    // The file in ingestion has nothing to show yet. The first letter's text arrived after the
+    // page that brought both letters, and the second letter has none.
+    let filled = revisions_of(&replica);
+    assert_eq!(filled.keys().copied().collect::<Vec<_>>(), [1, 2]);
+    assert!(filled[&1] > filled[&2], "{filled:?}");
+    assert_eq!(
+        replica.held_text(&document_identifier(1)).unwrap().as_deref(),
+        Some("Ihr Zählerstand am 31.12.2025 betrug 48.213 kWh.")
+    );
+    assert_eq!(replica.held_text(&document_identifier(2)).unwrap(), None);
+    // A picture is only ever the one a window downloaded.
+    assert_eq!(replica.kept_thumbnail(&document_identifier(1)).unwrap(), None);
+    let downloaded = replica.thumbnail(&document_identifier(1)).unwrap();
+    assert_eq!(replica.kept_thumbnail(&document_identifier(1)).unwrap(), downloaded);
+    assert!(downloaded.is_some());
+
+    // A new name of the sender is shown by the first letter alone.
+    archive.put_sender(SenderRecord {
+        identifier: utility,
+        name: "Talbrücker Energie GmbH".to_owned(),
+    });
+    replica.wake(WakeReason::PersonRequested);
+    let revision = settled(&replica, &events, revision);
+    let renamed = revisions_of(&replica);
+    assert!(renamed[&1] > filled[&1], "{renamed:?}");
+    assert_eq!(renamed[&2], filled[&2]);
+
+    // A document that is filed joins, one that is deleted leaves, and the rest stay as they were.
+    archive.put_document(letter(3, "Kündigung des Mietvertrags", "2026-03-02"));
+    archive.delete_as_owner(&document_identifier(2));
+    replica.wake(WakeReason::PersonRequested);
+    settled(&replica, &events, revision);
+    let revised = revisions_of(&replica);
+    assert_eq!(revised.keys().copied().collect::<Vec<_>>(), [1, 3]);
+    assert_eq!(revised[&1], renamed[&1]);
+    assert!(revised[&3] > renamed[&1], "{revised:?}");
+    assert_eq!(
+        replica.document_revisions().unwrap().unwrap().copy_identifier,
+        mirrored.copy_identifier
+    );
+
+    // Another file starts its revisions again, under another identifier.
+    let other_directory = tempfile::tempdir().unwrap();
+    let (other_replica, other_events) = start_replica(&archive, other_directory.path(), None);
+    attach(&other_replica, &archive);
+    settled(&other_replica, &other_events, 0);
+    assert_ne!(
+        other_replica.document_revisions().unwrap().unwrap().copy_identifier,
+        mirrored.copy_identifier
+    );
+}

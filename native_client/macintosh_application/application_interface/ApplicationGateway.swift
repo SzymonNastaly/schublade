@@ -250,6 +250,20 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 	}
 }
 
+extension ApplicationGateway: SpotlightQueries {
+	func spotlightCatalog() async throws(ApplicationFault) -> SpotlightCatalog {
+		try await libraryQuery { library in
+			try await library.spotlightCatalog()
+		}
+	}
+
+	func spotlightDocument(_ document: DocumentIdentifier) async throws(ApplicationFault) -> SpotlightDocument? {
+		try await libraryQuery { library in
+			try await library.spotlightDocument(document: document)
+		}
+	}
+}
+
 extension ApplicationGateway {
 	func deleteDocument(_ document: DocumentIdentifier) async throws(DeletionRefusal) {
 		guard let library else {

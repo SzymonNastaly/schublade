@@ -10,6 +10,7 @@ final class ApplicationController {
 	let environment: ApplicationEnvironment
 	private let gateway: ApplicationGateway
 	private let notifier: CollectorNotifier
+	private let spotlightIndexer: SpotlightIndexer
 	let preferences: ApplicationPreferences
 	let loginItem: LoginItem
 	private var launchOrigin = LaunchOrigin.person
@@ -19,14 +20,6 @@ final class ApplicationController {
 	private var isTerminating = false
 	private var startTask: Task<Bool, Never>?
 	private var followTask: Task<Void, Never>?
-
-	var applicationCommands: any ApplicationCommands {
-		gateway
-	}
-
-	var libraryQueries: any LibraryQueries {
-		gateway
-	}
 
 	var collectorCommands: any CollectorCommands {
 		gateway
@@ -51,6 +44,7 @@ final class ApplicationController {
 		self.statusItem = statusItem
 		self.mainWindowController = mainWindowController
 		notifier = CollectorNotifier(isEnabled: !environment.isIsolated)
+		spotlightIndexer = SpotlightIndexer(queries: gateway, preferences: preferences, environment: environment)
 		self.preferences = preferences
 		loginItem = LoginItem(isInert: environment.isIsolated)
 		notifier.onOpen = { [weak mainWindowController] action in
@@ -96,6 +90,7 @@ final class ApplicationController {
 		let settings = settingsWindowController ?? SettingsWindowController(
 			loginItem: loginItem,
 			statusItem: statusItem.item,
+			spotlight: spotlightIndexer,
 			storage: StorageSettingsViewController(commands: gateway, preferences: preferences)
 		) { [weak mainWindowController] in
 			mainWindowController?.present()
@@ -204,6 +199,7 @@ final class ApplicationController {
 			$0.libraryFault = nil
 			$0.library = status
 		}
+		spotlightIndexer.observe(status)
 		if status.contentRevision != shownContentRevision {
 			shownContentRevision = status.contentRevision
 			mainWindowController.contentRevisionChanged(to: shownContentRevision)

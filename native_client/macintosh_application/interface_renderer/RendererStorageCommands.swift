@@ -16,3 +16,8 @@ final class RendererStorageCommands: StorageCommands {
 final class RendererStatusItemVisibility: StatusItemVisibility {
 	var isVisible = true
 }
+
+/// Documents that Spotlight shows, without indexing any.
+final class RendererSpotlightIndexingSetting: SpotlightIndexingSetting {
+	var isEnabled = true
+}

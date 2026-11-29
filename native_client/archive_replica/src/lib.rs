@@ -49,7 +49,7 @@ pub use document_listing::{
     ListingRequest, ListingRow, NamedScope, ReplicaFacets, RowPassage, ScopeCount, listing_difference,
 };
 pub use replica_coordinator::exchange_page;
-pub use replica_queries::{ReplicaQueries, RepresentationSource, TextStanding};
+pub use replica_queries::{DocumentRevision, DocumentRevisions, ReplicaQueries, RepresentationSource, TextStanding};
 pub use replica_store::{CopyExtent, Mirror, PageApplication, ReplicaStore, StagedPage};
 pub use replica_synchronization::{
     Attendance, SuspensionReason, SynchronizationEffect, SynchronizationInput, SynchronizationState,
@@ -323,6 +323,22 @@ impl Replica {
         self.query(|queries| queries.document(document))
     }
 
+    /// Each archived document with the revision at which what it shows last changed, or `None`
+    /// while the copy mirrors no archive.
+    pub fn document_revisions(&self) -> Result<Option<DocumentRevisions>, ReplicaFault> {
+        self.query(ReplicaQueries::document_revisions)
+    }
+
+    /// The extracted Markdown of a document when the copy holds it, and `None` without asking
+    /// the archive, as for an index that a request for every text would make costly.
+    pub fn held_text(&self, document: &DocumentIdentifier) -> Result<Option<String>, ReplicaFault> {
+        let standing = self.query(|queries| queries.text_standing(document))?;
+        Ok(match standing {
+            Some(TextStanding::Held(markdown)) => Some(markdown),
+            Some(TextStanding::ArchiveHoldsNone | TextStanding::NotRetrieved { .. }) | None => None,
+        })
+    }
+
     /// The extracted Markdown of a document, from the copy. A text the lanes have not brought
     /// yet is read from the archive on the calling thread and handed to the coordinator to keep.
     pub fn extracted_text(&self, document: &DocumentIdentifier) -> Result<String, RepresentationRefusal> {
@@ -376,6 +392,15 @@ impl Replica {
             let answer = self.followed_archive()?.download_thumbnail(document, destination)?;
             Ok(answer == ThumbnailAnswer::Received)
         })
+    }
+
+    /// The file of the picture of a document's first page when this device keeps it, or `None`
+    /// without downloading it, also for a document the copy does not hold.
+    pub fn kept_thumbnail(&self, document: &DocumentIdentifier) -> Result<Option<PathBuf>, ReplicaFault> {
+        let source = self.query(|queries| queries.representation_source(document))?;
+        Ok(source
+            .and_then(|source| source.original)
+            .and_then(|content| self.representations.kept_thumbnail(content)))
     }
 
     /// Asks the archive to delete a document, on the calling thread. Once the archive holds it no

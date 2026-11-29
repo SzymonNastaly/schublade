@@ -3,15 +3,16 @@ import Foundation
 
 /// What the application remembers about a person's choices: whether the login item was ever
 /// established, the quit alert's "do not ask again", the scope and document the window showed
-/// last, and whether the inspector shows. The isolated environment keeps them in a suite of its
-/// own, emptied as it opens, so a test never reads an installed application's preferences or what
-/// an earlier test left.
+/// last, whether the inspector shows, and whether Spotlight finds the documents. The isolated
+/// environment keeps them in a suite of its own, emptied as it opens, so a test never reads an
+/// installed application's preferences or what an earlier test left.
 public final class ApplicationPreferences {
 	private static let loginItemEstablishedKey = "loginItemEstablished"
 	private static let quitAlertSuppressedKey = "quitAlertSuppressed"
 	private static let originalStorageLimitKey = "originalStorageLimit"
 	private static let libraryPlaceKey = "libraryPlace"
 	private static let inspectorVisibleKey = "inspectorVisible"
+	private static let showsDocumentsInSpotlightKey = "showsDocumentsInSpotlight"
 	/// Two gigabytes, the design's default room for downloaded originals.
 	static let defaultOriginalStorageLimit: UInt64 = 2_000_000_000
 
@@ -57,6 +58,12 @@ public final class ApplicationPreferences {
 	var inspectorVisible: Bool {
 		get { defaults.object(forKey: Self.inspectorVisibleKey) as? Bool ?? true }
 		set { defaults.set(newValue, forKey: Self.inspectorVisibleKey) }
+	}
+
+	/// Whether Spotlight finds the library's documents, which it does until the person turns it off.
+	var showsDocumentsInSpotlight: Bool {
+		get { defaults.object(forKey: Self.showsDocumentsInSpotlightKey) as? Bool ?? true }
+		set { defaults.set(newValue, forKey: Self.showsDocumentsInSpotlightKey) }
 	}
 
 	var quitAlertSuppressed: Bool {

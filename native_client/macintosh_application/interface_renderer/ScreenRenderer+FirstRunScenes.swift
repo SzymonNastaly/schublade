@@ -35,7 +35,8 @@ extension ScreenRenderer {
 			("settings_general", {
 				GeneralSettingsViewController(
 					loginItem: LoginItem(isInert: true),
-					statusItem: RendererStatusItemVisibility()
+					statusItem: RendererStatusItemVisibility(),
+					spotlight: RendererSpotlightIndexingSetting()
 				)
 			}),
 			("settings_archive", { [fixtures] in

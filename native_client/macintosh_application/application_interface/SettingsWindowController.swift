@@ -8,13 +8,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 	init(
 		loginItem: LoginItem,
 		statusItem: NSStatusItem,
+		spotlight: any SpotlightIndexingSetting,
 		storage: StorageSettingsViewController,
 		onReplaceToken: @escaping () -> Void
 	) {
 		archive = ArchiveSettingsViewController(onReplaceToken: onReplaceToken)
 		let tabs = SettingsTabViewController()
 		tabs.tabStyle = .toolbar
-		let general = GeneralSettingsViewController(loginItem: loginItem, statusItem: statusItem)
+		let general = GeneralSettingsViewController(loginItem: loginItem, statusItem: statusItem, spotlight: spotlight)
 		let tabsWithSymbols: [(NSViewController, String)] = [
 			(general, "gearshape"),
 			(archive, "archivebox"),

@@ -23,7 +23,10 @@ CREATE TABLE mirror (
 	-- Milliseconds since 1970 of the last page that reached the journal's end.
 	synchronized_at         INTEGER,
 	-- Rises in every transaction that changes a record or a text.
-	content_revision        INTEGER NOT NULL DEFAULT 0
+	content_revision        INTEGER NOT NULL DEFAULT 0,
+	-- Chosen when the row is first written, so once per file. content_revision starts again at
+	-- zero in a new file, so a revision is compared only with one read under the same identifier.
+	copy_identifier         TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
 ) STRICT;
 
 CREATE TABLE members (
@@ -79,6 +82,10 @@ CREATE TABLE documents (
 	currency           TEXT,
 	-- The order of the archive's own listing: a document without a date takes the day it arrived.
 	listing_date       TEXT GENERATED ALWAYS AS (coalesce(document_date, date(arrived_at / 1000, 'unixepoch'))) STORED,
+	-- The mirror's content_revision of the transaction that last changed what the document shows:
+	-- its record, a name it refers to, or its text. It moves exactly with the detail and text
+	-- search rows, so an index outside the copy, such as Spotlight's, renews only these documents.
+	content_revision   INTEGER NOT NULL DEFAULT 0,
 	CHECK ((person_assignment = 'member') = (member_id IS NOT NULL)),
 	CHECK ((status = 'failed') = (failure_reason IS NOT NULL))
 ) STRICT;

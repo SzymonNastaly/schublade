@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationBindings
 import ApplicationPresentation
+import CoreSpotlight
 import os
 
 public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
@@ -66,6 +67,22 @@ public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
 	public func applicationDidBecomeActive(_: Notification) {
 		controller.applicationActivated()
+	}
+
+	/// A document chosen among Spotlight's results opens in the window, selected in All Documents.
+	public func application(
+		_: NSApplication,
+		continue userActivity: NSUserActivity,
+		restorationHandler _: @escaping ([any NSUserActivityRestoring]) -> Void
+	) -> Bool {
+		guard userActivity.activityType == CSSearchableItemActionType,
+		      let identifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String
+		else {
+			return false
+		}
+		let document = DocumentIdentifier(value: identifier)
+		controller.mainWindowController.show(.library(.allDocuments, title: nil), selecting: document)
+		return true
 	}
 
 	public func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
