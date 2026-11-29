@@ -4,10 +4,14 @@ import AppKit
 /// at most 680 points wide, centred, that scrolls when it outgrows the window.
 final class PageColumnView: NSView {
 	private static let widestColumn: CGFloat = 680
+	private static let columnMargin: CGFloat = 28
 
 	let column = NSStackView()
 	private let scrollView = NSScrollView()
 	private let documentView = FlippedClipDocumentView()
+	/// Set from the page's width in `layout()`. A constraint between the column and the page would
+	/// press on the split view with its priority and widen the sidebar whenever a page shows.
+	private lazy var columnWidth = column.widthAnchor.constraint(equalToConstant: Self.widestColumn)
 
 	override init(frame frameRect: NSRect) {
 		super.init(frame: frameRect)
@@ -25,9 +29,8 @@ final class PageColumnView: NSView {
 		scrollView.translatesAutoresizingMaskIntoConstraints = false
 		addSubview(scrollView)
 
-		let fullWidth = column.widthAnchor.constraint(equalTo: documentView.widthAnchor, constant: -56)
 		// Below the window's own size, which holds at 500, so a page never resizes the window.
-		fullWidth.priority = NSLayoutConstraint.Priority(490)
+		columnWidth.priority = NSLayoutConstraint.Priority(490)
 		NSLayoutConstraint.activate([
 			scrollView.topAnchor.constraint(equalTo: topAnchor),
 			scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -35,12 +38,19 @@ final class PageColumnView: NSView {
 			scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
 			documentView.widthAnchor.constraint(equalTo: scrollView.contentView.widthAnchor),
 			documentView.heightAnchor.constraint(greaterThanOrEqualTo: scrollView.contentView.heightAnchor),
-			column.topAnchor.constraint(equalTo: documentView.topAnchor, constant: 28),
-			column.bottomAnchor.constraint(lessThanOrEqualTo: documentView.bottomAnchor, constant: -28),
+			column.topAnchor.constraint(equalTo: documentView.topAnchor, constant: Self.columnMargin),
+			column.bottomAnchor.constraint(lessThanOrEqualTo: documentView.bottomAnchor, constant: -Self.columnMargin),
 			column.centerXAnchor.constraint(equalTo: documentView.centerXAnchor),
-			column.widthAnchor.constraint(lessThanOrEqualToConstant: Self.widestColumn),
-			fullWidth,
+			columnWidth,
 		])
+	}
+
+	override func layout() {
+		let width = min(Self.widestColumn, max(0, bounds.width - 2 * Self.columnMargin))
+		if columnWidth.constant != width {
+			columnWidth.constant = width
+		}
+		super.layout()
 	}
 
 	@available(*, unavailable)
