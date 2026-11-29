@@ -1,18 +1,19 @@
 import AppKit
 import ApplicationPresentation
 
-/// The alerts of a deletion. The question's default button is Cancel, because a deletion cannot be
-/// undone: Return keeps the document, and Command-Delete, which asked, confirms.
+/// The alerts of a deletion. The question names what it deletes and that it cannot be undone, so
+/// Return confirms, as it does in Finder's and Mail's deletion questions, and Escape keeps the
+/// document.
 public enum DocumentDeletionAlert {
 	public static func confirmation(_ wording: DocumentDeletionConfirmation) -> NSAlert {
 		let alert = NSAlert()
 		alert.messageText = wording.message
 		alert.informativeText = wording.information
-		alert.addButton(withTitle: wording.cancelTitle)
+		let cancel = alert.addButton(withTitle: wording.cancelTitle)
 		let delete = alert.addButton(withTitle: wording.deleteTitle)
 		delete.hasDestructiveAction = true
-		delete.keyEquivalent = String(UnicodeScalar(UInt8(NSBackspaceCharacter)))
-		delete.keyEquivalentModifierMask = .command
+		cancel.keyEquivalent = "\u{1b}"
+		delete.keyEquivalent = "\r"
 		return alert
 	}
 
