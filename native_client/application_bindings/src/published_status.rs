@@ -170,6 +170,8 @@ pub struct CollectionProgress {
     /// carry it. Each becomes one document when it is submitted, after its folder's decision
     /// while the folder awaits one.
     pub documents_awaiting_submission: u64,
+    /// Distinct contents the archive lacks that a person skipped; they never upload until restored.
+    pub documents_skipped: u64,
     /// Files still settling or waiting to be read, plus the distinct contents still waiting for
     /// the archive's answer.
     pub files_under_examination: u64,
@@ -564,6 +566,7 @@ fn collection_progress(counts: collection_core::StateCounts) -> CollectionProgre
         paths_unreadable: _,
         contents_unresolved,
         contents_awaiting_submission,
+        contents_skipped,
         contents_present,
         contents_deleted: _,
         contents_refused: _,
@@ -572,6 +575,7 @@ fn collection_progress(counts: collection_core::StateCounts) -> CollectionProgre
     CollectionProgress {
         documents_in_archive: contents_present,
         documents_awaiting_submission: contents_awaiting_submission,
+        documents_skipped: contents_skipped,
         files_under_examination: paths_stabilizing + paths_awaiting_digest + contents_unresolved,
     }
 }
@@ -743,6 +747,7 @@ mod tests {
                 paths_unreadable: 1,
                 contents_unresolved: 4,
                 contents_awaiting_submission: 5,
+                contents_skipped: 2,
                 contents_present: 6,
                 contents_deleted: 1,
                 contents_refused: 0,
@@ -830,6 +835,7 @@ mod tests {
                 progress: CollectionProgress {
                     documents_in_archive: 6,
                     documents_awaiting_submission: 5,
+                    documents_skipped: 2,
                     files_under_examination: 7,
                 },
                 activities: vec![

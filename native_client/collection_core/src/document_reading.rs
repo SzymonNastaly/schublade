@@ -5,6 +5,8 @@
 
 pub use archive_access::DerivedRepresentations;
 
+use std::path::Path;
+
 use crate::file_system_observation::VerifiedContent;
 
 /// Reads a document whose bytes a submission verified. Called on a submission lane, so two
@@ -13,6 +15,15 @@ pub trait DocumentReader: Send + Sync {
     /// Never fails: a reader that cannot read a document, or a page of it, leaves it out, and the
     /// archive reads the original itself. So reading never holds back a submission.
     fn read(&self, content: &VerifiedContent) -> DerivedRepresentations;
+
+    /// The pages of the PDF at `path`, which the caller found unchanged a moment ago, or `None`
+    /// for a picture or a file the reader cannot open. Called on the page count lane during the
+    /// survey, so a person can sort what waits by its length. Never reads an iCloud placeholder:
+    /// the lane passes only paths of a `ReadableSignature`.
+    fn count_pages(&self, path: &Path) -> Option<u32> {
+        let _ = path;
+        None
+    }
 }
 
 /// Reads nothing, so the archive reads every original itself, as it did before collectors sent

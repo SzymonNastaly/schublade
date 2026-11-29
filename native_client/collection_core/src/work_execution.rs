@@ -52,15 +52,23 @@ pub enum Assignment {
         document: DocumentIdentifier,
         archive: Arc<dyn ArchiveClient>,
     },
+    CountPages {
+        content: ContentDigest,
+        path: PathBuf,
+        signature: ReadableSignature,
+        reader: Arc<dyn DocumentReader>,
+    },
 }
 
-/// The three thread pools: one for listings, one for digests, one for every archive request.
+/// The four thread pools: one for listings, one for digests, one for every archive request, and
+/// one that counts pages.
 /// Each pool has as many threads as its lanes have capacity, so a planned unit never queues
 /// behind another.
 pub struct WorkerLanes {
     listing: Sender<Assignment>,
     digest: Sender<Assignment>,
     archive: Sender<Assignment>,
+    pages: Sender<Assignment>,
 }
 
 impl WorkerLanes {
@@ -89,6 +97,7 @@ impl WorkerLanes {
                 "archive",
                 capacity.lookup + capacity.submission + capacity.document_status,
             ),
+            pages: pool("pages", capacity.page_count),
         }
     }
 
@@ -99,6 +108,7 @@ impl WorkerLanes {
             Assignment::LookUpContents { .. }
             | Assignment::SubmitContent { .. }
             | Assignment::ReadDocumentStatus { .. } => &self.archive,
+            Assignment::CountPages { .. } => &self.pages,
         };
         let _ = lane.send(assignment);
     }
@@ -189,6 +199,22 @@ fn execute(assignment: Assignment, inbox: &Sender<CoordinatorInput>, clock: &dyn
                 source,
                 based_on: signature,
                 result,
+                at: clock.now(),
+            }));
+        }
+        Assignment::CountPages {
+            content,
+            path,
+            signature,
+            reader,
+        } => {
+            // A file that changed since its digest is listed again and digested anew, so its count
+            // waits for that; nothing is recorded for it now.
+            let unchanged = observe_signature(&path).ok().flatten() == Some(*signature.signature());
+            let page_count = unchanged.then(|| reader.count_pages(&path));
+            send(CoordinatorInput::Finished(WorkResult::PagesCounted {
+                content,
+                page_count,
                 at: clock.now(),
             }));
         }

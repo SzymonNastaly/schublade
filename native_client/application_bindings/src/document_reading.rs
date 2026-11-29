@@ -2,6 +2,7 @@
 //! application. The collector calls it before each submission, and the archive stores what it read
 //! beside the original.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use collection_core::DerivedRepresentations;
@@ -31,6 +32,11 @@ pub struct DocumentReading {
 #[uniffi::export(with_foreign)]
 pub trait DocumentReader: Send + Sync {
     fn read(&self, original: Vec<u8>, media_type: DocumentMediaType) -> DocumentReading;
+
+    /// The pages of the PDF at `path`, or `None` for any other file or one that cannot be opened.
+    /// Called during a folder's survey, one file at a time, so a person can sort what waits by
+    /// its length. The collector checked a moment ago that the file is no iCloud placeholder.
+    fn count_pages(&self, path: String) -> Option<u32>;
 }
 
 /// The application's reader as the collector calls it.
@@ -49,5 +55,9 @@ impl collection_core::DocumentReader for ApplicationDocumentReader {
         };
         let DocumentReading { page_texts, thumbnail } = self.0.read(content.bytes().to_vec(), media_type);
         DerivedRepresentations { page_texts, thumbnail }
+    }
+
+    fn count_pages(&self, path: &Path) -> Option<u32> {
+        self.0.count_pages(path.to_string_lossy().into_owned())
     }
 }

@@ -15,6 +15,7 @@ pub mod folder_admission;
 pub mod path_lifecycle;
 pub mod state_store;
 pub mod status_report;
+pub mod upload_arrangement;
 pub mod work_execution;
 pub mod work_planning;
 
@@ -28,10 +29,11 @@ use std::time::Duration;
 pub use archive_access::{Clock, ManualClock, SystemClock};
 pub use archive_client::{ArchiveClient, HttpArchiveClient};
 pub use document_reading::{DerivedRepresentations, DocumentReader, EmptyDocumentReader};
-pub use domain_types::{FolderIdentifier, SubmissionControl, Timestamp, TimingPolicy};
+pub use domain_types::{ContentDigest, FolderIdentifier, SubmissionControl, Timestamp, TimingPolicy};
 pub use status_report::{
     Activity, AttentionItem, BacklogSummary, CollectorStatus, ConnectionStatus, FolderStatus, Receipt, StateCounts,
 };
+pub use upload_arrangement::{UploadArrangement, UploadDisposition, WaitingUpload};
 
 use archive_access::{ArchiveAddress, ArchiveAddressRefusal, ArchiveToken, CredentialStore, FixedCredentialStore};
 use archive_connection::ConnectionState;
@@ -256,6 +258,14 @@ pub enum CollectorCommand {
         control: SubmissionCommand,
         reply: Sender<Result<(), CommandRefusal>>,
     },
+    ArrangeUploads {
+        arrangement: UploadArrangement,
+        contents: Vec<ContentDigest>,
+        reply: Sender<Result<(), CommandRefusal>>,
+    },
+    ReadWaitingUploads {
+        reply: Sender<Result<Vec<WaitingUpload>, CommandRefusal>>,
+    },
     ReadStatus {
         reply: Sender<Result<CollectorStatus, CommandRefusal>>,
     },
@@ -434,6 +444,25 @@ impl Collector {
             control: SubmissionCommand::Resume,
             reply,
         })
+    }
+
+    /// Skips, restores, or prioritizes contents. A content the archive holds by now is left alone.
+    pub fn arrange_uploads(
+        &self,
+        arrangement: UploadArrangement,
+        contents: &[ContentDigest],
+    ) -> Result<(), CommandRefusal> {
+        self.command(|reply| CollectorCommand::ArrangeUploads {
+            arrangement,
+            contents: contents.to_vec(),
+            reply,
+        })
+    }
+
+    /// Every content the archive lacks with a file in a collecting folder, skipped ones included,
+    /// in the order they upload, skipped ones last.
+    pub fn waiting_uploads(&self) -> Result<Vec<WaitingUpload>, CommandRefusal> {
+        self.command(|reply| CollectorCommand::ReadWaitingUploads { reply })
     }
 
     pub fn status(&self) -> Result<CollectorStatus, CommandRefusal> {

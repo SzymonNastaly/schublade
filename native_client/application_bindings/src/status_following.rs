@@ -443,6 +443,7 @@ mod tests {
             CollectionProgress {
                 documents_in_archive: 0,
                 documents_awaiting_submission: 33,
+                documents_skipped: 0,
                 files_under_examination: 0,
             }
         );

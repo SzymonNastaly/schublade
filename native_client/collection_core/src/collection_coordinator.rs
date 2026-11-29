@@ -22,13 +22,14 @@ use crate::document_reading::DocumentReader;
 use crate::domain_types::{
     ContentDigest, DirectoryKey, FolderIdentifier, PathKey, SubmissionControl, Timestamp, TimingPolicy,
 };
-use crate::file_system_observation::{DirectoryHint, FolderWatcher};
+use crate::file_system_observation::{DirectoryHint, FolderWatcher, absolute_path};
 use crate::folder_admission::{
     FolderAdmission, FolderAvailability, availability_after_root_listing, conclude_survey, decide,
 };
 use crate::path_lifecycle::{DigestFinding, PathEvent, advance_path};
 use crate::state_store::{FolderRecord, StateStore, StoreTransaction};
 use crate::status_report::{Activity, AttentionItem, BacklogSummary, CollectorStatus, ConnectionStatus, FolderStatus};
+use crate::upload_arrangement::{UploadDisposition, WaitingUpload};
 use crate::work_execution::{Assignment, WorkerLanes};
 use crate::work_planning::{ContentReservation, LaneCapacity, LookupBatch, Reservations, Work, plan_work};
 use crate::{ArchiveClientConstructor, CollectorCommand, CollectorEvent, CommandRefusal, SubmissionCommand};
@@ -63,6 +64,12 @@ pub enum WorkResult {
         source: PathKey,
         based_on: ReadableSignature,
         result: SubmissionResult,
+        at: Timestamp,
+    },
+    /// `None` when the file changed before its pages were counted.
+    PagesCounted {
+        content: ContentDigest,
+        page_count: Option<Option<u32>>,
         at: Timestamp,
     },
     /// A lookup (with its batch) or a document status read.
@@ -149,6 +156,10 @@ enum Reply {
         Sender<Result<Option<String>, CommandRefusal>>,
         Result<Option<String>, CommandRefusal>,
     ),
+    WaitingUploads(
+        Sender<Result<Vec<WaitingUpload>, CommandRefusal>>,
+        Result<Vec<WaitingUpload>, CommandRefusal>,
+    ),
 }
 
 impl Reply {
@@ -163,6 +174,9 @@ impl Reply {
             Reply::OptionalOrigin(sender, result) => {
                 let _ = sender.send(result);
             }
+            Reply::WaitingUploads(sender, result) => {
+                let _ = sender.send(result);
+            }
         }
     }
 
@@ -175,6 +189,9 @@ impl Reply {
                 let _ = sender.send(Err(refusal));
             }
             Reply::OptionalOrigin(sender, _) => {
+                let _ = sender.send(Err(refusal));
+            }
+            Reply::WaitingUploads(sender, _) => {
                 let _ = sender.send(Err(refusal));
             }
         }
@@ -373,6 +390,7 @@ impl VolatileState {
         if !matches!(
             command,
             CollectorCommand::ReadStatus { .. }
+                | CollectorCommand::ReadWaitingUploads { .. }
                 | CollectorCommand::ReadLockedArchiveOrigin { .. }
                 | CollectorCommand::WaitUntilIdle { .. }
         ) {
@@ -410,6 +428,26 @@ impl VolatileState {
                         });
                 outcome.replies.push(Reply::Unit(reply, result));
             }
+            CollectorCommand::ArrangeUploads {
+                arrangement,
+                contents,
+                reply,
+            } => {
+                let result = transaction
+                    .arrange_contents(&contents, arrangement, self.clock.now())
+                    .map_err(|error| CommandRefusal::StoreFailed {
+                        detail: error.to_string(),
+                    });
+                outcome.replies.push(Reply::Unit(reply, result));
+            }
+            CollectorCommand::ReadWaitingUploads { reply } => {
+                let result = self
+                    .waiting_uploads(store)
+                    .map_err(|error| CommandRefusal::StoreFailed {
+                        detail: error.to_string(),
+                    });
+                outcome.replies.push(Reply::WaitingUploads(reply, result));
+            }
             CollectorCommand::ReadStatus { reply } => self.status_requests.push(reply),
             CollectorCommand::ReadLockedArchiveOrigin { reply } => {
                 let result = self.locked_archive_origin(store);
@@ -418,6 +456,42 @@ impl VolatileState {
             CollectorCommand::WaitUntilIdle { reply } => self.idle_waiters.push(reply),
         }
         Ok(())
+    }
+
+    /// The store's list with each file's absolute path and the submissions in flight.
+    fn waiting_uploads(&self, store: &StateStore) -> rusqlite::Result<Vec<WaitingUpload>> {
+        Ok(store
+            .waiting_uploads()?
+            .into_iter()
+            .filter_map(|record| {
+                let root = &self.folders.get(&record.source.folder)?.root;
+                let disposition = if self.submissions_in_flight.contains_key(&record.content) {
+                    UploadDisposition::Uploading
+                } else if let Some(since) = record.skipped_at {
+                    UploadDisposition::Skipped { since }
+                } else if record.failures > 0 {
+                    UploadDisposition::Retrying {
+                        failures: record.failures,
+                        retry_not_before: record.retry_not_before,
+                    }
+                } else if record.prioritized {
+                    UploadDisposition::Next
+                } else {
+                    UploadDisposition::Waiting
+                };
+                Some(WaitingUpload {
+                    content: record.content,
+                    folder: record.source.folder,
+                    path: absolute_path(root, &record.source.directory, record.source.name.as_os_str()),
+                    relative_path: record.relative_path,
+                    byte_size: record.byte_size,
+                    modified_at: Timestamp(record.modified_nanoseconds.div_euclid(1_000_000)),
+                    copies: record.copies,
+                    page_count: record.page_count,
+                    disposition,
+                })
+            })
+            .collect())
     }
 
     fn locked_archive_origin(&self, store: &StateStore) -> Result<Option<String>, CommandRefusal> {
@@ -672,6 +746,16 @@ impl VolatileState {
                     PathEvent::DigestFinished { based_on, finding, at },
                     at,
                 )?;
+            }
+            WorkResult::PagesCounted {
+                content,
+                page_count,
+                at,
+            } => {
+                self.reservations.page_counts.remove(&content);
+                if let Some(page_count) = page_count {
+                    transaction.store_page_count(&content, page_count, at)?;
+                }
             }
             WorkResult::Submission {
                 content,
@@ -959,6 +1043,20 @@ impl VolatileState {
                     signature,
                     archive,
                     reader,
+                })
+            }
+            Work::CountPages {
+                content,
+                source,
+                signature,
+            } => {
+                let root = &self.folders.get(&source.folder)?.root;
+                self.reservations.page_counts.insert(content);
+                Some(Assignment::CountPages {
+                    content,
+                    path: absolute_path(root, &source.directory, source.name.as_os_str()),
+                    signature,
+                    reader: Arc::clone(&self.document_reader),
                 })
             }
             Work::ReadDocumentStatus { content, document } => {

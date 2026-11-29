@@ -64,6 +64,7 @@ struct StatusLinePresentationTests {
 			progress: CollectionProgress(
 				documentsInArchive: 10,
 				documentsAwaitingSubmission: awaitingSubmission,
+				documentsSkipped: 0,
 				filesUnderExamination: 0
 			),
 			activities: activities,

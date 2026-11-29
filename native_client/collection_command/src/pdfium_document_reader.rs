@@ -108,6 +108,11 @@ impl DocumentReader for PdfiumDocumentReader {
             thumbnail: first_page_picture(&document),
         }
     }
+
+    fn count_pages(&self, path: &Path) -> Option<u32> {
+        let document = self.pdfium.load_pdf_from_file(path, None).ok()?;
+        u32::try_from(document.pages().len()).ok().filter(|count| *count > 0)
+    }
 }
 
 /// The first page at most 480 pixels on its longer side, upright on white, as a JPEG.
@@ -152,6 +157,17 @@ mod tests {
 
     fn fixture(name: &str) -> VerifiedContent {
         VerifiedContent::from_bytes(std::fs::read(Path::new(FIXTURES).join(name)).unwrap())
+    }
+
+    #[test]
+    fn the_pages_of_a_pdf_are_counted_and_a_picture_has_none() {
+        let reader = PdfiumDocumentReader::bind_to(&fetched_library())
+            .unwrap_or_else(|failure| panic!("{failure}; run native_client/scripts/fetch_pdfium_library.sh"));
+        let counted = |name: &str| reader.count_pages(&Path::new(FIXTURES).join(name));
+
+        assert_eq!(counted("rental_contract_digital.pdf"), Some(3));
+        assert_eq!(counted("income_tax_assessment_scanned.pdf"), Some(2));
+        assert_eq!(counted("supermarket_receipt_photograph.jpg"), None);
     }
 
     #[test]

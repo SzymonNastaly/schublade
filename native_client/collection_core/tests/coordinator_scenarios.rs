@@ -12,7 +12,8 @@ use collection_core::folder_admission::FolderAdmission;
 use collection_core::state_store::StoreOpenFailure;
 use collection_core::{
     ArchiveClient, AttentionItem, Collector, CollectorEvent, CollectorSettings, CollectorStatus, CommandRefusal,
-    ConnectionStatus, FolderIdentifier, StartFailure, SubmissionControl, Timestamp, TimingPolicy,
+    ConnectionStatus, FolderIdentifier, StartFailure, SubmissionControl, Timestamp, TimingPolicy, UploadArrangement,
+    UploadDisposition,
 };
 use scripted_archive::ScriptedArchive;
 
@@ -158,6 +159,104 @@ fn a_pause_holds_every_upload_across_a_restart_while_the_survey_completes() {
     assert_eq!(archive.submission_count(&digest), 1);
     assert_eq!(resumed.submissions, SubmissionControl::Proceeding);
     assert_eq!(resumed.counts.contents_present, 1);
+}
+
+#[test]
+fn a_skipped_content_never_uploads_until_restored_and_a_prioritized_one_leads() {
+    let temporary = tempfile::tempdir().unwrap();
+    let folder_root = temporary.path().join("Documents");
+    std::fs::create_dir(&folder_root).unwrap();
+    let year = |seconds: u64| std::time::UNIX_EPOCH + Duration::from_secs(seconds);
+    for (name, bytes, modified) in [
+        ("Manual 2014.pdf", &b"%PDF-1.7 a manual"[..], year(1_400_000_000)),
+        ("Invoice 2026.pdf", &b"%PDF-1.7 an invoice"[..], year(1_790_000_000)),
+        ("Letter 2020.pdf", &b"%PDF-1.7 a letter"[..], year(1_600_000_000)),
+    ] {
+        let path = folder_root.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+    }
+    let manual = content_digest_of(b"%PDF-1.7 a manual");
+    let invoice = content_digest_of(b"%PDF-1.7 an invoice");
+    let letter = content_digest_of(b"%PDF-1.7 a letter");
+    let archive = Arc::new(ScriptedArchive::new());
+    let clock = Arc::new(ManualClock::starting_at(Timestamp(1_700_000_000_000)));
+    let (collector, _events) = start(&temporary.path().join("collector.sqlite"), &archive, &clock);
+    collector
+        .connect_archive(
+            ArchiveAddress::parse("https://archive.example.org").unwrap(),
+            ArchiveToken::new("token".to_owned()),
+        )
+        .unwrap();
+    collector.pause_submissions().unwrap();
+    let folder = collector.enroll_folder(folder_root.clone()).unwrap();
+    settle(&collector, &clock, Duration::from_secs(60));
+    collector.decide_backlog(&[folder]).unwrap();
+    settle(&collector, &clock, Duration::from_secs(60));
+    let listed = |collector: &Collector| {
+        collector
+            .waiting_uploads()
+            .unwrap()
+            .into_iter()
+            .map(|upload| (upload.relative_path, upload.disposition))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        listed(&collector),
+        vec![
+            ("Invoice 2026.pdf".to_owned(), UploadDisposition::Waiting),
+            ("Letter 2020.pdf".to_owned(), UploadDisposition::Waiting),
+            ("Manual 2014.pdf".to_owned(), UploadDisposition::Waiting),
+        ]
+    );
+    let first = &collector.waiting_uploads().unwrap()[0];
+    assert_eq!(first.path, folder_root.join("Invoice 2026.pdf"));
+    assert_eq!(first.byte_size, 19);
+    assert_eq!(first.modified_at, Timestamp(1_790_000_000_000));
+
+    let skipped_at = clock.now();
+    collector.arrange_uploads(UploadArrangement::Skip, &[invoice]).unwrap();
+    collector
+        .arrange_uploads(UploadArrangement::Prioritize, &[manual])
+        .unwrap();
+    assert_eq!(
+        listed(&collector),
+        vec![
+            ("Manual 2014.pdf".to_owned(), UploadDisposition::Next),
+            ("Letter 2020.pdf".to_owned(), UploadDisposition::Waiting),
+            (
+                "Invoice 2026.pdf".to_owned(),
+                UploadDisposition::Skipped { since: skipped_at }
+            ),
+        ]
+    );
+
+    collector.resume_submissions().unwrap();
+    let collected = settle(&collector, &clock, 2 * HOUR);
+    assert_eq!(
+        [manual, letter, invoice].map(|digest| archive.submission_count(&digest)),
+        [1, 1, 0]
+    );
+    assert_eq!(
+        (
+            collected.counts.contents_awaiting_submission,
+            collected.counts.contents_skipped
+        ),
+        (0, 1)
+    );
+
+    collector
+        .arrange_uploads(UploadArrangement::Restore, &[invoice])
+        .unwrap();
+    settle(&collector, &clock, Duration::from_secs(60));
+    assert_eq!(archive.submission_count(&invoice), 1);
+    assert_eq!(listed(&collector), Vec::new());
 }
 
 #[test]

@@ -44,6 +44,11 @@ pub enum Work {
         content: ContentDigest,
         document: DocumentIdentifier,
     },
+    CountPages {
+        content: ContentDigest,
+        source: PathKey,
+        signature: ReadableSignature,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -53,6 +58,7 @@ pub enum Lane {
     Lookup,
     Submission,
     DocumentStatus,
+    PageCount,
 }
 
 impl Lane {
@@ -67,6 +73,7 @@ pub struct LaneCapacity {
     /// 1 or 2, from the collector settings.
     pub submission: usize,
     pub document_status: usize,
+    pub page_count: usize,
 }
 
 impl LaneCapacity {
@@ -77,6 +84,7 @@ impl LaneCapacity {
             Lane::Lookup => self.lookup,
             Lane::Submission => self.submission,
             Lane::DocumentStatus => self.document_status,
+            Lane::PageCount => self.page_count,
         }
     }
 }
@@ -90,6 +98,7 @@ impl Default for LaneCapacity {
             lookup: 1,
             submission: 2,
             document_status: 1,
+            page_count: 1,
         }
     }
 }
@@ -114,6 +123,9 @@ pub struct Reservations {
     pub directories: BTreeSet<(FolderIdentifier, DirectoryKey)>,
     pub paths: BTreeSet<PathKey>,
     pub contents: BTreeMap<ContentDigest, ContentReservation>,
+    /// Apart from `contents`, so counting the pages of a content never holds back its lookup or
+    /// its submission.
+    pub page_counts: BTreeSet<ContentDigest>,
 }
 
 impl Reservations {
@@ -132,6 +144,7 @@ impl Reservations {
                 .len(),
             Lane::Submission => self.count(ContentReservation::Submitting),
             Lane::DocumentStatus => self.count(ContentReservation::FollowingDocument),
+            Lane::PageCount => self.page_counts.len(),
         }
     }
 
@@ -145,7 +158,7 @@ impl Reservations {
 
     /// True when no work is in flight. `wait_until_idle` combines it with an empty plan.
     pub fn is_empty(&self) -> bool {
-        self.directories.is_empty() && self.paths.is_empty() && self.contents.is_empty()
+        self.directories.is_empty() && self.paths.is_empty() && self.contents.is_empty() && self.page_counts.is_empty()
     }
 
     fn archive_requests_in_flight(&self) -> usize {
@@ -168,6 +181,8 @@ pub struct WorkCandidates {
     /// Absent contents with at least one admitted source, each with its sources in order.
     pub contents_to_submit: Vec<(ContentRecord, Vec<(PathKey, ReadableSignature)>)>,
     pub documents_to_follow: Vec<(ContentDigest, DocumentIdentifier)>,
+    /// Absent contents whose pages were never counted, each with its first source.
+    pub contents_to_count: Vec<(ContentDigest, PathKey, ReadableSignature)>,
 }
 
 /// Pure. Never returns work for a reserved key or beyond a lane's capacity or the connection's
@@ -247,6 +262,18 @@ pub fn plan_work(
         .take(reservations.free(Lane::DocumentStatus, capacity))
         .map(|(content, document)| Work::ReadDocumentStatus { content, document });
     work.extend(lookups.chain(submissions).chain(status_reads).take(archive_requests));
+    work.extend(
+        candidates
+            .contents_to_count
+            .into_iter()
+            .filter(|(content, _, _)| !reservations.page_counts.contains(content))
+            .take(reservations.free(Lane::PageCount, capacity))
+            .map(|(content, source, signature)| Work::CountPages {
+                content,
+                source,
+                signature,
+            }),
+    );
     work
 }
 
@@ -336,7 +363,58 @@ mod tests {
                 ),
             ],
             documents_to_follow: vec![(digest(7), document('3')), (digest(8), document('4'))],
+            contents_to_count: Vec::new(),
         }
+    }
+
+    #[test]
+    fn pages_are_counted_one_at_a_time_without_an_archive_and_never_twice_at_once() {
+        let counted = |content: u8, inode| (digest(content), path(&format!("{content}.pdf")), signature(inode));
+        let candidates = WorkCandidates {
+            contents_to_count: vec![counted(1, 1), counted(2, 2)],
+            ..WorkCandidates::default()
+        };
+        let mut reservations = Reservations::default();
+        let planned = plan_work(
+            candidates,
+            &reservations,
+            &LaneCapacity::default(),
+            &ConnectionState::Unconfigured,
+            NOW,
+            &TimingPolicy::default(),
+        );
+        assert_eq!(
+            planned,
+            vec![Work::CountPages {
+                content: digest(1),
+                source: path("1.pdf"),
+                signature: signature(1),
+            }]
+        );
+
+        reservations.page_counts.insert(digest(1));
+        let planned = plan_work(
+            WorkCandidates {
+                contents_to_count: vec![counted(1, 1), counted(2, 2)],
+                ..WorkCandidates::default()
+            },
+            &reservations,
+            &LaneCapacity {
+                page_count: 2,
+                ..LaneCapacity::default()
+            },
+            &ConnectionState::Unconfigured,
+            NOW,
+            &TimingPolicy::default(),
+        );
+        assert_eq!(
+            planned,
+            vec![Work::CountPages {
+                content: digest(2),
+                source: path("2.pdf"),
+                signature: signature(2),
+            }]
+        );
     }
 
     fn digests_of(work: &Work) -> Vec<ContentDigest> {

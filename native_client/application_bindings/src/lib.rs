@@ -17,6 +17,7 @@ mod document_reading;
 mod published_library;
 mod published_status;
 mod published_submission;
+mod published_uploads;
 mod refusals;
 mod status_following;
 
@@ -25,8 +26,8 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use archive_access::{
-    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveExchange, ArchiveToken, CredentialStore,
-    FixedCredentialStore, PermissionLevel, RememberingCredentialStore, read_authorization,
+    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveExchange, ArchiveToken, ContentDigest,
+    CredentialStore, FixedCredentialStore, PermissionLevel, RememberingCredentialStore, read_authorization,
 };
 use archive_replica::{Attendance, Replica, ReplicaEvent, ReplicaSettings, WakeReason};
 use collection_core::state_store::StoreOpenFailure;
@@ -50,6 +51,7 @@ pub use published_submission::{
     DocumentSubmissionAnswer, DocumentSubmissionRequest, SubmissionPreparationRefusal, prepare_document_submission,
     read_document_submission_answer,
 };
+pub use published_uploads::{UploadArrangement, UploadDisposition, WaitingUpload};
 pub use refusals::{
     ApplicationFault, ApplicationStartFailure, ConnectionRefusal, DecisionRefusal, EnrollmentRefusal,
     RepresentationRefusal, WithdrawalRefusal,
@@ -59,6 +61,7 @@ use published_library::{
     document_detail, library_facets, listing_answer, published_permission_level, to_core_listing_request,
 };
 use published_status::{origin_host, path_text, publish};
+use published_uploads::publish_waiting_upload;
 use refusals::{
     application_fault, collector_connection_refusal, decision_refusal, enrollment_refusal, withdrawal_refusal,
 };
@@ -652,6 +655,41 @@ impl Collector {
     pub async fn pause_submissions(self: Arc<Self>) -> Result<(), ApplicationFault> {
         blocking::unblock(move || {
             with_collector_core(&self.core, |core| core.pause_submissions().map_err(application_fault))
+        })
+        .await
+    }
+
+    /// Every content the archive lacks with a file in a collecting folder, in the order they
+    /// upload, skipped ones last.
+    pub async fn waiting_uploads(self: Arc<Self>) -> Result<Vec<WaitingUpload>, ApplicationFault> {
+        blocking::unblock(move || {
+            with_collector_core(&self.core, |core| {
+                let uploads = core.waiting_uploads().map_err(application_fault)?;
+                Ok(uploads.into_iter().map(publish_waiting_upload).collect())
+            })
+        })
+        .await
+    }
+
+    /// Skips, restores, or prioritizes the named contents. A name that is no SHA-256 is refused.
+    pub async fn arrange_uploads(
+        self: Arc<Self>,
+        arrangement: UploadArrangement,
+        contents: Vec<String>,
+    ) -> Result<(), ApplicationFault> {
+        let digests = contents
+            .iter()
+            .map(|text| {
+                ContentDigest::parse_hexadecimal(text).ok_or_else(|| ApplicationFault::Unexpected {
+                    detail: format!("{text} is no SHA-256"),
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        blocking::unblock(move || {
+            with_collector_core(&self.core, |core| {
+                core.arrange_uploads(arrangement.into(), &digests)
+                    .map_err(application_fault)
+            })
         })
         .await
     }

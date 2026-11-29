@@ -52,6 +52,7 @@ struct StatusItemPresentationTests {
 				progress: CollectionProgress(
 					documentsInArchive: 9,
 					documentsAwaitingSubmission: 0,
+					documentsSkipped: 0,
 					filesUnderExamination: 0
 				),
 				activities: activities,

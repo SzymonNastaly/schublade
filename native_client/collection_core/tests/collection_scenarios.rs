@@ -409,6 +409,42 @@ impl DocumentReader for FixedDocumentReader {
     }
 }
 
+/// Counts one page per started thousand bytes of a PDF, and nothing for any other file.
+struct SizedPageCounter;
+
+impl DocumentReader for SizedPageCounter {
+    fn read(&self, _content: &VerifiedContent) -> DerivedRepresentations {
+        DerivedRepresentations::default()
+    }
+
+    fn count_pages(&self, path: &std::path::Path) -> Option<u32> {
+        let is_portable_document = path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"));
+        let byte_size = std::fs::metadata(path).ok()?.len();
+        is_portable_document.then(|| u32::try_from(byte_size / 1000 + 1).unwrap_or(u32::MAX))
+    }
+}
+
+#[test]
+fn every_waiting_upload_carries_the_pages_its_reader_counted() {
+    let mut scenario = Scenario::start_reading_with(Arc::new(SizedPageCounter));
+    scenario.collector.pause_submissions().unwrap();
+
+    scenario.collect_everything();
+
+    let uploads = scenario.collector.waiting_uploads().unwrap();
+    assert!(uploads.iter().any(|upload| upload.page_count.is_some()));
+    for upload in uploads {
+        assert_eq!(
+            upload.page_count,
+            SizedPageCounter.count_pages(&upload.path),
+            "{}",
+            upload.relative_path
+        );
+    }
+}
+
 #[test]
 fn each_document_arrives_with_the_text_its_reader_returned() {
     let mut scenario = Scenario::start_reading_with(Arc::new(FixedDocumentReader));

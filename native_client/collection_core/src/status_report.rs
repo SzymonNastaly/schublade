@@ -97,7 +97,10 @@ pub struct StateCounts {
     pub paths_excluded: u64,
     pub paths_unreadable: u64,
     pub contents_unresolved: u64,
+    /// Absent contents a person has not skipped.
     pub contents_awaiting_submission: u64,
+    /// Absent contents a person skipped; they never upload until restored.
+    pub contents_skipped: u64,
     pub contents_present: u64,
     pub contents_deleted: u64,
     pub contents_refused: u64,

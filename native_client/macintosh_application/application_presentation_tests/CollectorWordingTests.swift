@@ -48,6 +48,7 @@ struct CollectorWordingTests {
 			progress: CollectionProgress(
 				documentsInArchive: 0,
 				documentsAwaitingSubmission: awaitingSubmission,
+				documentsSkipped: 0,
 				filesUnderExamination: underExamination
 			),
 			activities: [],
@@ -198,11 +199,13 @@ struct CollectorWordingTests {
 		let resting = CollectionProgress(
 			documentsInArchive: 1,
 			documentsAwaitingSubmission: 0,
+			documentsSkipped: 0,
 			filesUnderExamination: 0
 		)
 		let busy = CollectionProgress(
 			documentsInArchive: 1240,
 			documentsAwaitingSubmission: 3,
+			documentsSkipped: 0,
 			filesUnderExamination: 12
 		)
 		#expect(CollectorWording.progressSentences(resting) == ["1 document in Schublade"])

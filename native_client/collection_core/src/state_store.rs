@@ -19,6 +19,7 @@ use crate::domain_types::{
 use crate::folder_admission::{FolderAdmission, SurveyProgress};
 use crate::path_lifecycle::{PathState, PathTransition};
 use crate::status_report::{BacklogSummary, ContentAttention, Receipt, StateCounts};
+use crate::upload_arrangement::UploadArrangement;
 use crate::work_planning::{
     Lane, LaneCapacity, MAXIMUM_FOLLOWED_DOCUMENTS, MAXIMUM_LOOKUP_DIGESTS, Reservations, WorkCandidates,
 };
@@ -28,7 +29,25 @@ use crate::work_planning::{
 pub const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_collector_state.sql"),
     include_str!("migrations/0002_submission_pause.sql"),
+    include_str!("migrations/0003_upload_arrangement.sql"),
 ];
+
+/// A waiting content as the store holds it; the coordinator adds the absolute path and whether a
+/// submission of it is in flight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaitingUploadRecord {
+    pub content: ContentDigest,
+    pub source: PathKey,
+    pub relative_path: String,
+    pub byte_size: u64,
+    pub modified_nanoseconds: i64,
+    pub copies: u64,
+    pub page_count: Option<u32>,
+    pub skipped_at: Option<Timestamp>,
+    pub prioritized: bool,
+    pub failures: u32,
+    pub retry_not_before: Option<Timestamp>,
+}
 
 /// The only owner of the SQLite connection, used only on the coordinator thread.
 #[derive(Debug)]
@@ -327,12 +346,13 @@ fn lock_beside(database: &Path) -> Result<std::fs::File, StoreOpenFailure> {
 const ARRIVAL_ORDER: &str = "CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END, \
     p.first_observed_at";
 
-/// The order of contents over the `digested` rows of a lookup or a submission: arrivals in the
-/// order they arrived, then the backlog newest first by the latest modification of any of its
+/// The order of contents over the `digested` rows of a lookup or a submission: what a person asked
+/// to upload next, the latest request first, then arrivals in the order they arrived, then the
+/// backlog newest first by the latest modification of any of its
 /// files, so a recent invoice does not wait behind years of old files. Equal times keep the order
 /// of discovery.
-const CONTENT_ORDER: &str =
-    "d.backlog, CASE WHEN d.backlog = 0 THEN d.first_observed_at END, d.modified_nanoseconds DESC, d.first_observed_at";
+const CONTENT_ORDER: &str = "c.prioritized_at IS NULL, c.prioritized_at DESC, \
+    d.backlog, CASE WHEN d.backlog = 0 THEN d.first_observed_at END, d.modified_nanoseconds DESC, d.first_observed_at";
 
 impl StateStore {
     /// WAL journal, `foreign_keys = ON`, migrations applied. A file that fails `PRAGMA quick_check`
@@ -591,7 +611,7 @@ impl StateStore {
                 GROUP BY p.content_digest) \
              SELECT c.content_digest FROM contents c JOIN digested d USING (content_digest) \
              WHERE c.archive_standing = 'unresolved' \
-                OR (NOT :paused AND c.archive_standing = 'absent' AND d.admitted AND c.looked_up_at + :validity <= :now \
+                OR (NOT :paused AND c.skipped_at IS NULL AND c.archive_standing = 'absent' AND d.admitted AND c.looked_up_at + :validity <= :now \
                     AND (c.retry_not_before IS NULL OR c.retry_not_before <= :now)) \
              ORDER BY {CONTENT_ORDER} LIMIT :limit"
         ))?;
@@ -622,7 +642,8 @@ impl StateStore {
                   AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
                 GROUP BY p.content_digest) \
              SELECT {CONTENT_COLUMNS} FROM contents c JOIN digested d USING (content_digest) \
-             WHERE NOT :paused AND c.archive_standing = 'absent' AND c.looked_up_at + :validity > :now \
+             WHERE NOT :paused AND c.skipped_at IS NULL AND c.archive_standing = 'absent' \
+               AND c.looked_up_at + :validity > :now \
                AND (c.retry_not_before IS NULL OR c.retry_not_before <= :now) \
              ORDER BY {CONTENT_ORDER} LIMIT :limit"
         ))?;
@@ -684,12 +705,37 @@ impl StateStore {
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
 
+        // Pages are counted for absent contents only, in any admission, so a folder that awaits
+        // its decision can be sorted by length too, and paused or skipped contents as well.
+        let mut count = self.connection.prepare(&format!(
+            "SELECT {PATH_COLUMNS} FROM (\
+                SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.content_digest ORDER BY {ARRIVAL_ORDER}) AS source_rank \
+                FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+                JOIN contents c USING (content_digest) \
+                WHERE p.lifecycle = 'digested' AND c.archive_standing = 'absent' AND c.pages_counted_at IS NULL \
+                  AND p.folder_identifier IN (SELECT value FROM json_each(:available))) \
+             WHERE source_rank = 1 ORDER BY first_observed_at LIMIT :limit"
+        ))?;
+        let contents_to_count = count
+            .query_map(
+                named_params! { ":available": available, ":limit": limit(Lane::PageCount) },
+                |row| {
+                    Ok((
+                        digest_from_row(row, "content_digest")?,
+                        path_key_from_row(row)?,
+                        readable_from_row(row)?,
+                    ))
+                },
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
         Ok(WorkCandidates {
             due_directories,
             stable_paths,
             contents_to_look_up,
             contents_to_submit,
             documents_to_follow,
+            contents_to_count,
         })
     }
 
@@ -781,14 +827,62 @@ impl StateStore {
             paths_excluded: paths("excluded")?,
             paths_unreadable: paths("unreadable")?,
             contents_unresolved: contents("unresolved")?,
-            contents_awaiting_submission: contents("absent")?,
+            contents_awaiting_submission: count(
+                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NULL",
+            )?,
+            contents_skipped: count(
+                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NOT NULL",
+            )?,
             contents_present: contents("present")?,
             contents_deleted: contents("deleted")?,
             contents_refused: contents("refused")?,
             contents_failing: count(
-                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND submission_failures >= 3",
+                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NULL \
+                 AND submission_failures >= 3",
             )?,
         })
+    }
+
+    /// Absent contents with a Digested path in a collecting folder, each with its first source in
+    /// arrival order, in the order the planner submits them, skipped ones last.
+    pub fn waiting_uploads(&self) -> rusqlite::Result<Vec<WaitingUploadRecord>> {
+        let mut statement = self.connection.prepare(&format!(
+            "WITH d AS (\
+                SELECT p.content_digest, p.folder_identifier, p.directory_key, p.entry_name, p.byte_size, \
+                       ROW_NUMBER() OVER (PARTITION BY p.content_digest ORDER BY {ARRIVAL_ORDER}) AS source_rank, \
+                       COUNT(*) OVER (PARTITION BY p.content_digest) AS copies, \
+                       MIN(CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END) \
+                           OVER (PARTITION BY p.content_digest) AS backlog, \
+                       MIN(p.first_observed_at) OVER (PARTITION BY p.content_digest) AS first_observed_at, \
+                       MAX(p.modification_nanoseconds) OVER (PARTITION BY p.content_digest) AS modified_nanoseconds \
+                FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
+                WHERE p.lifecycle = 'digested' AND w.admission = 'collecting') \
+             SELECT c.content_digest, c.skipped_at, c.prioritized_at, c.submission_failures, c.retry_not_before, \
+                    c.page_count, d.folder_identifier, d.directory_key, d.entry_name, d.byte_size, \
+                    d.modified_nanoseconds, d.copies \
+             FROM contents c JOIN d ON d.content_digest = c.content_digest AND d.source_rank = 1 \
+             WHERE c.archive_standing = 'absent' \
+             ORDER BY c.skipped_at IS NOT NULL, {CONTENT_ORDER}"
+        ))?;
+        let records = statement.query_map([], |row| {
+            let source = path_key_from_row(row)?;
+            Ok(WaitingUploadRecord {
+                content: digest_from_row(row, "content_digest")?,
+                relative_path: relative_path_text(&source),
+                source,
+                byte_size: row.get::<_, i64>("byte_size")?.try_into().unwrap_or(0),
+                modified_nanoseconds: row.get("modified_nanoseconds")?,
+                copies: row.get::<_, i64>("copies")?.try_into().unwrap_or(0),
+                page_count: row
+                    .get::<_, Option<i64>>("page_count")?
+                    .and_then(|count| u32::try_from(count).ok()),
+                skipped_at: optional_timestamp(row, "skipped_at")?,
+                prioritized: row.get::<_, Option<i64>>("prioritized_at")?.is_some(),
+                failures: row.get::<_, i64>("submission_failures")?.try_into().unwrap_or(u32::MAX),
+                retry_not_before: optional_timestamp(row, "retry_not_before")?,
+            })
+        })?;
+        records.collect()
     }
 
     /// The newest sighting of a content, withdrawn ones last, as the status names a file.
@@ -833,7 +927,8 @@ impl StateStore {
     pub fn contents_needing_attention(&self) -> rusqlite::Result<Vec<ContentAttention>> {
         let mut statement = self.connection.prepare(&format!(
             "SELECT c.content_digest, c.refusal_reason, c.submission_failures, {} AS relative_path FROM contents c \
-             WHERE c.archive_standing = 'refused' OR (c.archive_standing = 'absent' AND c.submission_failures >= 3) \
+             WHERE c.archive_standing = 'refused' \
+                OR (c.archive_standing = 'absent' AND c.skipped_at IS NULL AND c.submission_failures >= 3) \
              ORDER BY c.content_digest",
             StateStore::NEWEST_SIGHTING
         ))?;
@@ -862,7 +957,7 @@ impl StateStore {
                     SELECT observed_at + :stabilization AS deadline FROM path_observations WHERE lifecycle = 'stabilizing' \
                     UNION ALL SELECT unreadable_since + :retry FROM path_observations WHERE lifecycle = 'unreadable' \
                     UNION ALL SELECT retry_not_before FROM contents \
-                        WHERE archive_standing = 'absent' AND retry_not_before IS NOT NULL \
+                        WHERE archive_standing = 'absent' AND skipped_at IS NULL AND retry_not_before IS NOT NULL \
                     UNION ALL SELECT COALESCE(status_read_at + :follow, received_at) FROM contents \
                         WHERE archive_standing = 'present' AND received_at IS NOT NULL AND received_at + :window > :now \
                           AND (document_status IS NULL OR document_status NOT IN ('archived', 'failed')))",
@@ -1135,6 +1230,49 @@ impl StoreTransaction<'_> {
         Ok(())
     }
 
+    /// Applies to unresolved and absent contents only, so a content the archive holds keeps its
+    /// standing. A second skip keeps the time of the first.
+    pub fn arrange_contents(
+        &self,
+        contents: &[ContentDigest],
+        arrangement: UploadArrangement,
+        at: Timestamp,
+    ) -> rusqlite::Result<()> {
+        let assignment = match arrangement {
+            UploadArrangement::Skip => "skipped_at = COALESCE(skipped_at, :at), prioritized_at = NULL",
+            UploadArrangement::Restore => "skipped_at = NULL",
+            UploadArrangement::Prioritize => "skipped_at = NULL, prioritized_at = :at",
+        };
+        let digests = serde_json::to_string(&contents.iter().map(ContentDigest::hexadecimal).collect::<Vec<_>>())
+            .unwrap_or_else(|_| "[]".to_owned());
+        let mut statement = self.transaction.prepare(&format!(
+            "UPDATE contents SET {assignment} \
+             WHERE content_digest IN (SELECT value FROM json_each(:contents)) \
+               AND archive_standing IN ('unresolved', 'absent')"
+        ))?;
+        let parameters: Vec<(&str, &dyn rusqlite::ToSql)> = if arrangement == UploadArrangement::Restore {
+            vec![(":contents", &digests)]
+        } else {
+            vec![(":contents", &digests), (":at", &at.0)]
+        };
+        statement.execute(parameters.as_slice())?;
+        Ok(())
+    }
+
+    /// `None` for a picture or a file the reader could not open, so it is not counted again.
+    pub fn store_page_count(
+        &self,
+        content: &ContentDigest,
+        page_count: Option<u32>,
+        at: Timestamp,
+    ) -> rusqlite::Result<()> {
+        self.transaction.execute(
+            "UPDATE contents SET page_count = ?2, pages_counted_at = ?3 WHERE content_digest = ?1",
+            params![content.hexadecimal(), page_count, at.0],
+        )?;
+        Ok(())
+    }
+
     /// A second pause keeps the time of the first, so pausing is idempotent.
     pub fn store_submission_control(&self, control: SubmissionControl) -> rusqlite::Result<()> {
         match control {
@@ -1213,16 +1351,16 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("collector.sqlite");
         let store = StateStore::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 2);
+        assert_eq!(store.schema_version().unwrap(), 3);
         drop(store);
         let again = StateStore::open(&path).unwrap();
-        assert_eq!(again.schema_version().unwrap(), 2);
+        assert_eq!(again.schema_version().unwrap(), 3);
         again.connection.pragma_update(None, "user_version", 99).unwrap();
         drop(again);
         match StateStore::open(&path) {
             Err(StoreOpenFailure::NewerSchema {
                 found: 99,
-                supported: 2,
+                supported: 3,
             }) => {}
             other => panic!("expected NewerSchema, found {other:?}"),
         }
@@ -1953,6 +2091,7 @@ mod tests {
                 paths_unreadable: 0,
                 contents_unresolved: 4,
                 contents_awaiting_submission: 7,
+                contents_skipped: 0,
                 contents_present: 4,
                 contents_deleted: 0,
                 contents_refused: 1,

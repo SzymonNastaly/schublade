@@ -29,6 +29,7 @@ struct CollectorNoticesTests {
 			progress: CollectionProgress(
 				documentsInArchive: 0,
 				documentsAwaitingSubmission: 0,
+				documentsSkipped: 0,
 				filesUnderExamination: 0
 			),
 			activities: [],
