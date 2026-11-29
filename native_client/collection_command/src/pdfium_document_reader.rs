@@ -159,8 +159,10 @@ mod tests {
         VerifiedContent::from_bytes(std::fs::read(Path::new(FIXTURES).join(name)).unwrap())
     }
 
+    /// One test, because PDFium is bound once per test and two bindings at once on the test's
+    /// threads made the other fail now and then.
     #[test]
-    fn the_pages_of_a_pdf_are_counted_and_a_picture_has_none() {
+    fn a_digital_pdf_gives_its_text_and_first_page_a_scanned_one_its_first_page_alone_and_each_its_pages() {
         let reader = PdfiumDocumentReader::bind_to(&fetched_library())
             .unwrap_or_else(|failure| panic!("{failure}; run native_client/scripts/fetch_pdfium_library.sh"));
         let counted = |name: &str| reader.count_pages(&Path::new(FIXTURES).join(name));
@@ -168,12 +170,6 @@ mod tests {
         assert_eq!(counted("rental_contract_digital.pdf"), Some(3));
         assert_eq!(counted("income_tax_assessment_scanned.pdf"), Some(2));
         assert_eq!(counted("supermarket_receipt_photograph.jpg"), None);
-    }
-
-    #[test]
-    fn a_digital_pdf_gives_its_text_and_first_page_and_a_scanned_one_its_first_page_alone() {
-        let reader = PdfiumDocumentReader::bind_to(&fetched_library())
-            .unwrap_or_else(|failure| panic!("{failure}; run native_client/scripts/fetch_pdfium_library.sh"));
 
         let digital = reader.read(&fixture("telecommunication_invoice_digital.pdf"));
         let scanned = reader.read(&fixture("dental_invoice_scanned.pdf"));
