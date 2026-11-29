@@ -4,7 +4,7 @@ import { expect, inject, test } from "vitest"
 import { connectDatabase } from "../database/client"
 import { categories, contents, documentTags, documents, extractedFields, senders, tags } from "../database/schema"
 import { contentObjectKey } from "../ingestion/source_file"
-import { indexDocument } from "../search/document_indexing"
+import { indexDocument, indexMissingDocuments } from "../search/document_indexing"
 import { createInMemorySearchIndex } from "../search/in_memory_search_index"
 import { deleteDocument, documentRevisionSchema, reviseDocument } from "./document_revision"
 
@@ -124,19 +124,18 @@ test("a revision naming a new sender and tag creates those records and re-indexe
 	})
 })
 
-test("deleteDocument removes the index item, every R2 object, and the rows of a document", async () => {
-	const { database, items, searchIndex } = await prepareReceipt()
+test("deleteDocument removes every R2 object and the rows of a document", async () => {
+	const { database, searchIndex } = await prepareReceipt()
 
 	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, receiptId)
 
 	expect({
-		items: [...items.keys()],
 		objects: (await env.DOCUMENT_STORAGE.list({ prefix: `documents/${receiptId}/` })).objects.length,
 		documents: await database.select({ id: documents.id }).from(documents),
 		fields: await database.select({ id: extractedFields.id }).from(extractedFields),
 		links: await database.select().from(documentTags),
 		tags: await database.select({ id: tags.id }).from(tags),
-	}).toEqual({ items: [], objects: 0, documents: [], fields: [], links: [], tags: [{ id: groceriesTagId }] })
+	}).toEqual({ objects: 0, documents: [], fields: [], links: [], tags: [{ id: groceriesTagId }] })
 })
 
 test("deleting the holder of bytes that another document shares passes the content to it, and deleting the last one marks it deleted", async () => {
@@ -165,68 +164,25 @@ test("deleting the holder of bytes that another document shares passes the conte
 	})
 })
 
-test("deleteDocument removes the index item from any page of the listing", async () => {
+test("deleteDocument deletes a document while AI Search times out, and the backfill removes its item", async () => {
 	const { database, items, searchIndex } = await prepareReceipt()
-	const receiptItem = items.get(`${receiptId}.md`)
-	items.clear()
-	for (let index = 0; index < 50; index++) items.set(`other-${index}.md`, { content: "", metadata: {} })
-	if (receiptItem) items.set(`${receiptId}.md`, receiptItem)
-
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, receiptId)
-
-	expect({ receiptItem: items.has(`${receiptId}.md`), otherItems: items.size }).toEqual({
-		receiptItem: false,
-		otherItems: 50,
-	})
-})
-
-test("deleteDocument leaves no index item when a backfill upload is accepted after its first removal", async () => {
-	const index = await prepareReceipt()
-	const { database, items, searchIndex } = index
-	index.holdUploads(true)
-	const backfillUpload = indexDocument(database, env.DOCUMENT_STORAGE, searchIndex, receiptId)
-	const held = await index.nextHeldUpload()
-	const searchItems = await searchIndex.items
-	let removals = 0
-	const deletingSearchIndex = {
-		...searchIndex,
-		items: {
-			...searchItems,
-			// AI Search accepts the backfill's upload right after the first removal of the item.
-			delete: async (itemId: string) => {
-				await searchItems.delete(itemId)
-				if (++removals > 1) return
-				held.accept()
-				held.release()
-			},
-		},
+	const timeout = () =>
+		Promise.reject(new Error("DownstreamConfigApiError: TimeoutError: rag_config_api request timed out after 30000ms"))
+	const unavailableSearchIndex = {
+		search: timeout,
+		items: { upload: timeout, list: timeout, delete: timeout },
 	}
 
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex: deletingSearchIndex }, receiptId)
-	await backfillUpload
-
-	expect({ items: [...items.keys()], documents: await database.select({ id: documents.id }).from(documents) }).toEqual({
-		items: [],
-		documents: [],
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex: unavailableSearchIndex }, receiptId)
+	const documentsAfterDeletion = await database.select({ id: documents.id }).from(documents)
+	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, {
+		removeItemsOfDeletedDocuments: true,
 	})
-})
 
-test("a backfill upload accepted after deleteDocument finished removes the item it created", async () => {
-	const index = await prepareReceipt()
-	const { database, items, searchIndex } = index
-	index.holdUploads(true)
-	const backfillUpload = indexDocument(database, env.DOCUMENT_STORAGE, searchIndex, receiptId)
-	const held = await index.nextHeldUpload()
-
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, receiptId)
-	const itemsAfterDeletion = [...items.keys()]
-	held.accept()
-	held.release()
-	await backfillUpload
-
-	expect({ itemsAfterDeletion, itemsAfterUpload: [...items.keys()] }).toEqual({
-		itemsAfterDeletion: [],
-		itemsAfterUpload: [],
+	expect({ documentsAfterDeletion, report, itemsAfterBackfill: [...items.keys()] }).toEqual({
+		documentsAfterDeletion: [],
+		report: { indexedDocumentIds: [], removedDocumentIds: [receiptId], failedDocuments: [], remainingDocumentCount: 0 },
+		itemsAfterBackfill: [],
 	})
 })
 

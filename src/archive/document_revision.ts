@@ -20,7 +20,7 @@ import {
 import { isSettledStatus } from "../ingestion/document_lifecycle"
 import { documentObjectPrefix } from "../ingestion/source_file"
 import { normalizeTaxonomyName } from "../ingestion/taxonomy_resolution"
-import { indexDocument, removeDocumentFromIndex } from "../search/document_indexing"
+import { indexDocument } from "../search/document_indexing"
 import { taxonomyNameSchema } from "./taxonomy_maintenance"
 import type { BatchItem } from "drizzle-orm/batch"
 import type { ArchiveDatabase } from "../database/client"
@@ -185,13 +185,12 @@ export async function reviseDocument(
 }
 
 /**
- * Deletes a settled document: its AI Search item, its R2 objects, its D1 rows, whose tags and
- * fields cascade, and then its AI Search item again. A content it held passes to another document
- * with the same bytes, or else stays known as deleted. A backfill that read the row before it went
- * can upload the document after the first removal, and the second removal deletes that item. A
- * deletion that fails part way, even after the row went, converges when it runs again.
+ * Deletes a settled document: its R2 objects and its D1 rows, whose tags and fields cascade. A
+ * content it held passes to another document with the same bytes, or else stays known as
+ * deleted. D1 is the record, so its AI Search item matches no search once the row is gone, and
+ * the backfill removes the item.
  */
-export async function deleteDocument({ database, storage, searchIndex }: ArchiveEnvironment, documentId: string) {
+export async function deleteDocument({ database, storage }: ArchiveEnvironment, documentId: string) {
 	const [document] = await database
 		.select({ status: documents.status })
 		.from(documents)
@@ -199,7 +198,6 @@ export async function deleteDocument({ database, storage, searchIndex }: Archive
 	if (document && !isSettledStatus(document.status)) {
 		throw new Error(`Document ${documentId} is still being ingested, so it cannot be deleted yet`)
 	}
-	await removeDocumentFromIndex(searchIndex, documentId)
 	const { objects } = await storage.list({ prefix: documentObjectPrefix(documentId) })
 	if (objects.length > 0) await storage.delete(objects.map((object) => object.key))
 	// Archives older than content identity can hold the same bytes in several documents, so a
@@ -213,5 +211,4 @@ export async function deleteDocument({ database, storage, searchIndex }: Archive
 			.where(eq(contents.documentId, documentId)),
 		database.delete(documents).where(eq(documents.id, documentId)),
 	])
-	await removeDocumentFromIndex(searchIndex, documentId)
 }

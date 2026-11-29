@@ -60,11 +60,14 @@ test("indexMissingDocuments indexes the other documents when one has no extracte
 	await prepareArchive()
 	const { uploadedItemNames, searchIndex } = createSearchIndex()
 
-	const report = await indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex)
+	const report = await indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex, {
+		removeItemsOfDeletedDocuments: true,
+	})
 
 	expect({ report, uploadedItemNames }).toEqual({
 		report: {
 			indexedDocumentIds: [intactDocumentId],
+			removedDocumentIds: [],
 			failedDocuments: [
 				{
 					documentId: brokenDocumentId,
@@ -84,10 +87,12 @@ test("indexMissingDocuments reads every page of items until an empty one", async
 		[{ key: `${intactDocumentId}.md`, status: "completed" }],
 	])
 
-	const report = await indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex)
+	const report = await indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex, {
+		removeItemsOfDeletedDocuments: true,
+	})
 
 	expect({ report, uploadedItemNames }).toEqual({
-		report: { indexedDocumentIds: [], failedDocuments: [], remainingDocumentCount: 0 },
+		report: { indexedDocumentIds: [], removedDocumentIds: [], failedDocuments: [], remainingDocumentCount: 0 },
 		uploadedItemNames: [],
 	})
 })
@@ -98,12 +103,47 @@ test("indexMissingDocuments uploads nothing when the item listing does not end",
 		Array.from({ length: 101 }, () => [{ key: `${brokenDocumentId}.md`, status: "completed" as const }]),
 	)
 
-	const outcome = indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex)
+	const outcome = indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex, {
+		removeItemsOfDeletedDocuments: true,
+	})
 
 	await expect(outcome).rejects.toThrow(
 		"AI Search listed more than 100 pages of items, so the documents it lacks are unknown",
 	)
 	expect(uploadedItemNames).toEqual([])
+})
+
+test("indexMissingDocuments keeps the item of a document archived while it lists the items", async () => {
+	await reset()
+	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
+	const database = connectDatabase(env.DATABASE)
+	const archivedDuringListingId = "4c1d8e2a-6b9f-4a37-8e05-3f7b2d9c1a64"
+	const index = createInMemorySearchIndex()
+	const searchItems = await index.searchIndex.items
+	let archivedDuringListing = false
+	const searchIndex: SearchIndex = {
+		...index.searchIndex,
+		items: {
+			...searchItems,
+			list: async (parameters) => {
+				if (!archivedDuringListing) {
+					archivedDuringListing = true
+					await archiveDocument(archivedDuringListingId, new Date(), "Betrag 18,40 €")
+					await indexDocument(database, env.DOCUMENT_STORAGE, index.searchIndex, archivedDuringListingId)
+				}
+				return searchItems.list(parameters)
+			},
+		},
+	}
+
+	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, {
+		removeItemsOfDeletedDocuments: true,
+	})
+
+	expect({ removedDocumentIds: report.removedDocumentIds, items: [...index.items.keys()] }).toEqual({
+		removedDocumentIds: [],
+		items: [`${archivedDuringListingId}.md`],
+	})
 })
 
 test("indexMissingDocumentsOnSchedule indexes a batch and logs one summary line", async () => {
@@ -117,7 +157,7 @@ test("indexMissingDocumentsOnSchedule indexes a batch and logs one summary line"
 		uploadedItemNames: [`${intactDocumentId}.md`],
 		logLines: [
 			[
-				`Scheduled search indexing: 1 indexed, 1 failed, 1 remaining. ${brokenDocumentId}: Document ${brokenDocumentId} has no extracted Markdown at documents/${brokenDocumentId}/content.md`,
+				`Scheduled search indexing: 1 indexed, 0 removed, 1 failed, 1 remaining. ${brokenDocumentId}: Document ${brokenDocumentId} has no extracted Markdown at documents/${brokenDocumentId}/content.md`,
 			],
 		],
 	})
@@ -141,14 +181,15 @@ test("indexMissingDocuments re-uploads a document changed since its item was upl
 	uploadedItemNames.length = 0
 
 	const reports = [
-		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex),
-		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex),
+		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, { removeItemsOfDeletedDocuments: true }),
+		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, { removeItemsOfDeletedDocuments: true }),
 	]
 
 	expect({ reports, uploadedItemNames }).toEqual({
 		reports: [
 			{
 				indexedDocumentIds: [revisedDocumentId],
+				removedDocumentIds: [],
 				failedDocuments: [
 					{
 						documentId: brokenDocumentId,
@@ -159,6 +200,7 @@ test("indexMissingDocuments re-uploads a document changed since its item was upl
 			},
 			{
 				indexedDocumentIds: [],
+				removedDocumentIds: [],
 				failedDocuments: [
 					{
 						documentId: brokenDocumentId,
@@ -214,8 +256,12 @@ test("an upload of an earlier revision that AI Search accepts last leaves the do
 	const headingsBeforeBackfill = [heading(lateRecordingId), heading(earlyRecordingId)]
 
 	const reports = [
-		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, index.searchIndex),
-		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, index.searchIndex),
+		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, index.searchIndex, {
+			removeItemsOfDeletedDocuments: true,
+		}),
+		await indexMissingDocuments(database, env.DOCUMENT_STORAGE, index.searchIndex, {
+			removeItemsOfDeletedDocuments: true,
+		}),
 	]
 
 	expect({

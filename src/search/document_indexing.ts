@@ -21,8 +21,9 @@ export interface SearchIndex {
 	items: SearchIndexItems | Promise<SearchIndexItems>
 }
 
-// Each document costs one R2 read and one AI Search upload, so one request indexes a bounded
-// number and stays far below the subrequest limit of a Worker invocation.
+// Each upload costs one R2 read and one AI Search upload, and each removal one AI Search call, so
+// one request uploads and removes a bounded number of each and stays far below the subrequest
+// limit of a Worker invocation.
 const INDEXING_BATCH_SIZE = 100
 
 // AI Search lists at most 50 items per page.
@@ -76,8 +77,8 @@ async function readIndexedDocument(
  * D1 cannot observe. An upload therefore records its revision only while updated_at still holds
  * it. Otherwise the revision changed during the upload, and the document is marked stale with a
  * succeeding updated_at, so no overlapping upload can record its own revision either, and the
- * backfill uploads the document again. An upload that finds the document deleted removes the
- * item it may have created after the deletion removed the item.
+ * backfill uploads the document again. An upload that ends after the document was deleted
+ * leaves its item to the backfill, which removes the items of deleted documents.
  */
 export async function indexDocument(
 	database: ArchiveDatabase,
@@ -91,71 +92,39 @@ export async function indexDocument(
 	await items.upload(searchIndexItemName(documentId), composeSearchIndexContent(document), {
 		metadata: searchIndexMetadata(document),
 	})
-	const [recorded, invalidated] = await database.batch([
+	await database.batch([
 		database
 			.update(documents)
 			// Recording the upload is no revision of the document, so updated_at keeps its value.
 			.set({ indexedAt: revision, updatedAt: sql`${documents.updatedAt}` })
-			.where(and(eq(documents.id, documentId), eq(documents.updatedAt, revision)))
-			.returning({ id: documents.id }),
+			.where(and(eq(documents.id, documentId), eq(documents.updatedAt, revision))),
 		database
 			.update(documents)
 			.set({ indexedAt: null, updatedAt: succeedingModificationTime() })
-			.where(and(eq(documents.id, documentId), ne(documents.updatedAt, revision)))
-			.returning({ id: documents.id }),
+			.where(and(eq(documents.id, documentId), ne(documents.updatedAt, revision))),
 	])
-	// The document was deleted during the upload, possibly after its deletion removed the item.
-	if (recorded.length === 0 && invalidated.length === 0) await removeDocumentFromIndex(searchIndex, documentId)
 }
 
 /**
- * Every item AI Search lists for the parameters, or undefined when the listing does not end
- * within MAXIMUM_LISTING_PAGES. A short page does not prove the end of the listing, so only an
- * empty page ends it.
+ * Every item Schublade uploaded, with the document each one indexes. A short page does not prove
+ * the end of the listing, so only an empty page ends it.
  */
-async function listEveryItem(
-	searchIndex: SearchIndex,
-	parameters: Pick<AiSearchListItemsParams, "key" | "source">,
-): Promise<Array<AiSearchItemInfo> | undefined> {
+async function listIndexedItems(searchIndex: SearchIndex): Promise<Array<AiSearchItemInfo & { documentId: string }>> {
 	const items = await searchIndex.items
-	const listed: Array<AiSearchItemInfo> = []
+	const listed: Array<AiSearchItemInfo & { documentId: string }> = []
 	for (let page = 1; page <= MAXIMUM_LISTING_PAGES; page++) {
-		const { result } = await items.list({ ...parameters, page, per_page: ITEM_LISTING_PAGE_SIZE })
+		const { result } = await items.list({ source: "builtin", page, per_page: ITEM_LISTING_PAGE_SIZE })
 		if (result.length === 0) return listed
-		listed.push(...result)
+		for (const item of result) {
+			const documentId = documentIdOfItemName(item.key)
+			if (documentId !== undefined) listed.push({ ...item, documentId })
+		}
 	}
-	return undefined
-}
-
-/** Deletes the AI Search item of a document. Deleting an item that does not exist changes nothing. */
-export async function removeDocumentFromIndex(searchIndex: SearchIndex, documentId: string): Promise<void> {
-	const itemName = searchIndexItemName(documentId)
-	// The documentation names no exact key filter, so every page is read and filtered here.
-	const listed = await listEveryItem(searchIndex, { key: itemName, source: "builtin" })
-	if (listed === undefined) {
-		throw new Error(
-			`AI Search listed more than ${MAXIMUM_LISTING_PAGES} pages of items, so the item ${itemName} may remain`,
-		)
-	}
-	const items = await searchIndex.items
-	for (const item of listed.filter((candidate) => candidate.key === itemName)) await items.delete(item.id)
-}
-
-/** The status of every item Schublade uploaded, by document identifier. */
-async function listIndexedItemStatuses(searchIndex: SearchIndex): Promise<Map<string, AiSearchItemInfo["status"]>> {
-	const listed = await listEveryItem(searchIndex, { source: "builtin" })
-	// Every document missing from an incomplete listing would look absent and be uploaded again.
-	if (listed === undefined) {
-		throw new Error(
-			`AI Search listed more than ${MAXIMUM_LISTING_PAGES} pages of items, so the documents it lacks are unknown`,
-		)
-	}
-	const statuses = new Map<string, AiSearchItemInfo["status"]>()
-	for (const item of listed) {
-		const documentId = documentIdOfItemName(item.key)
-		if (documentId !== undefined) statuses.set(documentId, item.status)
-	}
-	return statuses
+	// An incomplete listing would make every document missing from it look absent, and every
+	// item of a document beyond it look present.
+	throw new Error(
+		`AI Search listed more than ${MAXIMUM_LISTING_PAGES} pages of items, so the documents it lacks are unknown`,
+	)
 }
 
 interface IndexingFailure {
@@ -165,51 +134,88 @@ interface IndexingFailure {
 
 export interface IndexingReport {
 	indexedDocumentIds: Array<string>
-	/** Documents of this batch that could not be uploaded. The next call attempts them again. */
+	/** Deleted documents whose item this call removed from the index. */
+	removedDocumentIds: Array<string>
+	/** Documents of this call whose item could not be uploaded or removed. The next call attempts them again. */
 	failedDocuments: Array<IndexingFailure>
-	/** Archived documents still absent from the index or stale in it after this call, failed ones included. */
+	/** Archived documents still absent from the index or stale in it after this call, failed uploads included. */
 	remainingDocumentCount: number
 }
 
+function failureReason(error: unknown): string {
+	return error instanceof Error ? error.message : String(error)
+}
+
+interface IndexingOptions {
+	/**
+	 * Whether items whose document has no D1 row are removed. Every local mode shares one remote
+	 * index while each clone keeps its own local database, so a dev server would remove the items
+	 * of other clones' documents.
+	 */
+	removeItemsOfDeletedDocuments: boolean
+}
+
 /**
- * Uploads every archived document that has no item in AI Search, whose item failed to index,
- * or whose item is stale because the document changed after its upload, such as the documents
- * of a merged sender. A repeated call uploads only what is still missing or stale. A document
- * that cannot be uploaded is reported and does not stop the others.
+ * Removes the items of deleted documents, then uploads every archived document that has no item
+ * in AI Search, whose item failed to index, or whose item is stale because the document changed
+ * after its upload, such as the documents of a merged sender. A repeated call removes and uploads
+ * only what is still left. A document that cannot be removed or uploaded is reported and does not
+ * stop the others.
  */
 export async function indexMissingDocuments(
 	database: ArchiveDatabase,
 	storage: R2Bucket,
 	searchIndex: SearchIndex,
+	{ removeItemsOfDeletedDocuments }: IndexingOptions,
 ): Promise<IndexingReport> {
-	const [archivedDocuments, itemStatuses] = await Promise.all([
-		database
-			.select({
-				id: documents.id,
-				stale: sql<boolean>`${or(isNull(documents.indexedAt), gt(documents.updatedAt, documents.indexedAt))}`.mapWith(
-					Boolean,
-				),
-			})
-			.from(documents)
-			.where(eq(documents.status, "archived"))
-			.orderBy(asc(documents.createdAt), asc(documents.id)),
-		listIndexedItemStatuses(searchIndex),
-	])
-	const pendingDocumentIds = archivedDocuments
-		.filter((document) => document.stale || [undefined, "error"].includes(itemStatuses.get(document.id)))
+	const indexedItems = await listIndexedItems(searchIndex)
+	// D1 is read after the listing, so a listed item whose document has no row belongs to a
+	// deleted document, never to one created after the read.
+	const knownDocuments = await database
+		.select({
+			id: documents.id,
+			status: documents.status,
+			stale: sql<boolean>`${or(isNull(documents.indexedAt), gt(documents.updatedAt, documents.indexedAt))}`.mapWith(
+				Boolean,
+			),
+		})
+		.from(documents)
+		.orderBy(asc(documents.createdAt), asc(documents.id))
+	const knownDocumentIds = new Set(knownDocuments.map((document) => document.id))
+	const itemStatuses = new Map(indexedItems.map((item) => [item.documentId, item.status]))
+	const orphanedItems = removeItemsOfDeletedDocuments
+		? indexedItems.filter((item) => !knownDocumentIds.has(item.documentId))
+		: []
+	const pendingDocumentIds = knownDocuments
+		.filter(
+			(document) =>
+				document.status === "archived" &&
+				(document.stale || [undefined, "error"].includes(itemStatuses.get(document.id))),
+		)
 		.map((document) => document.id)
+	const removedDocumentIds: Array<string> = []
 	const indexedDocumentIds: Array<string> = []
 	const failedDocuments: Array<IndexingFailure> = []
+	const items = await searchIndex.items
+	for (const item of orphanedItems.slice(0, INDEXING_BATCH_SIZE)) {
+		try {
+			await items.delete(item.id)
+			removedDocumentIds.push(item.documentId)
+		} catch (error) {
+			failedDocuments.push({ documentId: item.documentId, reason: failureReason(error) })
+		}
+	}
 	for (const documentId of pendingDocumentIds.slice(0, INDEXING_BATCH_SIZE)) {
 		try {
 			await indexDocument(database, storage, searchIndex, documentId)
 			indexedDocumentIds.push(documentId)
 		} catch (error) {
-			failedDocuments.push({ documentId, reason: error instanceof Error ? error.message : String(error) })
+			failedDocuments.push({ documentId, reason: failureReason(error) })
 		}
 	}
 	return {
 		indexedDocumentIds,
+		removedDocumentIds,
 		failedDocuments,
 		remainingDocumentCount: pendingDocumentIds.length - indexedDocumentIds.length,
 	}
@@ -224,23 +230,27 @@ export async function receiveIndexingRequest(environment: IndexingEnvironment): 
 			connectDatabase(environment.DATABASE),
 			environment.DOCUMENT_STORAGE,
 			environment.SEARCH_INDEX,
+			{ removeItemsOfDeletedDocuments: !import.meta.env.DEV },
 		),
 	)
 }
 
 /**
- * The scheduled run of the backfill, which uploads documents that AI Search lacks, failed to
- * index, or holds a stale revision of without a signed-in request, and logs one line per run.
+ * The scheduled run of the backfill, which removes the items of deleted documents and uploads
+ * documents that AI Search lacks, failed to index, or holds a stale revision of without a
+ * signed-in request, and logs one line per run.
  */
 export async function indexMissingDocumentsOnSchedule(environment: IndexingEnvironment): Promise<void> {
 	const report = await indexMissingDocuments(
 		connectDatabase(environment.DATABASE),
 		environment.DOCUMENT_STORAGE,
 		environment.SEARCH_INDEX,
+		{ removeItemsOfDeletedDocuments: !import.meta.env.DEV },
 	)
 	const failures = report.failedDocuments.map(({ documentId, reason }) => `${documentId}: ${reason}`)
 	console.log(
-		`Scheduled search indexing: ${report.indexedDocumentIds.length} indexed, ${failures.length} failed, ` +
+		`Scheduled search indexing: ${report.indexedDocumentIds.length} indexed, ` +
+			`${report.removedDocumentIds.length} removed, ${failures.length} failed, ` +
 			`${report.remainingDocumentCount} remaining${failures.length > 0 ? `. ${failures.join("; ")}` : ""}`,
 	)
 }

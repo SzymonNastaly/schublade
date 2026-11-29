@@ -59,7 +59,9 @@ test("a merge moves every document and tag link to the target, and the backfill 
 
 	await mergeTaxonomyRecords(database, { kind: "sender", sourceRecordId: insurerAlias.id, targetRecordId: insurer.id })
 	await mergeTaxonomyRecords(database, { kind: "tag", sourceRecordId: taxAlias.id, targetRecordId: taxYear.id })
-	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex)
+	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, {
+		removeItemsOfDeletedDocuments: true,
+	})
 
 	expect({
 		senders: await database.select({ id: senders.id }).from(senders),
@@ -86,7 +88,12 @@ test("a merge moves every document and tag link to the target, and the backfill 
 			{ documentId: statementId, tagId: taxYear.id },
 		],
 		reindexed: [`${policyId}.md`, `${statementId}.md`],
-		report: { indexedDocumentIds: [policyId, statementId], failedDocuments: [], remainingDocumentCount: 0 },
+		report: {
+			indexedDocumentIds: [policyId, statementId],
+			removedDocumentIds: [],
+			failedDocuments: [],
+			remainingDocumentCount: 0,
+		},
 		indexedSenders: [insurer.id, insurer.id, insurer.id],
 		policyHeading: ["# Allianz Household Insurance Policy", "Sender: Allianz SE", "Tags: tax-2026"],
 	})
