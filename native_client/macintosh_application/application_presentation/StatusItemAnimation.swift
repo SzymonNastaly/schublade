@@ -1,10 +1,11 @@
-/// The upload animation of the menu bar item: eight frames in which a sheet sinks into the drawer.
+/// The upload animation of the menu bar item: sixteen frames in which a sheet flies in from above
+/// the item, first only its lower edge showing, and sinks into the drawer until none of it shows.
 /// A cycle that began is finished, so a short upload shows one whole motion, and with Reduce Motion
 /// the item shows one still frame and no timer runs.
 public struct StatusItemAnimation: Equatable, Sendable {
-	public static let frameCount = 8
-	/// The frame shown with Reduce Motion: the sheet half inside the drawer.
-	public static let stillFrame = 4
+	public static let frameCount = 16
+	/// The frame shown with Reduce Motion: the sheet partly inside the drawer.
+	public static let stillFrame = 9
 
 	/// The frame on screen, or nil while no cycle runs.
 	public private(set) var frame: Int?

@@ -9,7 +9,7 @@ import LibraryPresentation
 /// Add Folder…, Check for Updates… when the application updates itself, Settings…, and Quit.
 public final class StatusItemController: NSObject, NSMenuDelegate {
 	private static let newestDocumentCount = 5
-	private static let frameInterval: TimeInterval = 0.11
+	private static let frameInterval: TimeInterval = 0.06
 
 	public let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 	private let queries: any LibraryQueries

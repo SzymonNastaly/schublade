@@ -69,10 +69,12 @@ public enum DrawerGlyph {
 		drawer().fill()
 	}
 
-	/// How far the front sheet has sunk at a frame: from well above the drawer to inside it.
+	/// How far the front sheet has sunk at a frame, eased at both ends: from above the item, with
+	/// only its lower edge inside the top, to wholly inside the drawer.
 	private static func sinking(atFrame frame: Int) -> CGFloat {
 		let progress = CGFloat(frame) / CGFloat(StatusItemAnimation.frameCount - 1)
-		return -14 + progress * 30
+		let eased = progress * progress * (3 - 2 * progress)
+		return -37 + eased * 63
 	}
 
 	/// The back sheet, then the front sheet over it, or sinking into the drawer by an offset.
@@ -82,6 +84,8 @@ public enum DrawerGlyph {
 		if let offset {
 			front = sheet([(13, 40 + offset), (12, 20 + offset), (34, 17.5 + offset), (38, 40 + offset)])
 		}
+		// Closed, so a sheet in flight shows its lower edge; at rest the drawer covers that edge.
+		front.close()
 		for path in [back, front] {
 			path.lineWidth = strokeWidth
 			path.lineJoinStyle = .round
