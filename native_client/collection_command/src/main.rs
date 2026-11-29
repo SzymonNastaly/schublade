@@ -16,7 +16,7 @@ use archive_access::{ArchiveAddress, ArchiveToken, CredentialStore, FixedCredent
 use collection_core::folder_admission::FolderAdmission;
 use collection_core::{
     Clock, Collector, CollectorEvent, CollectorSettings, CollectorStatus, ConnectionStatus, DocumentReader,
-    EmptyDocumentReader, SystemClock, Timestamp,
+    EmptyDocumentReader, SubmissionControl, SystemClock, Timestamp,
 };
 use pdfium_document_reader::{PDFIUM_LIBRARY_VARIABLE, PdfiumDocumentReader};
 
@@ -28,6 +28,8 @@ commands:
   survey                    waits until every folder's survey is complete, then prints the counts
   decide --submit-backlog   uploads the backlog of every folder whose survey is complete
   collect [--until-idle]    collects in the foreground; --until-idle exits once nothing remains
+  pause                     stops every upload, across restarts; folders are still surveyed
+  resume                    uploads again
   status [--json]           prints the status
 
 The state database defaults to the application support directory of this user. PDFium is read from
@@ -46,6 +48,8 @@ enum Command {
     Survey,
     Decide,
     Collect { until_idle: bool },
+    Pause,
+    Resume,
     Status { json: bool },
 }
 
@@ -92,6 +96,8 @@ fn parse_arguments(arguments: &[String]) -> Result<Invocation, String> {
         "collect" => Command::Collect {
             until_idle: flag_only("--until-idle")?,
         },
+        "pause" if operands.is_empty() => Command::Pause,
+        "resume" if operands.is_empty() => Command::Resume,
         "status" => Command::Status {
             json: flag_only("--json")?,
         },
@@ -214,6 +220,16 @@ fn run(invocation: Invocation) -> Result<(), String> {
         Command::Decide => decide(&collector),
         Command::Collect { until_idle: true } => collect_until_idle(&collector),
         Command::Collect { until_idle: false } => collect(&collector, events),
+        Command::Pause => {
+            collector.pause_submissions().map_err(|refusal| refusal.to_string())?;
+            println!("Uploads paused");
+            Ok(())
+        }
+        Command::Resume => {
+            collector.resume_submissions().map_err(|refusal| refusal.to_string())?;
+            println!("Uploads resumed");
+            Ok(())
+        }
         Command::Status { json } => {
             let status = collector.status().map_err(|refusal| refusal.to_string())?;
             print_status(&status, json)
@@ -322,6 +338,9 @@ fn print_status(status: &CollectorStatus, json: bool) -> Result<(), String> {
         ConnectionStatus::Suspended { reason, .. } => format!("suspended, the token was refused ({reason:?})"),
     };
     println!("Archive: {connection}");
+    if let SubmissionControl::Paused { since } = status.submissions {
+        println!("Uploads: paused since {}", clock_text(since));
+    }
     for folder in &status.folders {
         let admission = match folder.admission {
             FolderAdmission::Surveying => "surveying".to_owned(),
@@ -401,6 +420,8 @@ mod tests {
             parse(&["collect", "--until-idle"]).unwrap().command,
             Command::Collect { until_idle: true }
         ));
+        assert!(matches!(parse(&["pause"]).unwrap().command, Command::Pause));
+        assert!(matches!(parse(&["resume"]).unwrap().command, Command::Resume));
         assert!(matches!(
             parse(&["status", "--json"]).unwrap().command,
             Command::Status { json: true }
@@ -414,6 +435,7 @@ mod tests {
             &["connect"],
             &["status", "--yaml"],
             &["survey", "now"],
+            &["pause", "now"],
             &["archive"],
         ] {
             assert!(parse(refused).is_err(), "{refused:?}");

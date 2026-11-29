@@ -12,7 +12,7 @@ use collection_core::folder_admission::FolderAdmission;
 use collection_core::state_store::StoreOpenFailure;
 use collection_core::{
     ArchiveClient, AttentionItem, Collector, CollectorEvent, CollectorSettings, CollectorStatus, CommandRefusal,
-    ConnectionStatus, FolderIdentifier, StartFailure, Timestamp, TimingPolicy,
+    ConnectionStatus, FolderIdentifier, StartFailure, SubmissionControl, Timestamp, TimingPolicy,
 };
 use scripted_archive::ScriptedArchive;
 
@@ -110,6 +110,54 @@ fn one_file_is_surveyed_then_submitted_once_after_the_decision() {
             file_name: "Invoice.pdf".to_owned(),
         })
     );
+}
+
+#[test]
+fn a_pause_holds_every_upload_across_a_restart_while_the_survey_completes() {
+    let temporary = tempfile::tempdir().unwrap();
+    let folder_root = temporary.path().join("Documents");
+    std::fs::create_dir(&folder_root).unwrap();
+    std::fs::write(folder_root.join("Invoice.pdf"), b"%PDF-1.7 one invoice").unwrap();
+    let digest = content_digest_of(b"%PDF-1.7 one invoice");
+    let database = temporary.path().join("collector.sqlite");
+    let archive = Arc::new(ScriptedArchive::new());
+    let clock = Arc::new(ManualClock::starting_at(Timestamp(1_700_000_000_000)));
+    let connect = |collector: &Collector| {
+        collector
+            .connect_archive(
+                ArchiveAddress::parse("https://archive.example.org").unwrap(),
+                ArchiveToken::new("token".to_owned()),
+            )
+            .unwrap();
+    };
+    let (collector, _events) = start(&database, &archive, &clock);
+    connect(&collector);
+    collector.pause_submissions().unwrap();
+    let paused_at = clock.now();
+    let folder = collector.enroll_folder(folder_root).unwrap();
+
+    let surveyed = settle(&collector, &clock, Duration::from_secs(60));
+    assert_eq!(surveyed.folders[0].admission, FolderAdmission::AwaitingDecision);
+    collector.decide_backlog(&[folder]).unwrap();
+    let held = settle(&collector, &clock, 2 * HOUR);
+
+    assert_eq!(archive.submission_count(&digest), 0);
+    assert_eq!(archive.lookups(), vec![vec![digest]]);
+    assert_eq!(held.submissions, SubmissionControl::Paused { since: paused_at });
+    assert_eq!(held.counts.contents_awaiting_submission, 1);
+
+    collector.shutdown();
+    let (collector, _events) = start(&database, &archive, &clock);
+    connect(&collector);
+    let restarted = settle(&collector, &clock, Duration::from_secs(60));
+    assert_eq!(archive.submission_count(&digest), 0);
+    assert_eq!(restarted.submissions, SubmissionControl::Paused { since: paused_at });
+
+    collector.resume_submissions().unwrap();
+    let resumed = settle(&collector, &clock, Duration::from_secs(60));
+    assert_eq!(archive.submission_count(&digest), 1);
+    assert_eq!(resumed.submissions, SubmissionControl::Proceeding);
+    assert_eq!(resumed.counts.contents_present, 1);
 }
 
 #[test]

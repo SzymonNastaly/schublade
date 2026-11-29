@@ -14,7 +14,7 @@ use crate::content_synchronization::{
 };
 use crate::domain_types::{
     ContentDigest, DirectoryKey, DocumentIdentifier, DocumentStatus, EntryName, FileSignature, FolderIdentifier,
-    PathKey, Timestamp, TimingPolicy,
+    PathKey, SubmissionControl, Timestamp, TimingPolicy,
 };
 use crate::folder_admission::{FolderAdmission, SurveyProgress};
 use crate::path_lifecycle::{PathState, PathTransition};
@@ -25,7 +25,10 @@ use crate::work_planning::{
 
 /// Migration n is `MIGRATIONS[n - 1]`, applied in one transaction while `PRAGMA user_version` is
 /// below n.
-pub const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_collector_state.sql")];
+pub const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_collector_state.sql"),
+    include_str!("migrations/0002_submission_pause.sql"),
+];
 
 /// The only owner of the SQLite connection, used only on the coordinator thread.
 #[derive(Debug)]
@@ -324,6 +327,13 @@ fn lock_beside(database: &Path) -> Result<std::fs::File, StoreOpenFailure> {
 const ARRIVAL_ORDER: &str = "CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END, \
     p.first_observed_at";
 
+/// The order of contents over the `digested` rows of a lookup or a submission: arrivals in the
+/// order they arrived, then the backlog newest first by the latest modification of any of its
+/// files, so a recent invoice does not wait behind years of old files. Equal times keep the order
+/// of discovery.
+const CONTENT_ORDER: &str =
+    "d.backlog, CASE WHEN d.backlog = 0 THEN d.first_observed_at END, d.modified_nanoseconds DESC, d.first_observed_at";
+
 impl StateStore {
     /// WAL journal, `foreign_keys = ON`, migrations applied. A file that fails `PRAGMA quick_check`
     /// is renamed to `<name>.unreadable-<seconds>` and reported.
@@ -406,6 +416,17 @@ impl StateStore {
                 },
             )
             .optional()
+    }
+
+    pub fn submission_control(&self) -> rusqlite::Result<SubmissionControl> {
+        let paused_at = self
+            .connection
+            .query_row("SELECT paused_at FROM submission_pause", [], |row| row.get::<_, i64>(0))
+            .optional()?;
+        Ok(match paused_at {
+            Some(at) => SubmissionControl::Paused { since: Timestamp(at) },
+            None => SubmissionControl::Proceeding,
+        })
     }
 
     /// Whether any content was ever recorded, withdrawn folders' contents included.
@@ -515,6 +536,10 @@ impl StateStore {
     ) -> rusqlite::Result<WorkCandidates> {
         let limit = |lane: Lane| i64::try_from(capacity.of(lane) + reservations.occupancy(lane)).unwrap_or(i64::MAX);
         let available = folder_list(available_folders);
+        // A paused collector submits nothing, so an absent content needs no fresh lookup either:
+        // the lookup only authorizes a submission. Unresolved contents are still looked up, so a
+        // survey completes while paused.
+        let paused = matches!(self.submission_control()?, SubmissionControl::Paused { .. });
 
         let mut due = self.connection.prepare(
             "SELECT DISTINCT folder_identifier, directory_key FROM path_observations \
@@ -554,21 +579,22 @@ impl StateStore {
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
 
-        let mut look_up = self.connection.prepare(
+        let mut look_up = self.connection.prepare(&format!(
             "WITH digested AS (\
                 SELECT p.content_digest, \
                        MIN(CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END) AS backlog, \
                        MIN(p.first_observed_at) AS first_observed_at, \
+                       MAX(p.modification_nanoseconds) AS modified_nanoseconds, \
                        MAX(w.admission = 'collecting') AS admitted \
                 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
                 WHERE p.lifecycle = 'digested' AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
                 GROUP BY p.content_digest) \
              SELECT c.content_digest FROM contents c JOIN digested d USING (content_digest) \
              WHERE c.archive_standing = 'unresolved' \
-                OR (c.archive_standing = 'absent' AND d.admitted AND c.looked_up_at + :validity <= :now \
+                OR (NOT :paused AND c.archive_standing = 'absent' AND d.admitted AND c.looked_up_at + :validity <= :now \
                     AND (c.retry_not_before IS NULL OR c.retry_not_before <= :now)) \
-             ORDER BY d.backlog, d.first_observed_at LIMIT :limit",
-        )?;
+             ORDER BY {CONTENT_ORDER} LIMIT :limit"
+        ))?;
         let lookup_limit = i64::try_from(MAXIMUM_LOOKUP_DIGESTS)
             .unwrap_or(i64::MAX)
             .saturating_mul(limit(Lane::Lookup));
@@ -576,6 +602,7 @@ impl StateStore {
             .query_map(
                 named_params! {
                     ":available": available,
+                    ":paused": paused,
                     ":validity": milliseconds(timing.lookup_validity),
                     ":now": now.0,
                     ":limit": lookup_limit,
@@ -588,20 +615,22 @@ impl StateStore {
             "WITH digested AS (\
                 SELECT p.content_digest, \
                        MIN(CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END) AS backlog, \
-                       MIN(p.first_observed_at) AS first_observed_at \
+                       MIN(p.first_observed_at) AS first_observed_at, \
+                       MAX(p.modification_nanoseconds) AS modified_nanoseconds \
                 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
                 WHERE p.lifecycle = 'digested' AND w.admission = 'collecting' \
                   AND p.folder_identifier IN (SELECT value FROM json_each(:available)) \
                 GROUP BY p.content_digest) \
              SELECT {CONTENT_COLUMNS} FROM contents c JOIN digested d USING (content_digest) \
-             WHERE c.archive_standing = 'absent' AND c.looked_up_at + :validity > :now \
+             WHERE NOT :paused AND c.archive_standing = 'absent' AND c.looked_up_at + :validity > :now \
                AND (c.retry_not_before IS NULL OR c.retry_not_before <= :now) \
-             ORDER BY d.backlog, d.first_observed_at LIMIT :limit"
+             ORDER BY {CONTENT_ORDER} LIMIT :limit"
         ))?;
         let records = submit
             .query_map(
                 named_params! {
                     ":available": available,
+                    ":paused": paused,
                     ":validity": milliseconds(timing.lookup_validity),
                     ":now": now.0,
                     ":limit": limit(Lane::Submission),
@@ -1106,6 +1135,18 @@ impl StoreTransaction<'_> {
         Ok(())
     }
 
+    /// A second pause keeps the time of the first, so pausing is idempotent.
+    pub fn store_submission_control(&self, control: SubmissionControl) -> rusqlite::Result<()> {
+        match control {
+            SubmissionControl::Paused { since } => self.transaction.execute(
+                "INSERT INTO submission_pause (singleton, paused_at) VALUES (1, ?1) ON CONFLICT (singleton) DO NOTHING",
+                params![since.0],
+            )?,
+            SubmissionControl::Proceeding => self.transaction.execute("DELETE FROM submission_pause", [])?,
+        };
+        Ok(())
+    }
+
     pub fn commit(self) -> rusqlite::Result<()> {
         self.transaction.commit()
     }
@@ -1172,16 +1213,16 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("collector.sqlite");
         let store = StateStore::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 1);
+        assert_eq!(store.schema_version().unwrap(), 2);
         drop(store);
         let again = StateStore::open(&path).unwrap();
-        assert_eq!(again.schema_version().unwrap(), 1);
+        assert_eq!(again.schema_version().unwrap(), 2);
         again.connection.pragma_update(None, "user_version", 99).unwrap();
         drop(again);
         match StateStore::open(&path) {
             Err(StoreOpenFailure::NewerSchema {
                 found: 99,
-                supported: 1,
+                supported: 2,
             }) => {}
             other => panic!("expected NewerSchema, found {other:?}"),
         }
@@ -1751,6 +1792,102 @@ mod tests {
             ]
         );
         assert_eq!(candidates.documents_to_follow, vec![(digest(0x1B), document('b'))]);
+    }
+
+    #[test]
+    fn the_backlog_submits_newest_first_and_a_pause_leaves_only_the_survey_lookups() {
+        let now = Timestamp(100 * MINUTE);
+        let timing = TimingPolicy::default();
+        let capacity = LaneCapacity {
+            submission: 3,
+            ..LaneCapacity::default()
+        };
+        let mut store = StateStore::open_in_memory().unwrap();
+        let folder = {
+            let transaction = store.begin().unwrap();
+            let folder = transaction
+                .enroll_folder(Path::new("/Documents"), Timestamp(1))
+                .unwrap();
+            transaction
+                .store_admission(
+                    folder,
+                    FolderAdmission::Collecting {
+                        decided_at: Timestamp(50 * MINUTE),
+                    },
+                )
+                .unwrap();
+            transaction.commit().unwrap();
+            folder
+        };
+        let modified_in = |inode: u64, seconds: i64| {
+            classify_signature(FileSignature {
+                modification_nanoseconds: seconds * 1_000_000_000,
+                ..signature(inode, 512)
+            })
+            .unwrap()
+        };
+        write(&mut store, |transaction| {
+            for (name, inode, seconds, byte, first_observed_at) in [
+                ("manual_2014.pdf", 1, 1_400_000_000, 0x21, 10),
+                ("invoice_2026.pdf", 2, 1_790_000_000, 0x22, 20),
+                ("letter_2020.pdf", 3, 1_600_000_000, 0x23, 30),
+                ("unresolved.pdf", 4, 1_500_000_000, 0x24, 40),
+                ("stale.pdf", 5, 1_500_000_000, 0x25, 45),
+            ] {
+                transaction.apply_path(
+                    &key(folder, "", name),
+                    &PathTransition::Store(PathState::Digested {
+                        signature: modified_in(inode, seconds),
+                        content: digest(byte),
+                    }),
+                    Timestamp(first_observed_at * MINUTE),
+                )?;
+            }
+            let absent = |looked_up_at: i64| ArchiveStanding::Absent {
+                looked_up_at: Timestamp(looked_up_at),
+                failures: SubmissionFailures::default(),
+            };
+            for byte in [0x21, 0x22, 0x23] {
+                transaction.store_standing(&digest(byte), &absent(now.0 - MINUTE))?;
+            }
+            transaction.store_standing(&digest(0x25), &absent(now.0 - milliseconds(timing.lookup_validity)))
+        });
+        let candidates = |store: &StateStore| {
+            store
+                .work_candidates(&Reservations::default(), &capacity, &[folder], now, &timing)
+                .unwrap()
+        };
+        let submitted = |candidates: &WorkCandidates| {
+            candidates
+                .contents_to_submit
+                .iter()
+                .map(|(record, _)| record.digest)
+                .collect::<Vec<_>>()
+        };
+
+        let proceeding = candidates(&store);
+        assert_eq!(submitted(&proceeding), vec![digest(0x22), digest(0x23), digest(0x21)]);
+        assert_eq!(proceeding.contents_to_look_up, vec![digest(0x24), digest(0x25)]);
+
+        write(&mut store, |transaction| {
+            transaction.store_submission_control(SubmissionControl::Paused { since: now })?;
+            transaction.store_submission_control(SubmissionControl::Paused {
+                since: Timestamp(now.0 + MINUTE),
+            })
+        });
+        assert_eq!(
+            store.submission_control().unwrap(),
+            SubmissionControl::Paused { since: now }
+        );
+        let paused = candidates(&store);
+        assert_eq!(submitted(&paused), Vec::<ContentDigest>::new());
+        assert_eq!(paused.contents_to_look_up, vec![digest(0x24)]);
+
+        write(&mut store, |transaction| {
+            transaction.store_submission_control(SubmissionControl::Proceeding)
+        });
+        assert_eq!(store.submission_control().unwrap(), SubmissionControl::Proceeding);
+        assert_eq!(submitted(&candidates(&store)).len(), 3);
     }
 
     #[test]

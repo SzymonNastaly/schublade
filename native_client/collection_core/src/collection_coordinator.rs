@@ -19,7 +19,9 @@ use crate::candidate_classification::{DisregardReason, ReadableSignature};
 use crate::content_synchronization::{ContentEvent, SubmissionOutcome, advance_content};
 use crate::directory_reconciliation::{DirectoryListing, ListingOutcome, reconcile_directory};
 use crate::document_reading::DocumentReader;
-use crate::domain_types::{ContentDigest, DirectoryKey, FolderIdentifier, PathKey, Timestamp, TimingPolicy};
+use crate::domain_types::{
+    ContentDigest, DirectoryKey, FolderIdentifier, PathKey, SubmissionControl, Timestamp, TimingPolicy,
+};
 use crate::file_system_observation::{DirectoryHint, FolderWatcher};
 use crate::folder_admission::{
     FolderAdmission, FolderAvailability, availability_after_root_listing, conclude_survey, decide,
@@ -29,7 +31,7 @@ use crate::state_store::{FolderRecord, StateStore, StoreTransaction};
 use crate::status_report::{Activity, AttentionItem, BacklogSummary, CollectorStatus, ConnectionStatus, FolderStatus};
 use crate::work_execution::{Assignment, WorkerLanes};
 use crate::work_planning::{ContentReservation, LaneCapacity, LookupBatch, Reservations, Work, plan_work};
-use crate::{ArchiveClientConstructor, CollectorCommand, CollectorEvent, CommandRefusal};
+use crate::{ArchiveClientConstructor, CollectorCommand, CollectorEvent, CommandRefusal, SubmissionCommand};
 use archive_access::Clock;
 
 /// Everything that reaches the coordinator. Workers and the watcher only send these.
@@ -367,7 +369,7 @@ impl VolatileState {
         command: CollectorCommand,
         outcome: &mut BatchOutcome,
     ) -> rusqlite::Result<()> {
-        // A read changes nothing a status shows, so only the four commands count as a revision.
+        // A read changes nothing a status shows, so only the other commands count as a revision.
         if !matches!(
             command,
             CollectorCommand::ReadStatus { .. }
@@ -391,6 +393,21 @@ impl VolatileState {
             }
             CollectorCommand::DecideBacklog { folders, reply } => {
                 let result = self.decide_backlog(transaction, &folders);
+                outcome.replies.push(Reply::Unit(reply, result));
+            }
+            CollectorCommand::ControlSubmissions { control, reply } => {
+                let control = match control {
+                    SubmissionCommand::Pause => SubmissionControl::Paused {
+                        since: self.clock.now(),
+                    },
+                    SubmissionCommand::Resume => SubmissionControl::Proceeding,
+                };
+                let result =
+                    transaction
+                        .store_submission_control(control)
+                        .map_err(|error| CommandRefusal::StoreFailed {
+                            detail: error.to_string(),
+                        });
                 outcome.replies.push(Reply::Unit(reply, result));
             }
             CollectorCommand::ReadStatus { reply } => self.status_requests.push(reply),
@@ -1063,6 +1080,7 @@ impl VolatileState {
             archive_origin: self.archive_origin.clone(),
             folders,
             backlog,
+            submissions: store.submission_control()?,
             counts: store.state_counts()?,
             activities: self.activities(),
             attention,

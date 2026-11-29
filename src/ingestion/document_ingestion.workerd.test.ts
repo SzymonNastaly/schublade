@@ -162,8 +162,8 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 			documentId,
 			recognizedPageCount: 0,
 			descriptionModel: "@cf/google/gemma-4-26b-a4b-it",
-			descriptionInputTokens: 1270,
-			descriptionOutputTokens: 71,
+			descriptionInputTokens: 1261,
+			descriptionOutputTokens: 41,
 			classificationModel: "@cf/cloudflare/clairic-flash",
 			classificationInputTokens: 2178,
 			personAssignmentModel: "@cf/cloudflare/clef-flash",
@@ -187,7 +187,7 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 			summary: null,
 			mimeType: "application/pdf",
 			pageCount: 3,
-			tagNames: ["annual-statement", "electricity"],
+			tagNames: [],
 			fields: [
 				{ fieldKey: "amount", value: expected?.amount?.value, confidence: null },
 				{ fieldKey: "currency", value: expected?.currency?.value, confidence: null },
@@ -205,8 +205,8 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 			content: [
 				"# Stadtwerke Talbrück Electricity Annual Statement 2025-2026",
 				"Sender: Stadtwerke Talbrück GmbH",
-				"Tags: annual-statement, electricity",
 				"",
+				"## Page 1",
 			],
 			metadata: {
 				person: "household",

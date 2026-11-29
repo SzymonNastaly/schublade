@@ -17,7 +17,6 @@ export interface ClassificationContext {
 	mail?: MailContext
 	senderNames: ReadonlyArray<string>
 	categoryNames: ReadonlyArray<string>
-	tagNames: ReadonlyArray<string>
 	members: ReadonlyArray<{ id: string; displayName: string; addresseeNames: ReadonlyArray<string> }>
 }
 
@@ -68,8 +67,6 @@ export function buildFieldExtractionRequest(modelName: string, context: Classifi
  * a paper's title with null or with its category, and it read the whole text twice for it.
  */
 export const DESCRIBED_PAGE_CHARACTERS = 6_000
-const MAXIMUM_DESCRIPTION_TAG_COUNT = 3
-
 export function buildDescriptionRequest(context: ClassificationContext) {
 	const categoryNames = mergeCategoryNames(context.categoryNames)
 	const definitions = new Map(standardCategories.map((category) => [category.name, category.definition]))
@@ -89,11 +86,6 @@ export function buildDescriptionRequest(context: ClassificationContext) {
 			const definition = definitions.get(name)
 			return definition === undefined ? `- ${name}` : `- ${name}: ${definition}`
 		}),
-		withKnownNames(
-			"tags: zero to three lowercase labels that cut across categories, such as tax-2026 for a document the household needs for its 2026 tax return. Most documents need none, and a tag never repeats the category, the sender, or the document type",
-			"Prefer these",
-			context.tagNames,
-		),
 	].join("\n")
 	const page = firstPageText(context.markdown).slice(0, DESCRIBED_PAGE_CHARACTERS)
 	return {
@@ -118,9 +110,8 @@ export function buildDescriptionRequest(context: ClassificationContext) {
 						title: { type: "string" },
 						sender: { type: ["string", "null"] },
 						category: { type: "string", enum: categoryNames },
-						tags: { type: "array", items: { type: "string" }, maxItems: MAXIMUM_DESCRIPTION_TAG_COUNT },
 					},
-					required: ["title", "sender", "category", "tags"],
+					required: ["title", "sender", "category"],
 					additionalProperties: false,
 				},
 			},

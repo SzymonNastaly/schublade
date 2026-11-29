@@ -13,7 +13,7 @@ import type { ClassificationContext } from "../ingestion/classification_request"
 import type { DocumentClassification } from "../ingestion/document_classification"
 
 export interface ClassificationModels {
-	/** A chat model, which writes the title, sender, category, and tags from the first page. */
+	/** A chat model, which writes the title, sender, and category from the first page. */
 	description: string
 	/** A Clairic model, which reads the amounts, numbers, and dates. */
 	classification: string

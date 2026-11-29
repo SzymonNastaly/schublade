@@ -28,7 +28,7 @@ use std::time::Duration;
 pub use archive_access::{Clock, ManualClock, SystemClock};
 pub use archive_client::{ArchiveClient, HttpArchiveClient};
 pub use document_reading::{DerivedRepresentations, DocumentReader, EmptyDocumentReader};
-pub use domain_types::{FolderIdentifier, Timestamp, TimingPolicy};
+pub use domain_types::{FolderIdentifier, SubmissionControl, Timestamp, TimingPolicy};
 pub use status_report::{
     Activity, AttentionItem, BacklogSummary, CollectorStatus, ConnectionStatus, FolderStatus, Receipt, StateCounts,
 };
@@ -250,6 +250,12 @@ pub enum CollectorCommand {
         folders: Vec<FolderIdentifier>,
         reply: Sender<Result<(), CommandRefusal>>,
     },
+    /// Pausing again keeps the time of the first pause; resuming a collector that proceeds does
+    /// nothing.
+    ControlSubmissions {
+        control: SubmissionCommand,
+        reply: Sender<Result<(), CommandRefusal>>,
+    },
     ReadStatus {
         reply: Sender<Result<CollectorStatus, CommandRefusal>>,
     },
@@ -259,6 +265,12 @@ pub enum CollectorCommand {
     WaitUntilIdle {
         reply: Sender<Result<CollectorStatus, CommandRefusal>>,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubmissionCommand {
+    Pause,
+    Resume,
 }
 
 /// The handle the app and the command-line program hold. Every method sends one command to the
@@ -404,6 +416,22 @@ impl Collector {
     pub fn decide_backlog(&self, folders: &[FolderIdentifier]) -> Result<(), CommandRefusal> {
         self.command(|reply| CollectorCommand::DecideBacklog {
             folders: folders.to_vec(),
+            reply,
+        })
+    }
+
+    /// Stops every upload until `resume_submissions`, across restarts. The survey goes on, and a
+    /// submission in flight completes.
+    pub fn pause_submissions(&self) -> Result<(), CommandRefusal> {
+        self.command(|reply| CollectorCommand::ControlSubmissions {
+            control: SubmissionCommand::Pause,
+            reply,
+        })
+    }
+
+    pub fn resume_submissions(&self) -> Result<(), CommandRefusal> {
+        self.command(|reply| CollectorCommand::ControlSubmissions {
+            control: SubmissionCommand::Resume,
             reply,
         })
     }

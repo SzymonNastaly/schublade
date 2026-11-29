@@ -11,7 +11,6 @@ const context = {
 	markdown: "Rechnung Nr. 4471",
 	senderNames: ["Stadtwerke Talbrück GmbH"],
 	categoryNames: ["Invoice", "Utility Bill"],
-	tagNames: [],
 	members: [{ id: "member-1", displayName: "Mira Wiśniewska", addresseeNames: ["Mira Wiśniewska", "M. Wisniewska"] }],
 }
 

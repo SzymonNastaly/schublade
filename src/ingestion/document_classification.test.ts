@@ -10,7 +10,7 @@ const memberId = "3e5b9d2c-6a47-4f1e-8c2d-91b0a7e4f502"
 function completion(content: string, finishReason: string) {
 	return {
 		choices: [{ message: { role: "assistant", content }, finish_reason: finishReason }],
-		usage: { prompt_tokens: 1295, completion_tokens: 46 },
+		usage: { prompt_tokens: 1250, completion_tokens: 41 },
 	}
 }
 
@@ -20,7 +20,6 @@ const description = descriptionResponseSchema.parse(
 			title: "  Stadtwerke Talbrück   Electricity Annual Statement 2025-2026 ",
 			sender: "Stadtwerke Talbrück GmbH",
 			category: "Invoice",
-			tags: ["Utilities", "utilities", " ", "–"],
 		}),
 		"stop",
 	),
@@ -53,7 +52,6 @@ test("normalizeClassification converts the answers into archive values and drops
 		senderName: "Stadtwerke Talbrück GmbH",
 		categoryName: "Invoice",
 		personMemberId: memberId,
-		tagNames: ["utilities"],
 		extractedFields: [
 			{ fieldKey: "amount", fieldType: "number", value: 72.09, confidence: null },
 			{ fieldKey: "currency", fieldType: "text", value: "EUR", confidence: null },

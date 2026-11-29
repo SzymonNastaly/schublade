@@ -2,15 +2,7 @@ import { NonRetryableError } from "cloudflare:workflows"
 import { and, asc, eq, exists, getTableColumns, inArray, sql } from "drizzle-orm"
 import { announceArchiveChange } from "../archive/archive_changes"
 import { connectDatabase } from "../database/client"
-import {
-	categories,
-	documentTags,
-	documents,
-	extractedFields,
-	householdMembers,
-	senders,
-	tags,
-} from "../database/schema"
+import { categories, documents, extractedFields, householdMembers, senders } from "../database/schema"
 import { classifyDocument } from "../inference/document_classifier"
 import { indexDocument } from "../search/document_indexing"
 import { countDistinctWords, createMoondreamRecognizer, normalizeRecognitionImage } from "../inference/text_recognizer"
@@ -373,7 +365,7 @@ async function recognizePicture(
 }
 
 async function readTaxonomy(database: ArchiveDatabase) {
-	const [senderRecords, categoryRecords, tagRecords, members] = await Promise.all([
+	const [senderRecords, categoryRecords, members] = await Promise.all([
 		database
 			.select({ id: senders.id, name: senders.name, normalizedName: senders.normalizedName })
 			.from(senders)
@@ -383,10 +375,6 @@ async function readTaxonomy(database: ArchiveDatabase) {
 			.from(categories)
 			.orderBy(asc(categories.name)),
 		database
-			.select({ id: tags.id, name: tags.name, normalizedName: tags.normalizedName })
-			.from(tags)
-			.orderBy(asc(tags.name)),
-		database
 			.select({
 				id: householdMembers.id,
 				displayName: householdMembers.displayName,
@@ -395,7 +383,7 @@ async function readTaxonomy(database: ArchiveDatabase) {
 			.from(householdMembers)
 			.orderBy(asc(householdMembers.displayName)),
 	])
-	return { senderRecords, categoryRecords, tagRecords, members }
+	return { senderRecords, categoryRecords, members }
 }
 
 /**
@@ -403,7 +391,8 @@ async function readTaxonomy(database: ArchiveDatabase) {
  * that exist now, not when the model ran, because a concurrent workflow may have created
  * the same sender in between. Foreign keys resolve by normalized name for the same reason.
  * Every write applies only while the document is classifying, so a document that left that
- * status keeps its tags and fields and adds no taxonomy rows.
+ * status keeps its fields and adds no taxonomy rows. Tags are a member's alone, so the step leaves
+ * a document's tags as they are.
  */
 async function archiveDocument(
 	database: ArchiveDatabase,
@@ -417,12 +406,11 @@ async function archiveDocument(
 		.where(eq(documents.id, documentId))
 	if (document?.status === "archived") return
 
-	const { senderRecords, categoryRecords, tagRecords } = await readTaxonomy(database)
+	const { senderRecords, categoryRecords } = await readTaxonomy(database)
 	const sender =
 		classification.senderName === null ? null : resolveTaxonomyName(classification.senderName, senderRecords)
 	const category =
 		classification.categoryName === null ? null : resolveTaxonomyName(classification.categoryName, categoryRecords)
-	const tagResolutions = classification.tagNames.map((name) => resolveTaxonomyName(name, tagRecords))
 	const standardCategory = category?.kind === "new" ? findStandardCategory(category.normalizedName) : undefined
 
 	const recordIdentifier = (table: typeof senders | typeof categories, normalizedName: string) =>
@@ -460,7 +448,6 @@ async function archiveDocument(
 		.where(classifyingDocument)
 
 	await database.batch([
-		database.delete(documentTags).where(and(eq(documentTags.documentId, documentId), documentIsClassifying)),
 		database.delete(extractedFields).where(and(eq(extractedFields.documentId, documentId), documentIsClassifying)),
 		...(sender?.kind === "new"
 			? [
@@ -491,42 +478,6 @@ async function archiveDocument(
 							}),
 						)
 						.onConflictDoNothing(),
-				]
-			: []),
-		...tagResolutions.flatMap((resolution) =>
-			resolution.kind === "new"
-				? [
-						database
-							.insert(tags)
-							.select(
-								whileClassifying(tags, {
-									id: crypto.randomUUID(),
-									name: resolution.name,
-									normalizedName: resolution.normalizedName,
-									colorHex: null,
-									createdAt: new Date(),
-								}),
-							)
-							.onConflictDoNothing(),
-					]
-				: [],
-		),
-		...(tagResolutions.length > 0
-			? [
-					database.insert(documentTags).select(
-						database
-							.select({ documentId: sql<string>`${documentId}`.as("document_id"), tagId: tags.id })
-							.from(tags)
-							.where(
-								and(
-									inArray(
-										tags.normalizedName,
-										tagResolutions.map((resolution) => resolution.normalizedName),
-									),
-									documentIsClassifying,
-								),
-							),
-					),
 				]
 			: []),
 		...classification.extractedFields.map((field) =>
@@ -643,7 +594,7 @@ async function archiveIngestedDocument(
 		const result = await step.do("classify document", inferenceStep, async () => {
 			const markdown = await (await environment.DOCUMENT_STORAGE.get(contentObjectKey(documentId)))?.text()
 			if (markdown === undefined) throw new NonRetryableError(`Document ${documentId} has no stored text`)
-			const { senderRecords, categoryRecords, tagRecords, members } = await readTaxonomy(database)
+			const { senderRecords, categoryRecords, members } = await readTaxonomy(database)
 			return classifyDocument(
 				environment.AI_RUNTIME,
 				environment.AI_GATEWAY_IDENTIFIER,
@@ -657,7 +608,6 @@ async function archiveIngestedDocument(
 					mail: mailContext,
 					senderNames: senderRecords.map((record) => record.name),
 					categoryNames: categoryRecords.map((record) => record.name),
-					tagNames: tagRecords.map((record) => record.name),
 					members,
 				},
 			)

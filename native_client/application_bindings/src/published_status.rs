@@ -41,12 +41,20 @@ pub struct CollectorStatus {
     /// `Collector::status_after` with it waits for the next change.
     pub revision: u64,
     pub folders: Vec<FolderStatus>,
+    pub submissions: SubmissionControl,
     pub progress: CollectionProgress,
     /// What is in flight now. Empty while the collector rests.
     pub activities: Vec<Activity>,
     pub attention: Vec<AttentionItem>,
     /// Newest first.
     pub recent_receipts: Vec<Receipt>,
+}
+
+/// Whether the collector uploads. A pause lasts until a person resumes, across restarts.
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubmissionControl {
+    Proceeding,
+    Paused { since: SystemTime },
 }
 
 /// The one connection to the archive, derived from both the local copy's and the collector's
@@ -232,6 +240,7 @@ pub(crate) fn publish(status: collection_core::CollectorStatus) -> CollectorStat
         folders,
         // Every waiting folder summed, for the command-line program. A confirmation is per folder.
         backlog: _,
+        submissions,
         counts,
         activities,
         attention,
@@ -248,6 +257,12 @@ pub(crate) fn publish(status: collection_core::CollectorStatus) -> CollectorStat
     };
     CollectorStatus {
         revision,
+        submissions: match submissions {
+            collection_core::SubmissionControl::Proceeding => SubmissionControl::Proceeding,
+            collection_core::SubmissionControl::Paused { since } => SubmissionControl::Paused {
+                since: system_time(since),
+            },
+        },
         progress: collection_progress(counts),
         // A listing can still be in flight for a folder that was withdrawn.
         activities: activities
@@ -717,6 +732,9 @@ mod tests {
                 },
             ],
             backlog: Some(backlog),
+            submissions: collection_core::SubmissionControl::Paused {
+                since: Timestamp(1_700_000_000_000),
+            },
             counts: StateCounts {
                 paths_stabilizing: 1,
                 paths_awaiting_digest: 2,
@@ -778,6 +796,9 @@ mod tests {
             published,
             CollectorStatus {
                 revision: 12,
+                submissions: SubmissionControl::Paused {
+                    since: SystemTime::UNIX_EPOCH + Duration::from_millis(1_700_000_000_000),
+                },
                 folders: vec![
                     FolderStatus {
                         folder: downloads.clone(),

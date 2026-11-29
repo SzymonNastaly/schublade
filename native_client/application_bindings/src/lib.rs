@@ -648,6 +648,21 @@ impl Collector {
         .await
     }
 
+    /// Stops every upload until `resume_submissions`, across restarts. Folders are still surveyed.
+    pub async fn pause_submissions(self: Arc<Self>) -> Result<(), ApplicationFault> {
+        blocking::unblock(move || {
+            with_collector_core(&self.core, |core| core.pause_submissions().map_err(application_fault))
+        })
+        .await
+    }
+
+    pub async fn resume_submissions(self: Arc<Self>) -> Result<(), ApplicationFault> {
+        blocking::unblock(move || {
+            with_collector_core(&self.core, |core| core.resume_submissions().map_err(application_fault))
+        })
+        .await
+    }
+
     /// Uploads the backlog of exactly this folder and collects from it from then on.
     pub async fn decide_backlog(self: Arc<Self>, folder: FolderIdentifier) -> Result<(), DecisionRefusal> {
         blocking::unblock(move || {

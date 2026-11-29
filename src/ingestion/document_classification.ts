@@ -97,7 +97,6 @@ const documentDescriptionSchema = z.object({
 	title: z.string(),
 	sender: z.string().nullable(),
 	category: z.string(),
-	tags: z.array(z.string()),
 })
 
 type DocumentDescription = z.infer<typeof documentDescriptionSchema>
@@ -145,7 +144,6 @@ export interface DocumentClassification {
 	categoryName: string | null
 	/** Null assigns the document to the whole household. */
 	personMemberId: string | null
-	tagNames: Array<string>
 	extractedFields: Array<ExtractedField>
 }
 
@@ -248,11 +246,6 @@ function normalizeTaxonomyLabel(value: string): string | null {
 	return text === null || normalizeTaxonomyName(text) === "" ? null : text
 }
 
-function normalizeTagNames(tags: ReadonlyArray<string>): Array<string> {
-	const names = tags.map((tag) => normalizeTaxonomyLabel(tag.toLowerCase())).filter((tag) => tag !== null)
-	return [...new Set(names)].slice(0, MAXIMUM_TAG_COUNT)
-}
-
 /**
  * The classification of the description model's answer and Clairic's answers, with the member
  * Clef chose, or null for the household.
@@ -269,7 +262,6 @@ export function normalizeClassification(
 		senderName: description.sender === null ? null : normalizeTaxonomyLabel(description.sender),
 		categoryName: normalizeTaxonomyLabel(description.category),
 		personMemberId,
-		tagNames: normalizeTagNames(description.tags),
 		extractedFields: normalizeExtractedFields(answers),
 	}
 }

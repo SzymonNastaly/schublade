@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use crate::archive_connection::SuspensionReason;
 use crate::candidate_classification::{DisregardReason, ExclusionReason};
 use crate::content_synchronization::RefusalReason;
-use crate::domain_types::{DocumentIdentifier, DocumentStatus, FolderIdentifier, Timestamp};
+use crate::domain_types::{DocumentIdentifier, DocumentStatus, FolderIdentifier, SubmissionControl, Timestamp};
 use crate::folder_admission::{FolderAdmission, FolderAvailability};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -24,6 +24,7 @@ pub struct CollectorStatus {
     pub folders: Vec<FolderStatus>,
     /// Over every folder in AwaitingDecision; None when no folder awaits a decision.
     pub backlog: Option<BacklogSummary>,
+    pub submissions: SubmissionControl,
     pub counts: StateCounts,
     pub activities: Vec<Activity>,
     pub attention: Vec<AttentionItem>,

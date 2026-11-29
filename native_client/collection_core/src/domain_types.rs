@@ -230,6 +230,14 @@ impl DocumentStatus {
     }
 }
 
+/// Whether the collector sends contents to the archive. A person pauses it to look at what waits
+/// before it uploads; the pause is stored, so a restart never resumes on its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub enum SubmissionControl {
+    Proceeding,
+    Paused { since: Timestamp },
+}
+
 /// Every interval the machines and the planner use. One value, so tests can shorten all of them
 /// together.
 #[derive(Clone, Debug)]
