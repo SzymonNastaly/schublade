@@ -44,22 +44,29 @@ pnpm exec cf auth login
 pnpm run provision
 ```
 
-`pnpm run provision` asks for a name, an optional domain such as `archive.example.com`, the email addresses that may sign in, and the names of your household members. After you confirm, it creates everything on your Cloudflare account and prints the address of your archive. Run it again at any time; it reuses what exists.
+`pnpm run provision` asks for a name, an optional domain such as `archive.example.com`, the email addresses that may sign in, the names of your household members, and whether your archive may check schublade.org once a day for a new release. That check is off unless you say yes; when it is on, schublade.org sees the domain your archive runs under, and you can change your answer later in **Settings**. After you confirm, it creates everything on your Cloudflare account and prints the address of your archive. Run it again at any time; it reuses what exists.
 
 Each document costs about 0.0023 USD to file, and each scanned page or photo about 0.0008 USD to read. A PDF with a text layer needs no reading.
 
 ### Upgrade
 
-A release is a tag named `archive-<n>`. To move to the newest one:
+A release is a tag named `archive-<n>`. To move to the newest one, run this in your archive's folder:
 
 ```bash
-git fetch --tags
+pnpm release:install
+```
+
+It fetches the newest release, brings your `main` branch forward, installs, and deploys. The deployment updates the database before the new code goes live, and the command refuses a checkout with changes of your own. An archive on `archive-4` or older does not have the command yet, so update it once by hand:
+
+```bash
+git checkout main
+git pull --ff-only
 git checkout $(git tag --list 'archive-*' --sort=-version:refname | head -n 1)
 pnpm install
 pnpm run deploy
 ```
 
-`pnpm run deploy` updates the database before the new code goes live, and it refuses a checkout with changes of your own. Then run `pnpm run provision` once more, so sign-in lets any new routes through; it changes nothing when nothing needs changing.
+Then run `pnpm run provision` once more, so sign-in lets any new routes through; it changes nothing when nothing needs changing.
 
 ### Receive documents by email
 
