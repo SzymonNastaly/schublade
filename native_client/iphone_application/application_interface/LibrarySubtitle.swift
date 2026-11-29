@@ -24,7 +24,7 @@ enum LibrarySubtitle {
 		default: false
 		}
 		if filling || outOfReach {
-			return StatusLinePresentation.resolve(library: status, fault: nil, uploadingFiles: 0, context: context).text
+			return StatusLinePresentation.resolve(library: status, fault: nil, uploads: .idle, context: context).text
 		}
 		guard documentCount > 0 else {
 			return nil

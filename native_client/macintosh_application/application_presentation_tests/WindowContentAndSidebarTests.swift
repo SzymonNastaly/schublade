@@ -103,6 +103,7 @@ struct WindowContentAndSidebarTests {
 					unavailability: nil
 				),
 			],
+			submissions: .proceeding,
 			progress: CollectionProgress(
 				documentsInArchive: 0,
 				documentsAwaitingSubmission: 0,

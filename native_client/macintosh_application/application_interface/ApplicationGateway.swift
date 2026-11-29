@@ -133,6 +133,15 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 
+	func controlUploads(_ command: UploadPauseCommand) async throws(ApplicationFault) {
+		try await collectorCommand(\ApplicationFault.self) { collector in
+			switch command {
+			case .pause: try await collector.pauseSubmissions()
+			case .resume: try await collector.resumeSubmissions()
+			}
+		}
+	}
+
 	/// Reports whether a window currently shows the library.
 	func interfaceAttended(_ attended: Bool) {
 		core?.interfaceAttended(attended: attended)

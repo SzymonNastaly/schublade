@@ -92,7 +92,10 @@ final class StatusItemRenderer {
 		))
 		var text = ""
 		for (title, statuses) in [("A resting Mac", resting), ("An upload and a folder awaiting its decision", busy)] {
-			let controller = StatusItemController(queries: fixtures.queries.scene(listing: fixtures.sampleListing))
+			let controller = StatusItemController(
+				queries: fixtures.queries.scene(listing: fixtures.sampleListing),
+				collectorCommands: RendererCollectorCommands()
+			)
 			controller.render(.running(statuses))
 			controller.contentRevisionChanged()
 			try await Task.sleep(for: .milliseconds(300))

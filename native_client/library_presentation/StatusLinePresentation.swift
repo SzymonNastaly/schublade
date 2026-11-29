@@ -26,12 +26,12 @@ public struct StatusLinePresentation: Equatable, Sendable {
 		self.allowsSynchronize = allowsSynchronize
 	}
 
-	/// `fault` is the newest fault of the device's cores, and `uploadingFiles` counts the files the
-	/// device is sending to the archive now.
+	/// `fault` is the newest fault of the device's cores, and `uploads` is what the device is
+	/// sending to the archive now.
 	public static func resolve(
 		library: LibraryStatus?,
 		fault: ApplicationFault?,
-		uploadingFiles: UInt64,
+		uploads: UploadActivity,
 		context: WordingContext
 	) -> StatusLinePresentation {
 		if let fault {
@@ -68,7 +68,7 @@ public struct StatusLinePresentation: Equatable, Sendable {
 			return resolveConfigured(
 				condition: condition,
 				copy: library.copy,
-				uploadingFiles: uploadingFiles,
+				uploads: uploads,
 				context: context
 			)
 		}
@@ -77,7 +77,7 @@ public struct StatusLinePresentation: Equatable, Sendable {
 	private static func resolveConfigured(
 		condition: ConnectionCondition,
 		copy: LibraryCopy,
-		uploadingFiles: UInt64,
+		uploads: UploadActivity,
 		context: WordingContext
 	) -> StatusLinePresentation {
 		if let issueStatus = issuePresentation(condition: condition, copy: copy, context: context) {
@@ -86,17 +86,28 @@ public struct StatusLinePresentation: Equatable, Sendable {
 		if case let .filling(received, remaining) = copy {
 			return fillingPresentation(received: received, remaining: remaining)
 		}
-		if uploadingFiles > 0 {
+		switch uploads {
+		case .idle:
+			return completeOrCheckingPresentation(copy: copy, context: context)
+		case let .uploading(files):
 			return StatusLinePresentation(
 				symbolName: "arrow.up.circle.fill",
-				text: "Uploading \(DocumentFormatting.countText(uploadingFiles, singular: "file"))",
+				text: "Uploading \(DocumentFormatting.countText(files, singular: "file"))",
 				tone: .active,
 				progress: nil,
 				allowsTokenReplacement: false,
 				allowsSynchronize: true
 			)
+		case let .paused(waitingFiles):
+			return StatusLinePresentation(
+				symbolName: "pause.circle",
+				text: UploadActivity.pausedSentence(waitingFiles: waitingFiles),
+				tone: .normal,
+				progress: nil,
+				allowsTokenReplacement: false,
+				allowsSynchronize: true
+			)
 		}
-		return completeOrCheckingPresentation(copy: copy, context: context)
 	}
 
 	private static func fillingPresentation(received: UInt64, remaining: UInt64) -> StatusLinePresentation {
@@ -200,5 +211,21 @@ public struct StatusLinePresentation: Equatable, Sendable {
 				allowsSynchronize: true
 			)
 		}
+	}
+}
+
+/// What a device sends to the archive, as its status line says it.
+public enum UploadActivity: Equatable, Sendable {
+	case idle
+	case uploading(files: UInt64)
+	/// A person paused the uploads; `waitingFiles` may be zero.
+	case paused(waitingFiles: UInt64)
+
+	/// "Uploads paused · 930 files waiting", or "Uploads paused" while nothing waits.
+	public static func pausedSentence(waitingFiles: UInt64) -> String {
+		guard waitingFiles > 0 else {
+			return "Uploads paused"
+		}
+		return "Uploads paused · \(DocumentFormatting.countText(waitingFiles, singular: "file")) waiting"
 	}
 }

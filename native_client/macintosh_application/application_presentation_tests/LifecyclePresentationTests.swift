@@ -41,6 +41,7 @@ struct LifecyclePresentationTests {
 			collector: CollectorStatus(
 				revision: 1,
 				folders: folderStatuses,
+				submissions: .proceeding,
 				progress: CollectionProgress(
 					documentsInArchive: 0,
 					documentsAwaitingSubmission: 0,

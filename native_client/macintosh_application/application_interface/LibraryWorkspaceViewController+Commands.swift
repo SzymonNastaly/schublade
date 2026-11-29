@@ -37,6 +37,12 @@ extension LibraryWorkspaceViewController: NSMenuItemValidation {
 			return latestWorkspace?.allowsSortSelection ?? false
 		case #selector(enrollFolderAction(_:)):
 			return latestStatuses.collector != nil
+		case #selector(toggleUploadPauseAction(_:)):
+			let offered = UploadPauseCommand.offered(by: latestStatuses.collector)
+			let command = offered ?? .pause
+			menuItem.title = command.title
+			menuItem.image = NSImage(systemSymbolName: command.symbolName, accessibilityDescription: nil)
+			return offered != nil
 		default:
 			return true
 		}
@@ -120,6 +126,13 @@ extension LibraryWorkspaceViewController {
 		actions.presentAddFolderPanel(in: view.window) { [weak self] folder in
 			self?.onNavigationChange? { $0.destination = .folder(folder.identifier) }
 		}
+	}
+
+	@objc func toggleUploadPauseAction(_: Any?) {
+		guard let command = UploadPauseCommand.offered(by: latestStatuses.collector) else {
+			return
+		}
+		actions.controlUploads(command, in: view.window)
 	}
 
 	@objc func openSelectedDocumentDefaultApplication(_: Any?) {

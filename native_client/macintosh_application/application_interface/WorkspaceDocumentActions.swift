@@ -167,6 +167,20 @@ final class WorkspaceDocumentActions {
 		}
 	}
 
+	func controlUploads(_ command: UploadPauseCommand, in window: NSWindow?) {
+		Task {
+			do throws(ApplicationFault) {
+				try await collectorCommands.controlUploads(command)
+			} catch {
+				presentAlert(
+					title: command.failureTitle,
+					message: LibraryFailureWording.faultSentence(error),
+					in: window
+				)
+			}
+		}
+	}
+
 	func presentRepresentationAlert(_ refusal: RepresentationRefusal, in window: NSWindow?) {
 		let placeholder = LibraryFailureWording.originalRefusalPlaceholder(refusal, device: MacintoshDevice.wording)
 		presentAlert(title: placeholder.title, message: placeholder.detail, in: window)

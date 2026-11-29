@@ -48,6 +48,7 @@ struct StatusItemPresentationTests {
 			collector: CollectorStatus(
 				revision: 1,
 				folders: [],
+				submissions: .proceeding,
 				progress: CollectionProgress(
 					documentsInArchive: 9,
 					documentsAwaitingSubmission: 0,

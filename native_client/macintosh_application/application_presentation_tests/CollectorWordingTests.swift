@@ -44,6 +44,7 @@ struct CollectorWordingTests {
 		CollectorStatus(
 			revision: 7,
 			folders: folders,
+			submissions: .proceeding,
 			progress: CollectionProgress(
 				documentsInArchive: 0,
 				documentsAwaitingSubmission: awaitingSubmission,

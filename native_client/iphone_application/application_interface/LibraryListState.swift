@@ -62,7 +62,7 @@ enum LibraryListState: Equatable {
 				return .fillingCopy(StatusLinePresentation.resolve(
 					library: status,
 					fault: nil,
-					uploadingFiles: 0,
+					uploads: .idle,
 					context: context
 				))
 			}

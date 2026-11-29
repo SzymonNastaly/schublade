@@ -34,7 +34,7 @@ final class ApplicationController {
 
 	init(environment: ApplicationEnvironment) {
 		let gateway = ApplicationGateway()
-		let statusItem = StatusItemController(queries: gateway)
+		let statusItem = StatusItemController(queries: gateway, collectorCommands: gateway)
 		let preferences = ApplicationPreferences(isolated: environment.isIsolated)
 		let mainWindowController = MainWindowController(
 			applicationCommands: gateway,

@@ -25,6 +25,7 @@ struct CollectorNoticesTests {
 		CollectorStatus(
 			revision: 1,
 			folders: [FolderStatus(folder: downloads, admission: admission, unavailability: nil)],
+			submissions: .proceeding,
 			progress: CollectionProgress(
 				documentsInArchive: 0,
 				documentsAwaitingSubmission: 0,

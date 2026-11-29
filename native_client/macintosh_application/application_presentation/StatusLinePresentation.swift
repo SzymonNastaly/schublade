@@ -15,7 +15,7 @@ public extension StatusLinePresentation {
 		return resolve(
 			library: statuses.library,
 			fault: statuses.libraryFault ?? statuses.collectorFault,
-			uploadingFiles: includesUploads ? uploadingCount(collector: statuses.collector) : 0,
+			uploads: includesUploads ? uploadActivity(collector: statuses.collector) : .idle,
 			context: context.library
 		)
 	}
@@ -46,6 +46,19 @@ public extension StatusLinePresentation {
 		}
 	}
 
+	/// Paused while a person paused the uploads, even with a file still finishing, then uploading
+	/// while any file is counted.
+	internal static func uploadActivity(collector: CollectorStatus?) -> UploadActivity {
+		guard let collector else {
+			return .idle
+		}
+		if case .paused = collector.submissions {
+			return .paused(waitingFiles: awaitingCount(collector))
+		}
+		let files = uploadingCount(collector: collector)
+		return files > 0 ? .uploading(files: files) : .idle
+	}
+
 	/// The files in flight, or every file awaiting its upload once each folder collects.
 	internal static func uploadingCount(collector: CollectorStatus?) -> UInt64 {
 		guard let collector else {
@@ -56,13 +69,18 @@ public extension StatusLinePresentation {
 				partial += 1
 			}
 		}
+		return max(submittingCount, awaitingCount(collector))
+	}
+
+	/// Every file awaiting its upload, counted only once each folder collects: before that, the
+	/// count holds the backlog a person has not decided on.
+	private static func awaitingCount(_ collector: CollectorStatus) -> UInt64 {
 		let allCollecting = collector.folders.allSatisfy { folder in
 			if case .collecting = folder.admission {
 				return true
 			}
 			return false
 		}
-		let awaiting = allCollecting ? collector.progress.documentsAwaitingSubmission : 0
-		return max(submittingCount, awaiting)
+		return allCollecting ? collector.progress.documentsAwaitingSubmission : 0
 	}
 }

@@ -1,5 +1,6 @@
 import ApplicationBindings
 import ApplicationInterface
+import ApplicationPresentation
 
 /// Inert `CollectorCommands` fake used by `InterfaceRenderer`.
 final class RendererCollectorCommands: CollectorCommands {
@@ -13,5 +14,9 @@ final class RendererCollectorCommands: CollectorCommands {
 
 	func decideBacklog(_: FolderIdentifier) async throws(DecisionRefusal) {
 		throw .Application(fault: .Stopped)
+	}
+
+	func controlUploads(_: UploadPauseCommand) async throws(ApplicationFault) {
+		throw .Stopped
 	}
 }

@@ -13,6 +13,8 @@ public struct StatusItemPresentation: Equatable, Sendable {
 	public let attention: [AttentionSentence]
 	/// Whether the menu offers Add Folder…, which needs a collector.
 	public let offersAddFolder: Bool
+	/// Pause Uploads or Resume Uploads, while there is a collector.
+	public let uploadPauseCommand: UploadPauseCommand?
 
 	public init(
 		glyph: StatusItemGlyph,
@@ -20,7 +22,8 @@ public struct StatusItemPresentation: Equatable, Sendable {
 		statusSymbolName: String,
 		uploadSentence: String?,
 		attention: [AttentionSentence],
-		offersAddFolder: Bool
+		offersAddFolder: Bool,
+		uploadPauseCommand: UploadPauseCommand?
 	) {
 		self.glyph = glyph
 		self.statusSentence = statusSentence
@@ -28,6 +31,7 @@ public struct StatusItemPresentation: Equatable, Sendable {
 		self.uploadSentence = uploadSentence
 		self.attention = attention
 		self.offersAddFolder = offersAddFolder
+		self.uploadPauseCommand = uploadPauseCommand
 	}
 
 	public static func resolve(
@@ -42,7 +46,8 @@ public struct StatusItemPresentation: Equatable, Sendable {
 				statusSymbolName: "clock",
 				uploadSentence: nil,
 				attention: [],
-				offersAddFolder: false
+				offersAddFolder: false,
+				uploadPauseCommand: nil
 			)
 		case let .failedToStart(failure):
 			return StatusItemPresentation(
@@ -51,7 +56,8 @@ public struct StatusItemPresentation: Equatable, Sendable {
 				statusSymbolName: "exclamationmark.triangle.fill",
 				uploadSentence: nil,
 				attention: [],
-				offersAddFolder: false
+				offersAddFolder: false,
+				uploadPauseCommand: nil
 			)
 		case let .running(statuses):
 			let fileInFlight = statuses.collector?.activities.lazy.compactMap { activity in
@@ -71,23 +77,29 @@ public struct StatusItemPresentation: Equatable, Sendable {
 				statusSymbolName: statusLine.symbolName,
 				uploadSentence: uploadSentence(
 					fileInFlight: fileInFlight,
-					uploading: StatusLinePresentation.uploadingCount(collector: statuses.collector)
+					activity: StatusLinePresentation.uploadActivity(collector: statuses.collector)
 				),
 				attention: statuses.attentionItems.map { CollectorWording.attentionSentence($0, context: context) },
-				offersAddFolder: statuses.collector != nil
+				offersAddFolder: statuses.collector != nil,
+				uploadPauseCommand: UploadPauseCommand.offered(by: statuses.collector)
 			)
 		}
 	}
 
-	/// One line for the uploads: the file's name while it is the only one, otherwise the count.
-	private static func uploadSentence(fileInFlight: String?, uploading: UInt64) -> String? {
-		if uploading <= 1, let fileInFlight {
-			return "Uploading \(fileInFlight)"
-		}
-		guard uploading > 0 else {
+	/// One line for the uploads: that they are paused, the file's name while it is the only one,
+	/// otherwise the count.
+	private static func uploadSentence(fileInFlight: String?, activity: UploadActivity) -> String? {
+		switch activity {
+		case .idle:
 			return nil
+		case let .paused(waitingFiles):
+			return UploadActivity.pausedSentence(waitingFiles: waitingFiles)
+		case let .uploading(files):
+			if files <= 1, let fileInFlight {
+				return "Uploading \(fileInFlight)"
+			}
+			return "Uploading \(DocumentFormatting.countText(files, singular: "file"))"
 		}
-		return "Uploading \(DocumentFormatting.countText(uploading, singular: "file"))"
 	}
 
 	/// The line under a newest document's title in the menu: its sender and its short date, such as

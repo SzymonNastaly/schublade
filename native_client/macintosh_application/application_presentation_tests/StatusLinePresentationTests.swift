@@ -48,7 +48,8 @@ struct StatusLinePresentationTests {
 	private static func makeCollectorStatus(
 		awaitingSubmission: UInt64 = 0,
 		admission: FolderAdmission = .collecting,
-		activities: [Activity] = []
+		activities: [Activity] = [],
+		submissions: SubmissionControl = .proceeding
 	) -> CollectorStatus {
 		CollectorStatus(
 			revision: 1,
@@ -59,6 +60,7 @@ struct StatusLinePresentationTests {
 					unavailability: nil
 				),
 			],
+			submissions: submissions,
 			progress: CollectionProgress(
 				documentsInArchive: 10,
 				documentsAwaitingSubmission: awaitingSubmission,
@@ -163,5 +165,44 @@ struct StatusLinePresentationTests {
 		let settledLine = StatusLinePresentation.resolve(statuses: settledStatus, context: context)
 		#expect(settledLine.text == "Up to date · 14:02")
 		#expect(settledLine.tone == .normal)
+	}
+
+	@Test func pausedUploadsSayWhatWaitsEvenWhileAFileFinishes() {
+		let context = Self.fixedContext()
+		let syncMoment = Date(timeIntervalSince1970: 1_790_000_000)
+		let paused = SubmissionControl.paused(since: syncMoment)
+		let pausedStatus = ApplicationStatuses(
+			library: Self.makeLibraryStatus(copy: .complete(synchronizedAt: syncMoment)),
+			collector: Self.makeCollectorStatus(
+				awaitingSubmission: 930,
+				activities: [.submitting(fileName: "Manual.pdf", byteSize: 2_000_000)],
+				submissions: paused
+			)
+		)
+		let pausedLine = StatusLinePresentation.resolve(statuses: pausedStatus, context: context)
+		#expect(pausedLine.text == "Uploads paused · 930 files waiting")
+		#expect(pausedLine.symbolName == "pause.circle")
+		#expect(pausedLine.tone == .normal)
+
+		let emptyStatus = ApplicationStatuses(
+			library: Self.makeLibraryStatus(copy: .complete(synchronizedAt: syncMoment)),
+			collector: Self.makeCollectorStatus(submissions: paused)
+		)
+		#expect(StatusLinePresentation.resolve(statuses: emptyStatus, context: context).text == "Uploads paused")
+
+		let item = StatusItemPresentation.resolve(situation: .running(pausedStatus), context: context)
+		#expect(item.uploadSentence == "Uploads paused · 930 files waiting")
+		#expect(item.uploadPauseCommand == .resume)
+		#expect(item.uploadPauseCommand?.title == "Resume Uploads")
+
+		let proceeding = StatusItemPresentation.resolve(
+			situation: .running(ApplicationStatuses(
+				library: Self.makeLibraryStatus(copy: .complete(synchronizedAt: syncMoment)),
+				collector: Self.makeCollectorStatus(awaitingSubmission: 2)
+			)),
+			context: context
+		)
+		#expect(proceeding.uploadSentence == "Uploading 2 files")
+		#expect(proceeding.uploadPauseCommand == .pause)
 	}
 }

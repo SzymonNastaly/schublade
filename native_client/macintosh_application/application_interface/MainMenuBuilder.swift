@@ -90,6 +90,7 @@ enum MainMenuBuilder {
 				symbol: "folder.badge.plus"
 			),
 			item("Remove Folder…", #selector(Workspace.removeShownFolderAction(_:)), symbol: "minus.circle"),
+			item("Pause Uploads", #selector(Workspace.toggleUploadPauseAction(_:)), symbol: "pause.circle"),
 			.separator(),
 			item(
 				"Open Original",

@@ -1,17 +1,19 @@
 import AppKit
 import ApplicationBindings
 import ApplicationPresentation
+import LibraryPresentation
 
 /// The menu bar item: the drawer glyph of the application's state, the upload animation, and a
-/// menu with the status line, one line for the uploads, what needs attention, the five newest
-/// documents with their senders, Open Schublade, Add Folder…, Check for Updates… when the
-/// application updates itself, Settings…, and Quit.
+/// menu with the status line, one line for the uploads, Pause Uploads or Resume Uploads, what
+/// needs attention, the five newest documents with their senders, Open Schublade, Add Folder…,
+/// Check for Updates… when the application updates itself, Settings…, and Quit.
 public final class StatusItemController: NSObject, NSMenuDelegate {
 	private static let newestDocumentCount = 5
 	private static let frameInterval: TimeInterval = 0.11
 
 	public let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 	private let queries: any LibraryQueries
+	private let collectorCommands: any CollectorCommands
 	private let menu = NSMenu()
 	private var presentation = StatusItemPresentation.resolve(situation: .starting, context: .current())
 	private var animation = StatusItemAnimation()
@@ -31,8 +33,9 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 		didSet { rebuildMenu() }
 	}
 
-	public init(queries: any LibraryQueries) {
+	public init(queries: any LibraryQueries, collectorCommands: any CollectorCommands) {
 		self.queries = queries
+		self.collectorCommands = collectorCommands
 		super.init()
 		// AppKit keeps whether the item shows under this name, for Settings and for Command-dragging it away.
 		item.autosaveName = "org.schublade.statusItem"
@@ -141,7 +144,11 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 		attentionActions = []
 		menu.addItem(disabledItem(presentation.statusSentence, symbolName: presentation.statusSymbolName))
 		if let upload = presentation.uploadSentence {
-			menu.addItem(disabledItem(upload, symbolName: "arrow.up.circle"))
+			let symbolName = presentation.uploadPauseCommand == .resume ? "pause.circle" : "arrow.up.circle"
+			menu.addItem(disabledItem(upload, symbolName: symbolName))
+		}
+		if let command = presentation.uploadPauseCommand {
+			menu.addItem(actionItem(command.title, symbolName: command.symbolName, #selector(controlUploads)))
 		}
 		if !presentation.attention.isEmpty {
 			menu.addItem(.separator())
@@ -237,6 +244,22 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
 	@objc private func addFolder() {
 		onAddFolder?()
+	}
+
+	@objc private func controlUploads() {
+		guard let command = presentation.uploadPauseCommand else {
+			return
+		}
+		Task {
+			do throws(ApplicationFault) {
+				try await collectorCommands.controlUploads(command)
+			} catch {
+				let alert = NSAlert()
+				alert.messageText = command.failureTitle
+				alert.informativeText = LibraryFailureWording.faultSentence(error)
+				alert.runModal()
+			}
+		}
 	}
 
 	@objc private func openSettings() {

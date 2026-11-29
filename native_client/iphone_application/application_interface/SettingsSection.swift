@@ -76,7 +76,7 @@ struct SettingsSection: Equatable {
 		guard let archive = library.archive.configuration else {
 			return []
 		}
-		let status = StatusLinePresentation.resolve(library: library, fault: nil, uploadingFiles: 0, context: context)
+		let status = StatusLinePresentation.resolve(library: library, fault: nil, uploads: .idle, context: context)
 		var archiveRows: [SettingsRow] = [.archive(host: archive.host, status: status)]
 		if let address = URL(string: archive.origin) {
 			archiveRows.append(.openArchiveInBrowser(address))
