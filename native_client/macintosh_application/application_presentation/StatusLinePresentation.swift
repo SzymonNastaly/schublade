@@ -47,7 +47,7 @@ public extension StatusLinePresentation {
 	}
 
 	/// Paused while a person paused the uploads, even with a file still finishing, then uploading
-	/// while any file is counted.
+	/// while any file is counted, then examining while a folder is surveyed or a file is read.
 	internal static func uploadActivity(collector: CollectorStatus?) -> UploadActivity {
 		guard let collector else {
 			return .idle
@@ -56,7 +56,18 @@ public extension StatusLinePresentation {
 			return .paused(waitingFiles: awaitingCount(collector))
 		}
 		let files = uploadingCount(collector: collector)
-		return files > 0 ? .uploading(files: files) : .idle
+		if files > 0 {
+			return .uploading(files: files)
+		}
+		var surveying = false
+		let surveyedFiles = collector.folders.reduce(into: UInt64(0)) { partial, folder in
+			if case let .surveying(filesUnderExamination) = folder.admission {
+				surveying = true
+				partial += filesUnderExamination
+			}
+		}
+		let examined = max(surveyedFiles, collector.progress.filesUnderExamination)
+		return surveying || examined > 0 ? .examining(files: examined) : .idle
 	}
 
 	/// The files in flight, or every file awaiting its upload once each folder collects.

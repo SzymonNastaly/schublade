@@ -16,10 +16,17 @@ public enum EmptyStateAction: Equatable, Sendable {
 	case searchAllDocuments
 	case replaceToken
 	case tryAgain
+	/// Opens the page of a folder whose new documents wait for a decision.
+	case reviewFolder(FolderIdentifier)
+	case showUploads
+	case resumeUploads
 
 	public var title: String {
 		switch self {
 		case .addFolder: "Add Folder…"
+		case .reviewFolder: "Review Folder"
+		case .showUploads: "Show Uploads"
+		case .resumeUploads: "Resume Uploads"
 		case .searchAllDocuments: "Search All Documents"
 		case .replaceToken: "Replace Token…"
 		case .tryAgain: "Try Again"
@@ -42,25 +49,92 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 		self.action = action
 	}
 
-	/// The archive holds no document at all. Only a Mac that collects can add a folder.
-	public static func emptyArchive(offersFolders: Bool) -> EmptyStatePresentation {
-		EmptyStatePresentation(
-			picture: .emptyDrawer,
-			title: "No Documents Yet",
-			detail: offersFolders
-				? "Add a folder, and Schublade archives the PDFs and pictures in it. "
-				+ "Documents from your iPhone and the browser appear here too."
-				: "Documents from your iPhone and the browser appear here.",
-			action: offersFolders ? .addFolder : nil
+	/// The archive holds no document at all. While this Mac's folders are bringing the first ones,
+	/// the page says what they are doing; only once nothing is on its way does it call the archive
+	/// empty, and only a Mac that collects can add a folder.
+	public static func emptyArchive(_ collection: FirstCollection) -> EmptyStatePresentation {
+		switch collection {
+		case .absent:
+			noDocumentsYet("Documents from your iPhone and the browser appear here.", action: nil)
+		case .idle(hasFolders: false):
+			noDocumentsYet(
+				"Add a folder, and Schublade archives the PDFs and pictures in it. "
+					+ "Documents from your iPhone and the browser appear here too.",
+				action: .addFolder
+			)
+		case .idle(hasFolders: true):
+			noDocumentsYet(
+				"Your folders hold no PDFs or pictures to archive. Add another folder, "
+					+ "or send documents from your iPhone or the browser.",
+				action: .addFolder
+			)
+		case let .surveying(folderNames):
+			EmptyStatePresentation(
+				picture: .progress,
+				title: "Looking Through \(namedList(folderNames))…",
+				detail: "Schublade is finding the PDFs and pictures to archive. "
+					+ "Nothing uploads before you decide.",
+				action: nil
+			)
+		case let .awaitingDecision(folder, name, documents):
+			readyToUpload(folder, name: name, documents: documents)
+		case let .uploading(documents):
+			EmptyStatePresentation(
+				picture: .progress,
+				title: "Uploading Your First Documents…",
+				detail: documents > 0
+					? "\(DocumentFormatting.countText(documents, singular: "document")) on the way. "
+					+ "They appear here as the archive receives them."
+					: "Documents appear here as the archive receives them.",
+				action: .showUploads
+			)
+		case let .paused(documents):
+			EmptyStatePresentation(
+				picture: .symbol("pause.circle"),
+				title: "Uploads Paused",
+				detail: "\(DocumentFormatting.countText(documents, singular: "document")) wait to upload. "
+					+ "They appear here once the archive receives them.",
+				action: .resumeUploads
+			)
+		}
+	}
+
+	private static func readyToUpload(
+		_ folder: FolderIdentifier,
+		name: String,
+		documents: UInt64
+	) -> EmptyStatePresentation {
+		let found = documents > 0
+			? "Schublade found \(DocumentFormatting.countText(documents, singular: "new document")) in \(name)."
+			: "Schublade finished looking through \(name)."
+		return EmptyStatePresentation(
+			picture: .symbol("checklist"),
+			title: "Ready to Upload",
+			detail: "\(found) Review them to choose what goes into the archive.",
+			action: .reviewFolder(folder)
 		)
+	}
+
+	private static func noDocumentsYet(_ detail: String, action: EmptyStateAction?) -> EmptyStatePresentation {
+		EmptyStatePresentation(picture: .emptyDrawer, title: "No Documents Yet", detail: detail, action: action)
+	}
+
+	/// "Documents", "Documents and Downloads", or "Documents, Downloads, and Scans".
+	private static func namedList(_ names: [String]) -> String {
+		switch names.count {
+		case 0: "Your Folders"
+		case 1: names[0]
+		case 2: "\(names[0]) and \(names[1])"
+		default: names.dropLast().joined(separator: ", ") + ", and \(names[names.count - 1])"
+		}
 	}
 
 	/// The page that takes the place of the list, the reader, and the inspector, for a mode that
 	/// shows no documents and is not a folder or Needs Attention.
 	public static func page(_ mode: WorkspaceDetailMode) -> EmptyStatePresentation? {
 		switch mode {
-		case let .emptyArchive(offersFolders):
-			emptyArchive(offersFolders: offersFolders)
+		case let .emptyArchive(collection):
+			emptyArchive(collection)
 		case let .archiveOutdated(message):
 			EmptyStatePresentation(
 				picture: .symbol("exclamationmark.triangle"),
@@ -101,7 +175,7 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 			listingFault: listingFault
 		) else {
 			if case .complete = libraryStatus?.copy {
-				return emptyArchive(offersFolders: hasCollector)
+				return emptyArchive(hasCollector ? .idle(hasFolders: false) : .absent)
 			}
 			return EmptyStatePresentation(
 				picture: .progress,

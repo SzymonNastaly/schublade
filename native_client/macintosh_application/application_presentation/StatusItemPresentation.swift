@@ -94,6 +94,8 @@ public struct StatusItemPresentation: Equatable, Sendable {
 			return nil
 		case let .paused(waitingFiles):
 			return UploadActivity.pausedSentence(waitingFiles: waitingFiles)
+		case let .examining(files):
+			return UploadActivity.examiningSentence(files: files)
 		case let .uploading(files):
 			if files <= 1, let fileInFlight {
 				return "Uploading \(fileInFlight)"

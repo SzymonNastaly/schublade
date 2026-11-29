@@ -17,11 +17,77 @@ struct LibraryListPresentationTests {
 			Issue.record("Expected library workspace for an empty archive")
 			return
 		}
-		#expect(workspace.detailMode == .emptyArchive(offersFolders: true))
+		#expect(workspace.detailMode == .emptyArchive(.idle(hasFolders: true)))
 		let page = try #require(EmptyStatePresentation.page(workspace.detailMode))
 		#expect(page.picture == .emptyDrawer)
 		#expect(page.action == .addFolder)
-		#expect(EmptyStatePresentation.page(.emptyArchive(offersFolders: false))?.action == nil)
+		#expect(EmptyStatePresentation.page(.emptyArchive(.absent))?.action == nil)
+	}
+
+	@Test func anEmptyArchiveWhoseFoldersAreSurveyedSaysSoInPageAndStatusLine() throws {
+		let statuses = WindowContentAndSidebarTests.makeStatuses(
+			documents: 0,
+			folders: [
+				FolderStatus(
+					folder: FolderReference(identifier: FolderIdentifier(value: 1), root: "/Users/owner/Documents"),
+					admission: .surveying(filesUnderExamination: 40),
+					unavailability: nil,
+					rules: .none
+				),
+				FolderStatus(
+					folder: FolderReference(identifier: FolderIdentifier(value: 2), root: "/Users/owner/Downloads"),
+					admission: .surveying(filesUnderExamination: 51),
+					unavailability: nil,
+					rules: .none
+				),
+			]
+		)
+		let context = WindowContentAndSidebarTests.fixedContext()
+		let content = WindowContent.resolve(
+			situation: .running(statuses),
+			navigation: LibraryNavigationState(),
+			facets: nil,
+			context: context
+		)
+		guard case let .libraryWorkspace(workspace) = content else {
+			Issue.record("Expected library workspace for an empty archive")
+			return
+		}
+		let page = try #require(EmptyStatePresentation.page(workspace.detailMode))
+		#expect(page.picture == .progress)
+		#expect(page.title == "Looking Through Dokumente and Downloads…")
+		#expect(page.action == nil)
+		#expect(StatusLinePresentation.resolve(statuses: statuses, context: context).text == "Checking 91 files…")
+	}
+
+	@Test func anEmptyArchiveWithAFolderAwaitingDecisionOpensThatFolder() throws {
+		let backlog = BacklogSummary(
+			filesNew: 14,
+			newContents: 12,
+			filesAlreadyArchived: 0,
+			filesDeletedFromArchive: 0,
+			filesRefusedByArchive: 0,
+			skipped: [],
+			filesUnderExamination: 0
+		)
+		let statuses = WindowContentAndSidebarTests.makeStatuses(
+			documents: 0,
+			folders: [
+				FolderStatus(
+					folder: FolderReference(identifier: FolderIdentifier(value: 2), root: "/Users/owner/Downloads"),
+					admission: .awaitingDecision(backlog: backlog),
+					unavailability: nil,
+					rules: .none
+				),
+			]
+		)
+		let page = try #require(EmptyStatePresentation.page(.emptyArchive(FirstCollection.resolve(
+			statuses.collector,
+			context: WindowContentAndSidebarTests.fixedContext()
+		))))
+		#expect(page.detail == "Schublade found 12 new documents in Downloads. "
+			+ "Review them to choose what goes into the archive.")
+		#expect(page.action == .reviewFolder(FolderIdentifier(value: 2)))
 	}
 
 	@Test func aSearchWithoutResultOffersAllDocumentsOutsideAllDocuments() {

@@ -33,6 +33,9 @@ final class WorkspacePageViewController: NSViewController {
 			case .addFolder: onAddFolder()
 			case .replaceToken: onReplaceToken()
 			case .searchAllDocuments: onNavigate(.library(.allDocuments, title: nil), nil)
+			case let .reviewFolder(folder): onNavigate(.folder(folder), nil)
+			case .showUploads: onNavigate(.uploads, nil)
+			case .resumeUploads: onControlUploads()
 			case .tryAgain: break
 			}
 		}

@@ -179,7 +179,7 @@ public enum WindowContent: Equatable, Sendable {
 				return .archiveOutdated(message: "Update your archive to use the library.")
 			}
 			if case .complete = library.copy, library.counts.documents == 0 {
-				return .emptyArchive(offersFolders: statuses.collector != nil)
+				return .emptyArchive(FirstCollection.resolve(statuses.collector, context: context))
 			}
 			return .documents
 		case .needsAttention:

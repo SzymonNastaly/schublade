@@ -40,7 +40,7 @@ final class DocumentListViewController: NSViewController {
 		switch action {
 		case .addFolder: self?.onRequestAddFolder()
 		case .searchAllDocuments: self?.onRequestSearchAllDocuments()
-		case .replaceToken, .tryAgain: break
+		case .replaceToken, .tryAgain, .reviewFolder, .showUploads, .resumeUploads: break
 		}
 	}
 

@@ -74,7 +74,8 @@ struct WindowContentAndSidebarTests {
 		permission: ArchivePermission = .readAndCollect,
 		awaitingText: UInt64 = 0,
 		documents: UInt64 = 1508,
-		collectorAttention: [AttentionItem] = []
+		collectorAttention: [AttentionItem] = [],
+		folders: [FolderStatus]? = nil
 	) -> ApplicationStatuses {
 		let library = LibraryStatus(
 			revision: 1,
@@ -97,7 +98,7 @@ struct WindowContentAndSidebarTests {
 		)
 		let collector = CollectorStatus(
 			revision: 1,
-			folders: [
+			folders: folders ?? [
 				FolderStatus(
 					folder: FolderReference(identifier: FolderIdentifier(value: 1), root: "/Users/owner/Documents"),
 					admission: .collecting,
