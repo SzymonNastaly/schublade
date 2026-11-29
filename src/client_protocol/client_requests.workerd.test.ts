@@ -20,7 +20,6 @@ import {
 } from "../database/schema"
 import { contentObjectKey, submittedThumbnailObjectKey } from "../ingestion/source_file"
 import { createRequestDispatcher } from "../request_dispatch"
-import { createInMemorySearchIndex } from "../search/in_memory_search_index"
 import type { AuthorizationScope } from "../authorization/caller_authorization"
 
 // The identifiers, names, and times of test_fixtures/client_protocol/, which the native client parses too.
@@ -160,10 +159,7 @@ beforeAll(async () => {
 		createdAt: new Date("2026-08-30T21:19:47Z"),
 	})
 	await deleteTaxonomyRecord(database, { kind: "sender", recordId: formerSender })
-	await deleteDocument(
-		{ database, storage: env.DOCUMENT_STORAGE, searchIndex: createInMemorySearchIndex().searchIndex },
-		deletedDocument,
-	)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, deletedDocument)
 
 	await env.DOCUMENT_STORAGE.put(`documents/${statement}/original.pdf`, "%PDF-1.7 statement", {
 		httpMetadata: { contentType: "application/pdf" },

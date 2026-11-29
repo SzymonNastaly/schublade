@@ -42,7 +42,7 @@ const levelLabels: Record<ApiTokenListing["level"], string> = {
 	ingest: "Adds documents",
 	read: "Reads and adds documents",
 	modify: "Modify",
-	administer: "Administer",
+	administer: "Reads, adds, and deletes documents",
 }
 
 const headerCell = "py-2 pr-3 text-left font-bold first:pl-3.5"
@@ -264,7 +264,8 @@ function SettingsPage() {
 					</div>
 					<p className="max-w-[760px] text-field-label">
 						The Schublade app on a Mac or an iPhone connects with a token of its own. The token reads every document of
-						the archive and adds documents, so issue one for each device and revoke it when the device is gone.
+						the archive, adds documents, and can delete documents, so issue one for each device and revoke it when the
+						device is gone.
 					</p>
 					<TokenIssuance />
 					<TokenTable tokens={tokens} />

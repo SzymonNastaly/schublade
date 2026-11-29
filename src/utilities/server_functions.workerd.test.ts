@@ -133,7 +133,7 @@ test("each server function of the failed documents and the document page refuses
 	})
 })
 
-test("Settings issues an app token, which reads and adds documents, and nothing that only adds", async () => {
+test("Settings issues an app token, which reads, adds, and deletes documents, and nothing that only adds", async () => {
 	await reset()
 	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
 	const member: Caller = { kind: "member_session" }
@@ -143,6 +143,6 @@ test("Settings issues an app token, which reads and adds documents, and nothing 
 	}
 	const refused = await call(issueApiTokenRecord, member, { description: "Network scanner", level: "ingest" })
 
-	expect(issued.listing).toMatchObject({ description: "Schublade on Jonas's Mac", level: "read" })
+	expect(issued.listing).toMatchObject({ description: "Schublade on Jonas's Mac", level: "administer" })
 	expect(refused).toContain("Unrecognized key")
 })

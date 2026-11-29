@@ -4,21 +4,22 @@ The routes under `/api/v1` that a native client reaches with a bearer token, agr
 
 ## Routes
 
-| Method | Path                                   | Level  | Success           | Other answers of the route  |
-| ------ | -------------------------------------- | ------ | ----------------- | --------------------------- |
-| GET    | `/api/v1/authorization`                | ingest | 200               | 400                         |
-| GET    | `/api/v1/changes`                      | read   | 200               | 400, 403, 410               |
-| GET    | `/api/v1/documents/{id}/original`      | read   | 200, 304          | 400, 404, 409               |
-| GET    | `/api/v1/documents/{id}/text`          | read   | 200, 304          | 400, 404                    |
-| GET    | `/api/v1/documents/{id}/thumbnail`     | read   | 200, 304          | 400, 404                    |
-| POST   | `/api/v1/contents/lookup`              | ingest | 200               | 400, 413                    |
-| PUT    | `/api/v1/submitted_documents/{sha256}` | ingest | 200, 202          | 400, 411, 413, 415, 422     |
-| PUT    | `/api/v1/collected_documents/{sha256}` | ingest | 200, 202          | 400, 409, 411, 413, 415, 422 |
-| GET    | `/api/v1/documents/{id}`               | ingest | 200               | 404                         |
+| Method | Path                                   | Level      | Success           | Other answers of the route  |
+| ------ | -------------------------------------- | ---------- | ----------------- | --------------------------- |
+| GET    | `/api/v1/authorization`                | ingest     | 200               | 400                         |
+| GET    | `/api/v1/changes`                      | read       | 200               | 400, 403, 410               |
+| GET    | `/api/v1/documents/{id}/original`      | read       | 200, 304          | 400, 404, 409               |
+| GET    | `/api/v1/documents/{id}/text`          | read       | 200, 304          | 400, 404                    |
+| GET    | `/api/v1/documents/{id}/thumbnail`     | read       | 200, 304          | 400, 404                    |
+| POST   | `/api/v1/contents/lookup`              | ingest     | 200               | 400, 413                    |
+| PUT    | `/api/v1/submitted_documents/{sha256}` | ingest     | 200, 202          | 400, 411, 413, 415, 422     |
+| PUT    | `/api/v1/collected_documents/{sha256}` | ingest     | 200, 202          | 400, 409, 411, 413, 415, 422 |
+| GET    | `/api/v1/documents/{id}`               | ingest     | 200               | 404                         |
+| DELETE | `/api/v1/documents/{id}`               | administer | 204               | 404, 409                    |
 
-Every route also answers 401, 403 for a token below its level, 405, and 500, and each route from the lookup on answers 403 to a token with a restricted scope. `{id}` is a lowercase UUID, `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`. `{sha256}` is 64 lowercase hexadecimal digits, `[0-9a-f]{64}`. The lookup, `contents`, `collected_documents`, and the document status are the collector's routes, and `submitted_documents` is a person's. [Receiving a document](#receiving-a-document) describes the three PUT routes. A member's browser reaches the reception of `submitted_documents` at `PUT /api/submitted_documents/{sha256}`, behind Access.
+Every route also answers 401, 403 for a token below its level, 405, and 500, and each route from the lookup on answers 403 to a token with a restricted scope. `{id}` is a lowercase UUID, `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`. `{sha256}` is 64 lowercase hexadecimal digits, `[0-9a-f]{64}`. The lookup, `contents`, `collected_documents`, and the document status are the collector's routes, `submitted_documents` is a person's, and the [deletion](#delete-apiv1documentsid) is an app's. [Receiving a document](#receiving-a-document) describes the three PUT routes. A member's browser reaches the reception of `submitted_documents` at `PUT /api/submitted_documents/{sha256}`, behind Access.
 
-`src/client_protocol/client_paths.ts` holds the one route table. Each route has an anchored pattern, its method, and its level, so a route cannot exist without a level. No route requires a level above `read` yet. `ingest` is the lowest level, so the authorization route admits every token, and the four routes that read the archive refuse a token that only adds documents. `request_dispatch.ts` admits a request without Access only when its pathname matches one pattern exactly. A trailing slash, uppercase hexadecimal, another case, and any other path under `/api/v1` stay behind `requireAccess`.
+`src/client_protocol/client_paths.ts` holds the one route table. Each route has an anchored pattern, its method, and its level, so a route cannot exist without a level. Two routes may share a pattern with different methods, as the document status and the deletion do. The deletion requires `administer`, the level of the web's deletion, and no route requires `modify`. `ingest` is the lowest level, so the authorization route admits every token, and the four routes that read the archive refuse a token that only adds documents. `request_dispatch.ts` admits a request without Access only when its pathname matches one pattern exactly. A trailing slash, uppercase hexadecimal, another case, and any other path under `/api/v1` stay behind `requireAccess`.
 
 ## The wire fixtures
 
@@ -30,22 +31,23 @@ Every route also answers 401, 403 for a token below its level, 405, and 500, and
 
 One gate in `src/client_protocol/client_requests.ts` answers every route in this order. No handler checks a level or reads the `Authorization` header.
 
-1. **Method.** Another method on a matched path answers 405 with `Allow: <method>` and the detail "Send this request with GET".
+1. **Method.** A method no route of a matched path takes answers 405 with `Allow` listing the path's methods, such as `Allow: GET, DELETE`, and the detail "Send this request with GET or DELETE".
 2. **Token.** `Authorization: Bearer schublade_…`. A missing, malformed, unknown, or revoked token answers 401 with `WWW-Authenticate: Bearer` and the detail "Send a valid API token in the Authorization header". The answer is the same for all four, so it reveals no token.
-3. **Level.** The levels are ordered `ingest`, `read`, `modify`, `administer`, and each grants every permission of the levels before it (`permits` in `src/authorization/caller_authorization.ts`). A token below the route's level answers 403 with "The API token does not permit reading the archive". No token is below `ingest`. [What a token of each level can do](#what-a-token-of-each-level-can-do) has the table.
-4. **Scope.** The route table says of each route whether it applies a restricted scope or refuses it, and with which sentence. The authorization, the changes, and the representations apply it. A collector must see every content, or it would archive one a second time, so the collector's routes cannot apply a scope. They answer a token whose scope holds any list 403 with "This API token is restricted to a part of the archive. A collector needs an unrestricted token." `submitted_documents` answers the document that holds the bytes whether or not the scope admits it, so it refuses such a token with "This API token is restricted to a part of the archive. Adding documents needs an unrestricted token."
+3. **Level.** The levels are ordered `ingest`, `read`, `modify`, `administer`, and each grants every permission of the levels before it (`permits` in `src/authorization/caller_authorization.ts`). A token below the route's level answers 403 with "The API token does not permit reading the archive", or on the deletion "The API token does not permit deleting documents". No token is below `ingest`. [What a token of each level can do](#what-a-token-of-each-level-can-do) has the table.
+4. **Scope.** The route table says of each route whether it applies a restricted scope or refuses it, and with which sentence. The authorization, the changes, and the representations apply it. A collector must see every content, or it would archive one a second time, so the collector's routes cannot apply a scope. They answer a token whose scope holds any list 403 with "This API token is restricted to a part of the archive. A collector needs an unrestricted token." `submitted_documents` answers the document that holds the bytes whether or not the scope admits it, so it refuses such a token with "This API token is restricted to a part of the archive. Adding documents needs an unrestricted token." The deletion refuses such a token with "This API token is restricted to a part of the archive. Deleting documents needs an unrestricted token."
 5. **The route.** A handler that throws answers 500 with "The archive could not complete the request. Send it again." and logs the error.
 
 ### What a token of each level can do
 
 The order follows how much of the household's papers a level exposes. Adding a document exposes nothing, so `ingest` is the lowest level, and reading is a grant a member makes on purpose.
 
-| Level    | Settings lists it as       | Routes it reaches                                                                                         |
-| -------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `ingest` | "Adds documents"           | `GET /api/v1/authorization`, the collector's routes, and `submitted_documents`                            |
-| `read`   | "Reads and adds documents" | Every route of `ingest`, and `GET /api/v1/changes`, `/original`, `/text`, and `/thumbnail` of a document |
+| Level        | Settings lists it as                   | Routes it reaches                                                                                         |
+| ------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `ingest`     | "Adds documents"                       | `GET /api/v1/authorization`, the collector's routes, and `submitted_documents`                            |
+| `read`       | "Reads and adds documents"             | Every route of `ingest`, and `GET /api/v1/changes`, `/original`, `/text`, and `/thumbnail` of a document |
+| `administer` | "Reads, adds, and deletes documents"   | Every route of `read`, and `DELETE /api/v1/documents/{id}`                                                |
 
-A token of level `ingest` never reads a title, a summary, a text, or an original. The document status route and the lookup answer it only an identifier, a status, and a failure reason. Since 2026-11-29 Settings issues only app tokens, of the level `read`; an `ingest` token issued before keeps working. No route for a token needs `modify` or `administer`, and Settings issues neither.
+A token of level `ingest` never reads a title, a summary, a text, or an original. The document status route and the lookup answer it only an identifier, a status, and a failure reason. Since 2026-11-29 Settings issues only app tokens. An app token issued from then on has the level `administer`, so the Mac and iPhone apps can delete a document; one issued before has the level `read` and keeps it, so deleting needs a new token. An `ingest` token issued before keeps working. No route for a token needs `modify`, and Settings issues neither `modify` nor `ingest`.
 
 A token issued before 2026-11-22 has the level `ingest`. It keeps uploading and cannot read, so a native application that shows the library needs a new token of the level `read`.
 
@@ -432,6 +434,18 @@ The state of each content, in the order asked. The body is at most 128,000 bytes
 ```
 
 404 answers an identifier no document has.
+
+## DELETE /api/v1/documents/{id}
+
+Deletes a document as the web's Delete does, through `deleteDocument` in `src/archive/document_revision.ts`: its R2 objects and its D1 rows. `src/client_protocol/document_deletion_requests.ts` answers it. The route requires `administer` and refuses a token with a restricted scope. The request has no body.
+
+| Status | When |
+| --- | --- |
+| 204 | The document is deleted. The answer has no body. Open browsers are told to read the archive again |
+| 404 | No document has the identifier. The detail is "No document has the identifier &lt;id&gt;" |
+| 409 | The document is still in ingestion. The detail is "Document &lt;id&gt; is still being ingested, so it cannot be deleted yet". The client asks again once the document's status is `archived` or `failed` |
+
+After a 204 the document status route answers 404, and the next page of changes holds the document's `removal`, which the journal's delete trigger writes, so every copy, the deleting client's included, removes the document. Unless another document holds the same bytes, its content counts as deleted, so the lookup answers `deleted` and a collector never sends the bytes again, while `submitted_documents` archives them again.
 
 ## Receiving a document
 

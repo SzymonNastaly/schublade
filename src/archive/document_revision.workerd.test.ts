@@ -125,9 +125,9 @@ test("a revision naming a new sender and tag creates those records and re-indexe
 })
 
 test("deleteDocument removes every R2 object and the rows of a document", async () => {
-	const { database, searchIndex } = await prepareReceipt()
+	const { database } = await prepareReceipt()
 
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, receiptId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId)
 
 	expect({
 		objects: (await env.DOCUMENT_STORAGE.list({ prefix: `documents/${receiptId}/` })).objects.length,
@@ -139,7 +139,7 @@ test("deleteDocument removes every R2 object and the rows of a document", async 
 })
 
 test("deleting the holder of bytes that another document shares passes the content to it, and deleting the last one marks it deleted", async () => {
-	const { database, searchIndex } = await prepareReceipt()
+	const { database } = await prepareReceipt()
 	const copyId = "2a9e4c6b-8d1f-4e3a-b572-0c4d6e8f1a3b"
 	const receiptSha256 = "5f2c8e1a9b4d7c3e6f0a2b5d8e1c4f7a0b3d6e9c2f5a8b1d4e7c0f3a6b9d2e5c"
 	await database.update(documents).set({ originalSha256: receiptSha256 }).where(eq(documents.id, receiptId))
@@ -154,9 +154,9 @@ test("deleting the holder of bytes that another document shares passes the conte
 	await database.insert(contents).values({ sha256: receiptSha256, documentId: receiptId })
 	const holder = () => database.select({ sha256: contents.sha256, documentId: contents.documentId }).from(contents)
 
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, receiptId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId)
 	const afterHolderDeletion = await holder()
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, copyId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, copyId)
 
 	expect({ afterHolderDeletion, afterLastDeletion: await holder() }).toEqual({
 		afterHolderDeletion: [{ sha256: receiptSha256, documentId: copyId }],
@@ -164,16 +164,11 @@ test("deleting the holder of bytes that another document shares passes the conte
 	})
 })
 
-test("deleteDocument deletes a document while AI Search times out, and the backfill removes its item", async () => {
+// deleteDocument takes no search index, so a timeout of AI Search cannot fail a deletion.
+test("deleteDocument leaves the AI Search item, and the backfill removes it", async () => {
 	const { database, items, searchIndex } = await prepareReceipt()
-	const timeout = () =>
-		Promise.reject(new Error("DownstreamConfigApiError: TimeoutError: rag_config_api request timed out after 30000ms"))
-	const unavailableSearchIndex = {
-		search: timeout,
-		items: { upload: timeout, list: timeout, delete: timeout },
-	}
 
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex: unavailableSearchIndex }, receiptId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId)
 	const documentsAfterDeletion = await database.select({ id: documents.id }).from(documents)
 	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, {
 		removeItemsOfDeletedDocuments: true,

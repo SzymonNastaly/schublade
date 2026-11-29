@@ -20,9 +20,13 @@ type ClientRoute =
 	| { kind: "content_lookup" }
 	| { kind: "document_reception"; reception: ReceptionRoute; sha256: string }
 	| { kind: "document_status"; documentId: string }
+	| { kind: "document_deletion"; documentId: string }
+
+type ClientMethod = "GET" | "POST" | "PUT" | "DELETE"
 
 /** The levels a route can require, each with the refusal of a token below it. */
 export const levelRefusals = {
+	administer: "The API token does not permit deleting documents",
 	read: "The API token does not permit reading the archive",
 	ingest: "The API token does not permit ingesting documents",
 } as const satisfies Partial<Record<PermissionLevel, string>>
@@ -31,23 +35,28 @@ export const levelRefusals = {
 export const restrictedScopeRefusals = {
 	collector: "This API token is restricted to a part of the archive. A collector needs an unrestricted token.",
 	submission: "This API token is restricted to a part of the archive. Adding documents needs an unrestricted token.",
+	deletion: "This API token is restricted to a part of the archive. Deleting documents needs an unrestricted token.",
 } as const
 
-export interface MatchedRoute {
-	method: "GET" | "POST" | "PUT"
+interface MatchedRoute {
+	method: ClientMethod
 	level: keyof typeof levelRefusals
 	/**
 	 * What a token whose scope holds a list gets. A route that applies the scope answers only what
 	 * the scope admits. A collector must see every content, or it would archive one a second time,
 	 * and an upload answers the document that holds its bytes whether or not the scope admits it,
-	 * so those routes cannot apply a scope and refuse such a token with their sentence.
+	 * so those routes cannot apply a scope and refuse such a token with their sentence. A deletion
+	 * refuses such a token as well.
 	 */
 	restrictedScope: "applied" | keyof typeof restrictedScopeRefusals
 	route: ClientRoute
 }
 
 interface RouteDefinition extends Omit<MatchedRoute, "route"> {
-	/** Anchored at both ends. request_dispatch.ts admits a path without Access only on a match. */
+	/**
+	 * Anchored at both ends. request_dispatch.ts admits a path without Access only on a match. Two
+	 * routes may share a pattern with different methods.
+	 */
 	pattern: RegExp
 	route: (match: RegExpExecArray) => ClientRoute
 }
@@ -107,14 +116,30 @@ export const clientRouteDefinitions: ReadonlyArray<RouteDefinition> = [
 		pattern: new RegExp(`^${CLIENT_PATH_PREFIX}/documents/(${DOCUMENT_IDENTIFIER})$`),
 		route: ([, documentId = ""]) => ({ kind: "document_status", documentId }),
 	},
+	// The level of the web's deletion, deleteDocument in caller_authorization.ts.
+	{
+		method: "DELETE",
+		level: "administer",
+		restrictedScope: "deletion",
+		pattern: new RegExp(`^${CLIENT_PATH_PREFIX}/documents/(${DOCUMENT_IDENTIFIER})$`),
+		route: ([, documentId = ""]) => ({ kind: "document_deletion", documentId }),
+	},
 ]
 
-export function matchClientRoute(pathname: string): MatchedRoute | undefined {
+/** A path of the table, with the route of the request's method, or else the methods its routes take. */
+export type ClientRouteMatch =
+	| { kind: "route"; matchedRoute: MatchedRoute }
+	| { kind: "method_not_allowed"; allowedMethods: ReadonlyArray<ClientMethod> }
+
+export function matchClientRoute(method: string, pathname: string): ClientRouteMatch | undefined {
+	const allowedMethods: Array<ClientMethod> = []
 	for (const { pattern, route, ...requirements } of clientRouteDefinitions) {
 		const match = pattern.exec(pathname)
-		if (match) return { ...requirements, route: route(match) }
+		if (!match) continue
+		if (requirements.method === method) return { kind: "route", matchedRoute: { ...requirements, route: route(match) } }
+		allowedMethods.push(requirements.method)
 	}
-	return undefined
+	return allowedMethods.length === 0 ? undefined : { kind: "method_not_allowed", allowedMethods }
 }
 
 export function documentStatusPath(documentId: string): string {

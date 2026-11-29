@@ -117,6 +117,7 @@ function matchingPath(pattern: RegExp): string {
 test("every client route answers 401 without a token, 405 to another method, and 403 to a token below its level, a collector's route refuses a restricted token, no answer may be stored, and a path around a pattern stays behind Access", async () => {
 	const { database, environment, token: ingestToken } = await prepareArchive()
 	const { token: readToken } = await issueApiToken(database, { description: "Schublade app", level: "read" })
+	const { token: appToken } = await issueApiToken(database, { description: "Schublade app", level: "administer" })
 	const restrictedToken = await issueRestrictedToken(database)
 	const bodies: Record<string, BodyInit | undefined> = {
 		POST: JSON.stringify({ sha256: [SCANNED_INVOICE_SHA256] }),
@@ -143,18 +144,22 @@ test("every client route answers 401 without a token, 405 to another method, and
 	for (const { method, pattern } of clientRouteDefinitions) {
 		const path = matchingPath(pattern)
 		const withoutToken = await send(method, path)
-		const otherMethod = await send(method === "GET" ? "POST" : "GET", path, readToken)
+		const otherMethod = await send("PATCH", path, readToken)
 		const admissions = [
 			await send(method, path, ingestToken),
 			await send(method, path, readToken),
+			await send(method, path, appToken),
 			await send(method, path, restrictedToken),
 		]
-		const [ingestAdmission, readAdmission, restrictedAdmission] = await Promise.all(admissions.map(admission))
+		const [ingestAdmission, readAdmission, appAdmission, restrictedAdmission] = await Promise.all(
+			admissions.map(admission),
+		)
 		answers[`${method} ${path}`] = {
 			withoutToken: refusal(withoutToken, "WWW-Authenticate"),
 			otherMethod: refusal(otherMethod, "Allow"),
 			ingestToken: ingestAdmission,
 			readToken: readAdmission,
+			appToken: appAdmission,
 			restrictedToken: restrictedAdmission,
 			cacheControl: [
 				...new Set([withoutToken, otherMethod, ...admissions].map((response) => response.headers.get("Cache-Control"))),
@@ -166,49 +171,74 @@ test("every client route answers 401 without a token, 405 to another method, and
 		}
 	}
 
-	const shared = (method: string) => ({
+	const shared = (allowedMethods: string) => ({
 		withoutToken: "401 application/problem+json WWW-Authenticate: Bearer",
-		otherMethod: `405 application/problem+json Allow: ${method}`,
+		otherMethod: `405 application/problem+json Allow: ${allowedMethods}`,
 		cacheControl: ["no-store"],
 		aroundThePattern: ["Access denied: assertion_missing", "Access denied: assertion_missing"],
 	})
 	const readingRefused = "The API token does not permit reading the archive"
+	const deletingRefused = "The API token does not permit deleting documents"
 	const restrictedRefused =
 		"This API token is restricted to a part of the archive. A collector needs an unrestricted token."
 	const submissionRestrictedRefused =
 		"This API token is restricted to a part of the archive. Adding documents needs an unrestricted token."
 	expect(answers).toEqual({
-		"GET /api/v1/authorization": { ...shared("GET"), ingestToken: 200, readToken: 200, restrictedToken: 200 },
-		"GET /api/v1/changes": { ...shared("GET"), ingestToken: readingRefused, readToken: 200, restrictedToken: 200 },
+		"GET /api/v1/authorization": {
+			...shared("GET"),
+			ingestToken: 200,
+			readToken: 200,
+			appToken: 200,
+			restrictedToken: 200,
+		},
+		"GET /api/v1/changes": {
+			...shared("GET"),
+			ingestToken: readingRefused,
+			readToken: 200,
+			appToken: 200,
+			restrictedToken: 200,
+		},
 		[`GET /api/v1/documents/${DOCUMENT_IDENTIFIER}/original`]: {
 			...shared("GET"),
 			ingestToken: readingRefused,
 			readToken: 404,
+			appToken: 404,
 			restrictedToken: 404,
 		},
 		"POST /api/v1/contents/lookup": {
 			...shared("POST"),
 			ingestToken: 200,
 			readToken: 200,
+			appToken: 200,
 			restrictedToken: restrictedRefused,
 		},
 		[`PUT /api/v1/submitted_documents/${SCANNED_INVOICE_SHA256}`]: {
 			...shared("PUT"),
 			ingestToken: 202,
 			readToken: 200,
+			appToken: 200,
 			restrictedToken: submissionRestrictedRefused,
 		},
 		[`PUT /api/v1/collected_documents/${SCANNED_INVOICE_SHA256}`]: {
 			...shared("PUT"),
 			ingestToken: 200,
 			readToken: 200,
+			appToken: 200,
 			restrictedToken: restrictedRefused,
 		},
 		[`GET /api/v1/documents/${DOCUMENT_IDENTIFIER}`]: {
-			...shared("GET"),
+			...shared("GET, DELETE"),
 			ingestToken: 404,
 			readToken: 404,
+			appToken: 404,
 			restrictedToken: restrictedRefused,
+		},
+		[`DELETE /api/v1/documents/${DOCUMENT_IDENTIFIER}`]: {
+			...shared("GET, DELETE"),
+			ingestToken: deletingRefused,
+			readToken: deletingRefused,
+			appToken: 404,
+			restrictedToken: deletingRefused,
 		},
 	})
 })

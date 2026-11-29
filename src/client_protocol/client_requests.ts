@@ -4,11 +4,12 @@ import { connectDatabase } from "../database/client"
 import { receiveDocument } from "../ingestion/document_reception"
 import { levelRefusals, restrictedScopeRefusals } from "./client_paths"
 import { documentStatusResponse, serveContentLookup } from "./collection_requests"
+import { serveDocumentDeletion } from "./document_deletion_requests"
 import { serveAuthorization, serveChanges } from "./journal_requests"
 import { problem } from "./problem_details"
 import { serveDocumentRepresentationRequest } from "./representation_requests"
 import type { UploadEnvironment } from "../ingestion/document_upload"
-import type { MatchedRoute } from "./client_paths"
+import type { ClientRouteMatch } from "./client_paths"
 
 /**
  * Answers a request on a matched route: the method, then the token, then the route's level, then
@@ -20,9 +21,9 @@ import type { MatchedRoute } from "./client_paths"
 export async function serveClientRequest(
 	environment: UploadEnvironment,
 	request: Request,
-	matchedRoute: MatchedRoute,
+	match: ClientRouteMatch,
 ): Promise<Response> {
-	const response = await answerClientRequest(environment, request, matchedRoute)
+	const response = await answerClientRequest(environment, request, match)
 	response.headers.set("Cache-Control", "no-store")
 	return response
 }
@@ -30,9 +31,13 @@ export async function serveClientRequest(
 async function answerClientRequest(
 	environment: UploadEnvironment,
 	request: Request,
-	{ method, level, restrictedScope, route }: MatchedRoute,
+	match: ClientRouteMatch,
 ): Promise<Response> {
-	if (request.method !== method) return problem(405, `Send this request with ${method}`, { Allow: method })
+	if (match.kind === "method_not_allowed") {
+		const { allowedMethods } = match
+		return problem(405, `Send this request with ${allowedMethods.join(" or ")}`, { Allow: allowedMethods.join(", ") })
+	}
+	const { level, restrictedScope, route } = match.matchedRoute
 	const database = connectDatabase(environment.DATABASE)
 	const caller = await authenticateApiToken(database, request.headers.get("Authorization"))
 	if (caller === undefined) {
@@ -63,6 +68,8 @@ async function answerClientRequest(
 				return await receiveDocument(environment, request, { route: route.reception, sha256: route.sha256 })
 			case "document_status":
 				return await documentStatusResponse(database, route.documentId)
+			case "document_deletion":
+				return await serveDocumentDeletion(environment, database, route.documentId)
 		}
 	} catch (error) {
 		console.error(`The client request ${request.method} ${new URL(request.url).pathname} failed`, error)

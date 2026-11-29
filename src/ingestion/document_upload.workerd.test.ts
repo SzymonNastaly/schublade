@@ -8,7 +8,6 @@ import scannedInvoice from "../../test_fixtures/documents/electricity_invoice_sc
 import { deleteDocument } from "../archive/document_revision"
 import { connectDatabase } from "../database/client"
 import { contents, documents } from "../database/schema"
-import { createInMemorySearchIndex } from "../search/in_memory_search_index"
 import { acceptDocumentUpload } from "./document_upload"
 
 // The digests are the sha256 values of test_fixtures/expected_collection.json and of `sha256sum` on the fixture.
@@ -64,13 +63,12 @@ test("the same bytes become one document however many files carry them, and ever
 test("a content whose document was deleted stays known and is archived again by the next upload", async () => {
 	const { environment } = await prepareArchive()
 	const database = connectDatabase(env.DATABASE)
-	const { searchIndex } = createInMemorySearchIndex()
 	const contentRows = () => database.select({ sha256: contents.sha256, documentId: contents.documentId }).from(contents)
 	const first = await acceptDocumentUpload(environment, new File([scannedInvoice], "scan.pdf"))
 	if (first.kind !== "accepted") throw new Error(`The first upload was ${first.kind}`)
 	await database.update(documents).set({ status: "archived" }).where(eq(documents.id, first.documentId))
 
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, first.documentId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, first.documentId)
 	const afterDeletion = await contentRows()
 	const second = await acceptDocumentUpload(environment, new File([scannedInvoice], "scan.pdf"))
 	if (second.kind !== "accepted") throw new Error(`The second upload was ${second.kind}`)

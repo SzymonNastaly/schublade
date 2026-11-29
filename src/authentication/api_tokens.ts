@@ -14,11 +14,12 @@ const bearerPattern = /^Bearer +(\S+)$/i
 const LAST_USE_RECORDING_INTERVAL_MILLISECONDS = 60 * 60 * 1000
 
 /**
- * The levels a token holds. Settings issues app tokens, which read and add documents, because the
- * Mac and iPhone apps are what connect to an archive now. A token that only adds documents, issued
- * for a scanner or a script before, keeps working at its level. No route needs a level above read.
+ * The levels a token holds. Settings issues app tokens, which read, add, and delete documents,
+ * because the Mac and iPhone apps are what connect to an archive now. A token issued before, one
+ * that only adds documents for a scanner or a script or an app token that reads and adds, keeps
+ * working at its level.
  */
-type TokenLevel = Extract<PermissionLevel, "ingest" | "read">
+type TokenLevel = Extract<PermissionLevel, "ingest" | "read" | "administer">
 
 /** What a member types to issue an app token: only its description. */
 export const apiTokenIssuanceSchema = z.strictObject({

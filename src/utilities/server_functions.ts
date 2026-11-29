@@ -56,7 +56,7 @@ export const issueApiTokenRecord = createServerFn({ method: "POST" })
 	.validator(apiTokenIssuanceSchema)
 	.handler(({ context, data }) => {
 		authorizeOperation(context, "administerApiTokens")
-		return issueApiToken(database, { ...data, level: "read" })
+		return issueApiToken(database, { ...data, level: "administer" })
 	})
 
 export const revokeApiTokenRecord = createServerFn({ method: "POST" })
@@ -99,9 +99,9 @@ export const submitDocumentRevision = createServerFn({ method: "POST" })
 
 export const submitDocumentDeletion = createServerFn({ method: "POST" })
 	.validator(z.strictObject({ documentId: z.uuid() }))
-	.handler(({ context, data }) => {
+	.handler(async ({ context, data }) => {
 		authorizeOperation(context, "deleteDocument")
-		return deleteDocument(archiveEnvironment(), data.documentId)
+		await deleteDocument(archiveEnvironment(), data.documentId)
 	})
 
 export const submitDocumentIngestionRetry = createServerFn({ method: "POST" })

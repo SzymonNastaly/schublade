@@ -42,7 +42,7 @@ export function createRequestDispatcher(serveApplication: ApplicationHandler, de
 		const rejection = crossSiteRequestRejection(request)
 		if (rejection) return rejection
 		const { pathname } = new URL(request.url)
-		const clientRoute = matchClientRoute(pathname)
+		const clientRoute = matchClientRoute(request.method, pathname)
 		if (clientRoute) return serveClientRequest(environment, request, clientRoute)
 		if (accessBypassingPaths.has(pathname)) return serveAuthorizationServer(request, environment, context)
 		const serveMember: ApplicationHandler = (memberRequest, caller) => {

@@ -184,19 +184,26 @@ export async function reviseDocument(
 	}
 }
 
+/** The refusal of deleteDocument while a workflow still moves the document. */
+export class DocumentIngestionInProgress extends Error {}
+
 /**
  * Deletes a settled document: its R2 objects and its D1 rows, whose tags and fields cascade. A
  * content it held passes to another document with the same bytes, or else stays known as
  * deleted. D1 is the record, so its AI Search item matches no search once the row is gone, and
- * the backfill removes the item.
+ * the backfill removes the item. An identifier without a row still has its R2 objects removed
+ * and answers absent.
  */
-export async function deleteDocument({ database, storage }: ArchiveEnvironment, documentId: string) {
+export async function deleteDocument(
+	{ database, storage }: Pick<ArchiveEnvironment, "database" | "storage">,
+	documentId: string,
+): Promise<"deleted" | "absent"> {
 	const [document] = await database
 		.select({ status: documents.status })
 		.from(documents)
 		.where(eq(documents.id, documentId))
 	if (document && !isSettledStatus(document.status)) {
-		throw new Error(`Document ${documentId} is still being ingested, so it cannot be deleted yet`)
+		throw new DocumentIngestionInProgress(`Document ${documentId} is still being ingested, so it cannot be deleted yet`)
 	}
 	const { objects } = await storage.list({ prefix: documentObjectPrefix(documentId) })
 	if (objects.length > 0) await storage.delete(objects.map((object) => object.key))
@@ -211,4 +218,5 @@ export async function deleteDocument({ database, storage }: ArchiveEnvironment, 
 			.where(eq(contents.documentId, documentId)),
 		database.delete(documents).where(eq(documents.id, documentId)),
 	])
+	return document ? "deleted" : "absent"
 }

@@ -9,7 +9,6 @@ import { connectDatabase } from "../database/client"
 import { documents } from "../database/schema"
 import { acceptDocumentUpload } from "../ingestion/document_upload"
 import { createRequestDispatcher } from "../request_dispatch"
-import { createInMemorySearchIndex } from "../search/in_memory_search_index"
 
 // The digests are the sha256 values of test_fixtures/expected_collection.json and of `sha256sum` on the fixture.
 const INVOICE_SHA256 = "b60d823ff8fc9d5e3f8979eb7be7fd57d31bcb959dcc0ec5260c4daf6ec98150"
@@ -70,10 +69,7 @@ test("POST /api/v1/contents/lookup answers absent, present, and deleted in reque
 	const deleted = await acceptDocumentUpload(environment, new File([scannedInvoice], "scan.pdf"))
 	if (present.kind !== "accepted" || deleted.kind !== "accepted") throw new Error("The uploads were not accepted")
 	await database.update(documents).set({ status: "archived" }).where(eq(documents.id, deleted.documentId))
-	await deleteDocument(
-		{ database, storage: env.DOCUMENT_STORAGE, searchIndex: createInMemorySearchIndex().searchIndex },
-		deleted.documentId,
-	)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, deleted.documentId)
 
 	const lookup = await collect(
 		"POST",
@@ -153,10 +149,7 @@ test("PUT /api/v1/collected_documents/{sha256} refuses the content of a deleted 
 	const upload = await acceptDocumentUpload(environment, new File([scannedInvoice], "scan.pdf"))
 	if (upload.kind !== "accepted") throw new Error(`The upload was ${upload.kind}`)
 	await database.update(documents).set({ status: "archived" }).where(eq(documents.id, upload.documentId))
-	await deleteDocument(
-		{ database, storage: env.DOCUMENT_STORAGE, searchIndex: createInMemorySearchIndex().searchIndex },
-		upload.documentId,
-	)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, upload.documentId)
 
 	const refused = await collect("PUT", `/api/v1/collected_documents/${SCANNED_INVOICE_SHA256}`, scannedInvoice)
 	const documentsAfterRefusal = await database.select({ id: documents.id }).from(documents)
