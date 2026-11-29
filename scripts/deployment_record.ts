@@ -124,6 +124,12 @@ export function parseReleaseTags(listing: string): ReleaseTags {
 	return { releases, tagsWithoutProof }
 }
 
+/** The highest `archive-<n>` among the names, or undefined when none is a release tag. */
+export function newestReleaseNumber(tagNames: Array<string>): ReleaseNumber | undefined {
+	const numbers = tagNames.map(parseReleaseTagName).filter((number) => number !== undefined)
+	return numbers.length === 0 ? undefined : (Math.max(...numbers) as ReleaseNumber)
+}
+
 export function nextReleaseNumber(tagNames: Array<string>): ReleaseNumber {
 	const numbers = tagNames.map(parseReleaseTagName).filter((number) => number !== undefined)
 	return (Math.max(0, ...numbers) + 1) as ReleaseNumber

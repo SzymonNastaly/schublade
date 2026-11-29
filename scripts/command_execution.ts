@@ -29,7 +29,7 @@ export async function runCommand(executable: string, commandArguments: Array<str
 	throw new Error(`\`${describeCommand(executable, commandArguments)}\` exited with ${exitCode}:\n${output}`)
 }
 
-function runCommandInTerminal(executable: string, commandArguments: Array<string>) {
+export function runCommandInTerminal(executable: string, commandArguments: Array<string>) {
 	return new Promise<void>((resolve, reject) => {
 		const child = spawn(executable, commandArguments, { stdio: "inherit" })
 		child.on("error", reject)
