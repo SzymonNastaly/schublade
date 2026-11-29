@@ -43,10 +43,10 @@ const releaseListSchema = z.object({
 		.min(1),
 })
 
+/** The check names the archive's domain to schublade.org, so it stays off until a member turns it on. */
 async function readReleaseMonitoring(database: ArchiveDatabase): Promise<ReleaseMonitoring> {
 	const [row] = await database.select().from(releaseMonitoring)
-	if (row === undefined) return { kind: "enabled", newest: undefined, checkedAt: undefined }
-	if (!row.monitoringEnabled) return { kind: "disabled" }
+	if (row === undefined || !row.monitoringEnabled) return { kind: "disabled" }
 	const { newestReleaseNumber, newestReleasePublishedAt, newestReleaseChangesUrl } = row
 	const known = newestReleaseNumber !== null && newestReleasePublishedAt !== null && newestReleaseChangesUrl !== null
 	return {

@@ -118,7 +118,7 @@ test("each server function of the failed documents and the document page refuses
 			below: "This action requires the read permission",
 			at: {
 				running: undefined,
-				monitoring: { kind: "enabled", newest: undefined, checkedAt: undefined },
+				monitoring: { kind: "disabled" },
 				available: undefined,
 			},
 		},

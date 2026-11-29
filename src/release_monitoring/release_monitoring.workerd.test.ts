@@ -38,9 +38,28 @@ beforeEach(async () => {
 	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
 })
 
+test("without a member's choice the check is off and asks nothing", async () => {
+	const server = releaseListServer(() => Response.json(releaseList))
+
+	await checkReleasesOnSchedule(database, new Date("2026-12-04T09:00:00Z"), server.fetchReleaseList)
+
+	expect({
+		requests: server.requests.length,
+		standing: await readReleaseStanding(database, runningArchiveFour),
+	}).toEqual({
+		requests: 0,
+		standing: {
+			running: { commit: "164e08f3a9c2d7b1e5f04a6c8d2b9e7f1a3c5d08", release: 4 },
+			monitoring: { kind: "disabled" },
+			available: undefined,
+		},
+	})
+})
+
 test("the check asks once a day with nothing but a User-Agent, and offers a newer release only to a release", async () => {
 	const server = releaseListServer(() => Response.json(releaseList))
 
+	await setReleaseMonitoring(database, true)
 	await checkReleasesOnSchedule(database, new Date("2026-12-04T09:00:00Z"), server.fetchReleaseList)
 	await checkReleasesOnSchedule(database, new Date("2026-12-05T08:45:00Z"), server.fetchReleaseList)
 	await checkReleasesOnSchedule(database, new Date("2026-12-05T09:00:00Z"), server.fetchReleaseList)
@@ -83,6 +102,7 @@ test("a failed request keeps the release known before and waits a day before it 
 	]
 	const server = releaseListServer(() => (answers.shift() ?? answers[0])!())
 
+	await setReleaseMonitoring(database, true)
 	await checkReleasesOnSchedule(database, new Date("2026-12-04T09:00:00Z"), server.fetchReleaseList)
 	await checkReleasesOnSchedule(database, new Date("2026-12-05T09:00:00Z"), server.fetchReleaseList)
 	await checkReleasesOnSchedule(database, new Date("2026-12-05T12:00:00Z"), server.fetchReleaseList)
@@ -116,6 +136,7 @@ test("a failed request keeps the release known before and waits a day before it 
 test("turning the check off forgets the release and stops the requests, and turning it on asks at the next run", async () => {
 	const server = releaseListServer(() => Response.json(releaseList))
 
+	await setReleaseMonitoring(database, true)
 	await checkReleasesOnSchedule(database, new Date("2026-12-04T09:00:00Z"), server.fetchReleaseList)
 	await setReleaseMonitoring(database, false)
 	await checkReleasesOnSchedule(database, new Date("2026-12-06T09:00:00Z"), server.fetchReleaseList)

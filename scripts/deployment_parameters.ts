@@ -14,6 +14,15 @@ export const deploymentAdmissionSchema = z.enum(["main_branch_commits", "release
 
 export type DeploymentAdmission = z.infer<typeof deploymentAdmissionSchema>
 
+/**
+ * Whether the archive asks schublade.org once a day for new releases, which shows schublade.org the
+ * archive's domain. The archive keeps the setting in its release_monitoring row, which Settings
+ * changes, so provisioning writes it only in a run that was given an answer.
+ */
+export const releaseCheckSchema = z.enum(["enabled", "disabled"])
+
+export type ReleaseCheck = z.infer<typeof releaseCheckSchema>
+
 export const DEFAULT_WORKER_NAME = "schublade"
 
 export const workerNameSchema = z
@@ -30,6 +39,7 @@ const deploymentParametersSchema = z.strictObject({
 	accessEmails: z.array(emailAddressSchema).min(1).optional(),
 	// Inserted into D1 on every run of `pnpm run provision`, which never changes a member that exists.
 	householdMembers: z.array(householdMemberNameSchema).min(1).optional(),
+	releaseCheck: releaseCheckSchema.optional(),
 	databaseIdentifier: z.uuid().optional(),
 	documentStorageBucketName: z.string().min(1).optional(),
 	searchInstanceName: z.string().min(1).optional(),

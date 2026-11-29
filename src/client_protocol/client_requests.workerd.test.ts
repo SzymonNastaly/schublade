@@ -19,7 +19,7 @@ import {
 	tags,
 } from "../database/schema"
 import { contentObjectKey, submittedThumbnailObjectKey } from "../ingestion/source_file"
-import { checkReleasesOnSchedule } from "../release_monitoring/release_monitoring"
+import { checkReleasesOnSchedule, setReleaseMonitoring } from "../release_monitoring/release_monitoring"
 import { createRequestDispatcher } from "../request_dispatch"
 import type { AuthorizationScope } from "../authorization/caller_authorization"
 
@@ -178,6 +178,7 @@ beforeAll(async () => {
 	await env.DOCUMENT_STORAGE.put(contentObjectKey(note), "# Note", {
 		httpMetadata: { contentType: "text/markdown; charset=utf-8" },
 	})
+	await setReleaseMonitoring(database, true)
 	await checkReleasesOnSchedule(database, new Date("2026-12-04T09:00:00Z"), () =>
 		Promise.resolve(
 			Response.json({

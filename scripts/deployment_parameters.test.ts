@@ -21,6 +21,14 @@ test("parseDeploymentParameters drops the household members file an earlier prov
 	).toEqual({ workerName: "schublade-staging" })
 })
 
+test("parseDeploymentParameters keeps the release check answer and refuses any other word", () => {
+	expect(parseDeploymentParameters({ workerName: "schublade-staging", releaseCheck: "enabled" })).toEqual({
+		workerName: "schublade-staging",
+		releaseCheck: "enabled",
+	})
+	expect(() => parseDeploymentParameters({ releaseCheck: "yes" })).toThrow(/releaseCheck/)
+})
+
 test("parseDevelopmentParameters accepts what a local mode reads and refuses a deployed environment's identifiers", () => {
 	expect(parseDevelopmentParameters({ aiGatewayIdentifier: "default" })).toEqual({ aiGatewayIdentifier: "default" })
 	expect(() => parseDevelopmentParameters({ databaseIdentifier: "d930e183-f594-47ed-bcd5-32fed409abfe" })).toThrow(

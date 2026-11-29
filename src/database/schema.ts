@@ -236,8 +236,8 @@ export const changeJournalIdentity = sqliteTable(
 /**
  * The one row holds the daily check for new archive releases: whether it runs, which release
  * https://schublade.org/archive/releases.json named newest at its last answer, and when the check
- * last asked. Without the row the check runs and knows no release. Turning the check off clears
- * what it knew.
+ * last asked. Without the row the check is off, because it names the archive's domain to
+ * schublade.org. Turning the check off clears what it knew.
  */
 export const releaseMonitoring = sqliteTable(
 	"release_monitoring",

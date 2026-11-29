@@ -27,7 +27,7 @@ Die Apps sprechen nur mit dem Archiv, mit dem du sie verbindest. Das ist dein ei
 
 ## Dein Archiv
 
-Du richtest das Archiv in deinem eigenen Cloudflare-Konto ein, und es gehört dir. Du bestimmst, was hineinkommt und wer sich anmelden darf. Cloudflare betreibt es als dein Anbieter, nach deinem Vertrag mit Cloudflare. Der Entwickler von Schublade hat keinen Zugriff auf dein Archiv und erhält weder seine Dokumente noch seine Einträge. Einmal am Tag fragt das Archiv bei schublade.org, ob es eine neue Version gibt. Diese Anfrage enthält nichts über das Archiv oder seine Dokumente, aber Cloudflare fügt jeder Anfrage eines Workers die Domain hinzu, unter der das Archiv läuft. Diese Website kann daher die Domain und die Uhrzeit sehen. Du kannst die Prüfung in den Einstellungen des Archivs (Settings) ausschalten, dann sendet das Archiv keine solche Anfrage.
+Du richtest das Archiv in deinem eigenen Cloudflare-Konto ein, und es gehört dir. Du bestimmst, was hineinkommt und wer sich anmelden darf. Cloudflare betreibt es als dein Anbieter, nach deinem Vertrag mit Cloudflare. Der Entwickler von Schublade hat keinen Zugriff auf dein Archiv und erhält weder seine Dokumente noch seine Einträge. Das Archiv kann einmal am Tag bei schublade.org fragen, ob es eine neue Version gibt. Diese Prüfung ist aus, bis du sie einschaltest, bei der Einrichtung des Archivs oder später in seinen Einstellungen (Settings). Die Anfrage enthält nichts über das Archiv oder seine Dokumente, aber Cloudflare fügt jeder Anfrage eines Workers die Domain hinzu, unter der das Archiv läuft. Solange die Prüfung an ist, kann diese Website daher die Domain und die Uhrzeit sehen. Solange sie aus ist, sendet das Archiv keine solche Anfrage.
 
 ## Diese Website
 

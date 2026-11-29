@@ -8,7 +8,7 @@ import {
 	workerNameSchema,
 } from "./deployment_parameters.ts"
 import type { Readable, Writable } from "node:stream"
-import type { DeploymentAdmission } from "./deployment_parameters.ts"
+import type { DeploymentAdmission, ReleaseCheck } from "./deployment_parameters.ts"
 
 /** What `pnpm run provision` needs from a person, from its questions or from its flags and the saved parameters. */
 export interface ProvisioningAnswers {
@@ -17,6 +17,8 @@ export interface ProvisioningAnswers {
 	householdMembers: Array<string>
 	customHostname?: string
 	deploymentAdmission: DeploymentAdmission
+	/** Given in this run; without it, provisioning leaves the archive's setting as Settings left it. */
+	releaseCheck?: ReleaseCheck
 }
 
 export type QuestionnaireOutcome = { kind: "confirmed"; answers: ProvisioningAnswers } | { kind: "declined" }
@@ -90,6 +92,11 @@ export async function askProvisioningQuestions(input: Readable, output: Writable
 		const otherEmails = await askForList("  Email address: ", emailAddressSchema)
 		say("Names of the household members whom documents belong to, one per line. A blank line ends the list.")
 		const householdMembers = await askForList("  Name: ", householdMemberNameSchema)
+		const checksReleases = await askFor(
+			"Check schublade.org once a day for new archive releases? schublade.org then sees the domain this archive runs under. [y/N]: ",
+			yesOrNoSchema,
+			false,
+		)
 		say("Releases only deploys release tags (archive-<n>) and never a commit of main that is no release.")
 		const releasesOnly = await askFor("Accept releases only? [Y/n]: ", yesOrNoSchema, true)
 		const answers: ProvisioningAnswers = {
@@ -98,6 +105,7 @@ export async function askProvisioningQuestions(input: Readable, output: Writable
 			accessEmails: [firstEmail, ...otherEmails],
 			householdMembers,
 			deploymentAdmission: releasesOnly ? "releases_only" : "main_branch_commits",
+			releaseCheck: checksReleases ? "enabled" : "disabled",
 		}
 
 		say("\nThe environment:")
@@ -107,6 +115,7 @@ export async function askProvisioningQuestions(input: Readable, output: Writable
 		)
 		say(`  Sign-in: ${answers.accessEmails.join(", ")}`)
 		say(`  Household members: ${householdMembers.length === 0 ? "none" : householdMembers.join(", ")}`)
+		say(`  Release check: ${checksReleases ? "once a day at schublade.org" : "off"}`)
 		say(`  Deployments: ${releasesOnly ? "releases only" : "every commit of main"}`)
 		const confirmed = await askFor("Provision this environment? [Y/n]: ", yesOrNoSchema, true)
 		return confirmed ? { kind: "confirmed", answers } : { kind: "declined" }

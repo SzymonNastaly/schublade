@@ -27,7 +27,7 @@ The apps talk only to the archive you connect them to. That archive is your own 
 
 ## Your archive
 
-You deploy the archive on your own Cloudflare account, and it belongs to you. You decide what goes into it and who may sign in. Cloudflare runs it as your provider, under your agreement with Cloudflare. The developer of Schublade has no access to your archive and receives none of its documents or records. Once a day the archive asks schublade.org whether a new release exists. That request carries nothing about the archive or its documents, but Cloudflare adds the domain the archive runs under to every request a Worker sends, so this website can see that domain and the time. You can turn the check off in the archive's Settings, and the archive then sends no such request.
+You deploy the archive on your own Cloudflare account, and it belongs to you. You decide what goes into it and who may sign in. Cloudflare runs it as your provider, under your agreement with Cloudflare. The developer of Schublade has no access to your archive and receives none of its documents or records. The archive can ask schublade.org once a day whether a new release exists. That check is off unless you turn it on, when you set up the archive or later in its Settings. The request carries nothing about the archive or its documents, but Cloudflare adds the domain the archive runs under to every request a Worker sends, so while the check is on this website can see that domain and the time. While the check is off, the archive sends no such request.
 
 ## This website
 

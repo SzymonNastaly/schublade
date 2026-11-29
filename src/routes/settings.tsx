@@ -287,9 +287,9 @@ function ReleaseMonitoringSettings() {
 				onCheckedChange={(checked) => switching.mutate(checked)}
 			/>
 			<p className="max-w-[760px] text-field-label">
-				The check asks schublade.org for the list of releases and sends nothing about the archive or its documents.
-				schublade.org sees the request arrive from Cloudflare with the domain the archive runs under, which Cloudflare
-				adds to every request a Worker sends.
+				The check is off until someone turns it on here or during pnpm run provision. Once on, it asks schublade.org for
+				the list of releases and sends nothing about the archive or its documents, but schublade.org then sees the
+				domain the archive runs under, which Cloudflare adds to every request a Worker sends.
 			</p>
 			{switching.isError && <FailureMessage>{switching.error.message}</FailureMessage>}
 			<ReleaseStandingDescription standing={releaseStanding} />

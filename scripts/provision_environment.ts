@@ -30,6 +30,7 @@ import {
 	hostnameSchema,
 	householdMemberNameSchema,
 	readDeploymentParameters,
+	releaseCheckSchema,
 	workerNameSchema,
 	workerNameToProvision,
 	writeDeploymentParameters,
@@ -54,12 +55,12 @@ import {
 	deployWorkerVersion,
 	describeLiveDeployment,
 } from "./worker_version_deployment.ts"
-import type { DeploymentParameters } from "./deployment_parameters.ts"
+import type { DeploymentParameters, ReleaseCheck } from "./deployment_parameters.ts"
 import type { ProvisioningAnswers, QuestionnaireOutcome } from "./provisioning_questionnaire.ts"
 
 const MIGRATIONS_DIRECTORY = "drizzle"
 const USAGE =
-	"Usage: pnpm run provision [--worker-name <name>] [--access-email <address>]... [--household-member <name>]... [--hostname <name>] [--email-address <address>] [--admit main-branch-commits|releases-only] [--replace-mail-records]"
+	"Usage: pnpm run provision [--worker-name <name>] [--access-email <address>]... [--household-member <name>]... [--hostname <name>] [--email-address <address>] [--release-check enabled|disabled] [--admit main-branch-commits|releases-only] [--replace-mail-records]"
 const RERUN = "then run `pnpm run provision` again"
 
 const workersDevHostnamePattern = /https:\/\/([a-z0-9-]+\.[a-z0-9-]+\.workers\.dev)\b/
@@ -119,6 +120,7 @@ function parseCommandLine(commandArguments: Array<string>) {
 			hostname: { type: "string" },
 			"email-address": { type: "string" },
 			admit: { type: "string" },
+			"release-check": { type: "string" },
 			"replace-mail-records": { type: "boolean", default: false },
 		},
 	})
@@ -129,6 +131,7 @@ function parseCommandLine(commandArguments: Array<string>) {
 		customHostname: hostnameSchema.optional().parse(values.hostname),
 		ingestionEmailAddress: emailAddressSchema.optional().parse(values["email-address"]),
 		deploymentAdmission: deploymentAdmissionSchema.optional().parse(values.admit?.replaceAll("-", "_")),
+		releaseCheck: releaseCheckSchema.optional().parse(values["release-check"]),
 		replaceMailRecords: values["replace-mail-records"],
 	}
 }
@@ -158,6 +161,7 @@ function answersFromCommandLine(commandLine: CommandLine, saved: DeploymentParam
 		householdMembers: commandLine.householdMembers ?? saved.householdMembers ?? [],
 		customHostname: commandLine.customHostname ?? saved.customHostname,
 		deploymentAdmission: commandLine.deploymentAdmission ?? saved.deploymentAdmission ?? "main_branch_commits",
+		releaseCheck: commandLine.releaseCheck,
 	}
 }
 
@@ -325,6 +329,17 @@ async function ensureHouseholdMember(databaseIdentifier: string, displayName: st
 	])
 	const inserted = results.some((result) => result.results.length > 0)
 	return { outcome: inserted ? "created" : "already present", detail: statement.params[0] }
+}
+
+// Written only in a run that was given an answer, so a rerun never undoes what Settings changed.
+// Turning the check off clears what it knew, as Settings does.
+async function applyReleaseCheck(databaseIdentifier: string, releaseCheck: ReleaseCheck): Promise<StepReport> {
+	const sql =
+		releaseCheck === "enabled"
+			? "INSERT INTO release_monitoring (single_row, monitoring_enabled) VALUES (1, 1) ON CONFLICT (single_row) DO UPDATE SET monitoring_enabled = 1"
+			: "INSERT INTO release_monitoring (single_row, monitoring_enabled) VALUES (1, 0) ON CONFLICT (single_row) DO UPDATE SET monitoring_enabled = 0, newest_release_number = NULL, newest_release_published_at = NULL, newest_release_changes_url = NULL, checked_at = NULL"
+	await queryCloudflare(queryResultSchema, ["d1", "query", databaseIdentifier, "--body", JSON.stringify({ sql })])
+	return { outcome: "updated", detail: releaseCheck === "enabled" ? "once a day" : "off" }
 }
 
 async function deployWorker(parameters: DeploymentParameters): Promise<string> {
@@ -672,7 +687,8 @@ async function main(): Promise<void> {
 		console.log("Nothing was written or created.")
 		return
 	}
-	const { workerName, accessEmails, householdMembers, customHostname, deploymentAdmission } = outcome.answers
+	const { workerName, accessEmails, householdMembers, customHostname, deploymentAdmission, releaseCheck } =
+		outcome.answers
 	const ingestionEmailAddress = commandLine.ingestionEmailAddress ?? saved.ingestionEmailAddress
 	let parameters: DeploymentParameters & { workerName: string } = {
 		...saved,
@@ -682,6 +698,7 @@ async function main(): Promise<void> {
 		customHostname,
 		ingestionEmailAddress,
 		deploymentAdmission,
+		releaseCheck: releaseCheck ?? saved.releaseCheck,
 	}
 	console.log(`Provisioning ${workerName} in ${account.name}`)
 	await performStep(
@@ -747,6 +764,14 @@ async function main(): Promise<void> {
 		)
 	}
 	if (householdMembers.length === 0) console.log("  Household members: none given (pass --household-member)")
+	if (releaseCheck === undefined) console.log("  Release check: unchanged (pass --release-check)")
+	else {
+		await performStep(
+			"Release check",
+			`Inspect the row with \`pnpm exec cf d1 query ${databaseIdentifier} --sql "SELECT * FROM release_monitoring"\`, ${RERUN}.`,
+			() => applyReleaseCheck(databaseIdentifier, releaseCheck),
+		)
+	}
 
 	const { workerHostname } = await performStep(
 		"Locked first deployment",
