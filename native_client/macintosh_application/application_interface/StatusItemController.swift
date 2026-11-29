@@ -4,9 +4,9 @@ import ApplicationPresentation
 import LibraryPresentation
 
 /// The menu bar item: the drawer glyph of the application's state, the upload animation, and a
-/// menu with the status line, one line for the uploads, Pause Uploads or Resume Uploads, what
-/// needs attention, the five newest documents with their senders, Open Schublade, Add Folder…,
-/// Check for Updates… when the application updates itself, Settings…, and Quit.
+/// menu with the status line, one line for the uploads that opens Uploads, Pause Uploads or Resume
+/// Uploads, what needs attention, the five newest documents with their senders, Open Schublade,
+/// Add Folder…, Check for Updates… when the application updates itself, Settings…, and Quit.
 public final class StatusItemController: NSObject, NSMenuDelegate {
 	private static let newestDocumentCount = 5
 	private static let frameInterval: TimeInterval = 0.11
@@ -25,7 +25,8 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 
 	var onOpenWindow: (() -> Void)?
 	var onOpenAction: ((AttentionAction) -> Void)?
-	var onOpenDocument: ((DocumentIdentifier) -> Void)?
+	/// Shows the window on a destination: Uploads, or a newest document in All Documents.
+	var onShow: ((NavigationDestination, DocumentIdentifier?) -> Void)?
 	var onAddFolder: (() -> Void)?
 	var onOpenSettings: (() -> Void)?
 	/// Set only when the application updates itself, which adds Check for Updates… to the menu.
@@ -145,7 +146,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 		menu.addItem(disabledItem(presentation.statusSentence, symbolName: presentation.statusSymbolName))
 		if let upload = presentation.uploadSentence {
 			let symbolName = presentation.uploadPauseCommand == .resume ? "pause.circle" : "arrow.up.circle"
-			menu.addItem(disabledItem(upload, symbolName: symbolName))
+			menu.addItem(actionItem(upload, symbolName: symbolName, #selector(openUploads)))
 		}
 		if let command = presentation.uploadPauseCommand {
 			menu.addItem(actionItem(command.title, symbolName: command.symbolName, #selector(controlUploads)))
@@ -242,6 +243,10 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 		onOpenWindow?()
 	}
 
+	@objc private func openUploads() {
+		onShow?(.uploads, nil)
+	}
+
 	@objc private func addFolder() {
 		onAddFolder?()
 	}
@@ -281,6 +286,6 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 		guard let identifier = sender.representedObject as? String else {
 			return
 		}
-		onOpenDocument?(DocumentIdentifier(value: identifier))
+		onShow?(.library(.allDocuments, title: nil), DocumentIdentifier(value: identifier))
 	}
 }

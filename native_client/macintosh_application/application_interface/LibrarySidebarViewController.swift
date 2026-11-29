@@ -81,7 +81,8 @@ final class LibrarySidebarViewController: NSViewController {
 	func render(_ presentation: SidebarPresentation, selectedDestination: NavigationDestination) {
 		self.selectedDestination = selectedDestination
 		currentStatusLine = presentation.statusLine
-		statusBarView.render(presentation.statusLine) { [weak self] in
+		let opensUploads = presentation.statusLineOpensUploads
+		statusBarView.render(presentation.statusLine, opensUploads: opensUploads) { [weak self] in
 			guard let self, let line = currentStatusLine else {
 				return
 			}

@@ -4,7 +4,7 @@ import Foundation
 
 /// The collector's pages as `InterfaceRenderer` draws them: a folder being surveyed, a folder
 /// awaiting its decision, a folder collecting with its latest uploads, a folder Schublade may not
-/// read, the library while the archive refuses the token, and Needs Attention.
+/// read, the library while the archive refuses the token, Needs Attention, and the Uploads page.
 enum CollectorScenes {
 	struct Scene {
 		let name: String
@@ -63,10 +63,10 @@ enum CollectorScenes {
 				),
 				facets: facetsWithFailures
 			),
-		]
+		] + [uploadsScene(fixtures)]
 	}
 
-	private static func scene(
+	static func scene(
 		_ name: String,
 		_ fixtures: RendererFixtures,
 		_ destination: NavigationDestination,

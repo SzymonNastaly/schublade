@@ -74,7 +74,7 @@ public extension StatusLinePresentation {
 
 	/// Every file awaiting its upload, counted only once each folder collects: before that, the
 	/// count holds the backlog a person has not decided on.
-	private static func awaitingCount(_ collector: CollectorStatus) -> UInt64 {
+	internal static func awaitingCount(_ collector: CollectorStatus) -> UInt64 {
 		let allCollecting = collector.folders.allSatisfy { folder in
 			if case .collecting = folder.admission {
 				return true

@@ -181,7 +181,7 @@ struct WindowContentAndSidebarTests {
 		#expect(categoryItems.map(\.title) == ["Invoice"])
 
 		let folderItems = try #require(sidebar.sections.first { $0.id == "folders" }?.items)
-		#expect(folderItems.map(\.title) == ["Dokumente", "Add Folder…"])
+		#expect(folderItems.map(\.title) == ["Uploads", "Dokumente", "Add Folder…"])
 	}
 
 	@Test func aFolderShowsOnlyWhatIsUnusualAboutIt() throws {
@@ -220,6 +220,7 @@ struct WindowContentAndSidebarTests {
 
 		let folderItems = try #require(sidebar.sections.first { $0.id == "folders" }?.items)
 		#expect(folderItems.map(\.accessory) == [
+			.none,
 			.none,
 			.inProgress(description: "Surveying"),
 			.attention(symbolName: "exclamationmark.circle.fill", description: "Awaits your decision"),

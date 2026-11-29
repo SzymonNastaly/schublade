@@ -3,12 +3,13 @@ import ApplicationBindings
 import ApplicationPresentation
 
 /// The pages that take the place of the list, the reader, and the inspector together: a folder,
-/// Needs Attention, an empty archive, and the notices for an archive the library cannot read.
+/// Needs Attention, Uploads, an empty archive, and the notices for an archive the library cannot read.
 final class WorkspacePageViewController: NSViewController {
 	private enum Page {
 		case notice
 		case folder
 		case attention
+		case uploads
 	}
 
 	private let container = WindowContainerViewController()
@@ -16,6 +17,7 @@ final class WorkspacePageViewController: NSViewController {
 	private let noticeView: EmptyStateView
 	private let folderPage: FolderPageViewController
 	private let attentionPage: NeedsAttentionViewController
+	private let uploadsPage: UploadsPageViewController
 	private var page: Page?
 
 	init(
@@ -23,7 +25,8 @@ final class WorkspacePageViewController: NSViewController {
 		renderMode: InterfaceRenderMode,
 		onNavigate: @escaping (NavigationDestination, DocumentIdentifier?) -> Void,
 		onAddFolder: @escaping () -> Void,
-		onReplaceToken: @escaping () -> Void
+		onReplaceToken: @escaping () -> Void,
+		onControlUploads: @escaping () -> Void
 	) {
 		noticeView = EmptyStateView { action in
 			switch action {
@@ -50,6 +53,11 @@ final class WorkspacePageViewController: NSViewController {
 				}
 			},
 			onShowFailedDocuments: { onNavigate(.library(.failed, title: nil), nil) }
+		)
+		uploadsPage = UploadsPageViewController(
+			commands: commands,
+			renderMode: renderMode,
+			onControlUploads: onControlUploads
 		)
 		super.init(nibName: nil, bundle: nil)
 	}
@@ -88,6 +96,9 @@ final class WorkspacePageViewController: NSViewController {
 				receipts: statuses.collector?.recentReceipts ?? [],
 				context: context
 			)
+		case .uploads:
+			show(.uploads)
+			uploadsPage.render(collector: statuses.collector, context: context)
 		}
 	}
 
@@ -111,6 +122,9 @@ final class WorkspacePageViewController: NSViewController {
 			container.display(folderPage)
 		case .attention:
 			container.display(attentionPage)
+		case .uploads:
+			container.display(uploadsPage)
+			uploadsPage.pageShown()
 		}
 	}
 }

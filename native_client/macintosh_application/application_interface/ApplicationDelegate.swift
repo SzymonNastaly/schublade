@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationBindings
 import ApplicationPresentation
 import os
 
@@ -98,6 +99,10 @@ public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 		controller.showMainWindow()
 	}
 
+	@objc func showUploadsWindow(_: Any?) {
+		controller.mainWindowController.show(.uploads, selecting: nil)
+	}
+
 	@objc private func systemDidWake(_: Notification) {
 		controller.systemResumed()
 	}
@@ -146,5 +151,18 @@ public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 			return false
 		}
 		return true
+	}
+}
+
+/// Window > Uploads applies while this Mac collects.
+extension ApplicationDelegate: NSMenuItemValidation {
+	public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+		guard menuItem.action == #selector(showUploadsWindow(_:)) else {
+			return true
+		}
+		guard case let .running(statuses) = controller.situation else {
+			return false
+		}
+		return statuses.collector != nil
 	}
 }

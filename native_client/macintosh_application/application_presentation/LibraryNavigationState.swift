@@ -48,7 +48,7 @@ public struct LibraryNavigationState: Equatable, Sendable {
 		switch destination {
 		case .library:
 			break
-		case .needsAttention, .folder:
+		case .needsAttention, .folder, .uploads:
 			destination = .library(.allDocuments, title: nil)
 			selectedDocument = nil
 		}

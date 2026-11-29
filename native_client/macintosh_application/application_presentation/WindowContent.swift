@@ -126,6 +126,8 @@ public enum WindowContent: Equatable, Sendable {
 				sidebar: sidebar,
 				navigation: navigation
 			)
+		case .uploads:
+			return pageWorkspace(title: "Uploads", detailMode: detailMode, sidebar: sidebar, navigation: navigation)
 		}
 	}
 
@@ -188,6 +190,8 @@ public enum WindowContent: Equatable, Sendable {
 			return .needsAttention(summary: summary)
 		case let .folder(folderIdentifier):
 			return .folder(folderIdentifier, name: folderTitle(folderIdentifier, statuses: statuses, context: context))
+		case .uploads:
+			return .uploads
 		}
 	}
 

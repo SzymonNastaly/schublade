@@ -24,7 +24,7 @@ final class SidebarStatusBarView: NSView {
 		fatalError("Interface Builder is not used")
 	}
 
-	func render(_ presentation: StatusLinePresentation, onPress: @escaping () -> Void) {
+	func render(_ presentation: StatusLinePresentation, opensUploads: Bool, onPress: @escaping () -> Void) {
 		onPressHandler = onPress
 		symbolView.image = NSImage(systemSymbolName: presentation.symbolName, accessibilityDescription: nil)
 		symbolView.contentTintColor = InterfacePalette.statusLineSymbol(presentation.tone)
@@ -33,6 +33,8 @@ final class SidebarStatusBarView: NSView {
 		button.isEnabled = presentation.allowsSynchronize || presentation.allowsTokenReplacement
 		button.toolTip = if presentation.allowsTokenReplacement {
 			"Replace Token…"
+		} else if opensUploads {
+			"Show Uploads"
 		} else if presentation.allowsSynchronize {
 			"Synchronize Now"
 		} else {

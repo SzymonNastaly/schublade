@@ -229,6 +229,11 @@ enum MainMenuBuilder {
 			action: #selector(ApplicationDelegate.showLibraryWindow(_:)),
 			keyEquivalent: "0"
 		)
+		menu.addItem(
+			withTitle: "Uploads",
+			action: #selector(ApplicationDelegate.showUploadsWindow(_:)),
+			keyEquivalent: ""
+		)
 		menu.addItem(.separator())
 		menu.addItem(
 			withTitle: "Bring All to Front",

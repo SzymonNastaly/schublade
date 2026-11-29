@@ -63,8 +63,8 @@ final class ApplicationController {
 		statusItem.onOpenAction = { [weak mainWindowController] action in
 			mainWindowController?.open(action)
 		}
-		statusItem.onOpenDocument = { [weak mainWindowController] document in
-			mainWindowController?.show(.library(.allDocuments, title: nil), selecting: document)
+		statusItem.onShow = { [weak mainWindowController] destination, document in
+			mainWindowController?.show(destination, selecting: document)
 		}
 		statusItem.onOpenSettings = { [weak self] in
 			self?.showSettings()

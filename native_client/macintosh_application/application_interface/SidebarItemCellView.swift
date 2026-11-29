@@ -123,7 +123,7 @@ final class SidebarItemCellView: NSTableCellView {
 			InterfacePalette.archive
 		case .destination(.needsAttention):
 			InterfacePalette.attention
-		case .destination(.folder):
+		case .destination(.folder), .destination(.uploads):
 			InterfacePalette.collector
 		case .addFolder:
 			.secondaryLabelColor

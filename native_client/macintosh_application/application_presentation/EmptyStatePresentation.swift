@@ -75,7 +75,7 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 				detail: message,
 				action: .replaceToken
 			)
-		case .documents, .needsAttention, .folder:
+		case .documents, .needsAttention, .folder, .uploads:
 			nil
 		}
 	}

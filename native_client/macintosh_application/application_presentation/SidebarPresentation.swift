@@ -8,10 +8,17 @@ public struct SidebarPresentation: Equatable, Sendable {
 
 	public let sections: [SidebarSectionPresentation]
 	public let statusLine: StatusLinePresentation
+	/// The line speaks of the uploads, so a click on it opens the Uploads page instead of synchronizing.
+	public let statusLineOpensUploads: Bool
 
-	public init(sections: [SidebarSectionPresentation], statusLine: StatusLinePresentation) {
+	public init(
+		sections: [SidebarSectionPresentation],
+		statusLine: StatusLinePresentation,
+		statusLineOpensUploads: Bool
+	) {
 		self.sections = sections
 		self.statusLine = statusLine
+		self.statusLineOpensUploads = statusLineOpensUploads
 	}
 
 	public static func resolve(
@@ -44,9 +51,15 @@ public struct SidebarPresentation: Equatable, Sendable {
 		if let folders = foldersSection(collector: statuses.collector, context: context) {
 			sections.append(folders)
 		}
+		let statusLine = StatusLinePresentation.resolve(statuses: statuses, context: context)
 		return SidebarPresentation(
 			sections: sections,
-			statusLine: StatusLinePresentation.resolve(statuses: statuses, context: context)
+			statusLine: statusLine,
+			statusLineOpensUploads: statusLine != StatusLinePresentation.resolve(
+				statuses: statuses,
+				context: context,
+				includesUploads: false
+			)
 		)
 	}
 
@@ -170,7 +183,15 @@ public struct SidebarPresentation: Equatable, Sendable {
 		guard let collector else {
 			return nil
 		}
-		var items = collector.folders.map { folderStatus in
+		let waiting = StatusLinePresentation.awaitingCount(collector)
+		let uploads = SidebarItemPresentation(
+			identifier: "uploads",
+			title: "Uploads",
+			symbolName: "arrow.up.circle",
+			accessory: waiting > 0 ? .count(DocumentFormatting.groupedNumber(waiting)) : .none,
+			kind: .destination(.uploads)
+		)
+		var items = [uploads] + collector.folders.map { folderStatus in
 			SidebarItemPresentation(
 				identifier: "folder.\(folderStatus.folder.identifier.value)",
 				title: context.folderName(folderStatus.folder.root),

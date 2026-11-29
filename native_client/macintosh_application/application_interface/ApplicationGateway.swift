@@ -142,6 +142,18 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 
+	func waitingUploads() async throws(ApplicationFault) -> [WaitingUpload] {
+		try await collectorQuery { collector in
+			try await collector.waitingUploads()
+		}
+	}
+
+	func arrangeUploads(_ arrangement: UploadArrangement, contents: [String]) async throws(ApplicationFault) {
+		try await collectorCommand(\ApplicationFault.self) { collector in
+			try await collector.arrangeUploads(arrangement: arrangement, contents: contents)
+		}
+	}
+
 	/// Reports whether a window currently shows the library.
 	func interfaceAttended(_ attended: Bool) {
 		core?.interfaceAttended(attended: attended)

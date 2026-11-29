@@ -9,4 +9,5 @@ public enum WorkspaceDetailMode: Equatable, Sendable {
 	case tokenCannotRead(message: String)
 	case needsAttention(summary: String)
 	case folder(FolderIdentifier, name: String)
+	case uploads
 }

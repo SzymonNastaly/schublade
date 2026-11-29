@@ -97,7 +97,8 @@ public final class LibraryWorkspaceViewController: NSSplitViewController {
 			renderMode: renderMode,
 			onNavigate: { target?.navigate(to: $0, selecting: $1) },
 			onAddFolder: { target?.enrollFolderAction(nil) },
-			onReplaceToken: { target?.onReplaceTokenRequested?() }
+			onReplaceToken: { target?.onReplaceTokenRequested?() },
+			onControlUploads: { target?.toggleUploadPauseAction(nil) }
 		)
 		super.init(nibName: nil, bundle: nil)
 		target = self
@@ -344,6 +345,8 @@ extension LibraryWorkspaceViewController {
 	func handleStatusLinePress(_ line: StatusLinePresentation) {
 		if line.allowsTokenReplacement {
 			onReplaceTokenRequested?()
+		} else if latestWorkspace?.sidebar.statusLineOpensUploads == true {
+			selectSidebarDestination(.uploads)
 		} else if line.allowsSynchronize {
 			queries.synchronize()
 		}
