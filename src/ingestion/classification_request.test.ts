@@ -26,6 +26,7 @@ test("the description request offers the recorded categories, then the standard 
 		"Bank Statement",
 		"Medical",
 		"Official Identification",
+		"Other",
 	])
 	expect(request.messages[0]?.content).toContain("return it exactly: Stadtwerke Talbrück GmbH")
 })

@@ -62,6 +62,8 @@ export const standardCategories: ReadonlyArray<{
 		definition: "a certificate or identity document issued by an authority, such as a registration certificate",
 		expectedFields: [],
 	},
+	// Without it, a paper in an archive of paperwork alone was filed as Medical.
+	{ name: "Other", definition: "a document that no other category fits", expectedFields: [] },
 ]
 
 /** The standard category that a category name denotes, if any. */
