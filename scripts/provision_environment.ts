@@ -683,8 +683,6 @@ async function main(): Promise<void> {
 		ingestionEmailAddress,
 		deploymentAdmission,
 	}
-	await attempt("Command line", USAGE, () => writeDeploymentParameters(parameters))
-
 	console.log(`Provisioning ${workerName} in ${account.name}`)
 	await performStep(
 		"Deployment admission",
@@ -697,6 +695,8 @@ async function main(): Promise<void> {
 			}
 		},
 	)
+	// Saved only once admitted, so a refused fresh clone asks its questions again on the next run.
+	await attempt("Command line", USAGE, () => writeDeploymentParameters(parameters))
 
 	const names = resourceNamesFor(workerName)
 	const { databaseIdentifier } = await performStep(
