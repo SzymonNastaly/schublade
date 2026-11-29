@@ -1,21 +1,22 @@
 /**
  * `pnpm run provision` creates or reuses the Cloudflare resources of one Schublade environment,
  * records the household members, and deploys the Worker behind Cloudflare Access. It writes the
- * identifiers to schublade.deploy.json, which cloudflare.config.ts reads. Every step converges, so
- * a rerun reports each resource as already present.
+ * answers and the identifiers to schublade.deploy.json, which cloudflare.config.ts reads. Every step
+ * converges, so a rerun reports each resource as already present.
  *
  *   pnpm run provision --worker-name schublade-staging --access-email person@example.com \
- *     --household-members test_fixtures/documents/expected_extraction.json \
+ *     --household-member "Mira Wiśniewska" --household-member "Jonas Becker" \
  *     --hostname staging.schublade.org --email-address documents@schublade.org
  *
- * A rerun without flags reuses the saved answers. --hostname moves the Worker from workers.dev to a
+ * Without flags in a terminal, a clone that names no Worker yet asks for the answers instead. A rerun
+ * without flags reuses the saved answers. Every refusal of the deployment, such as a modified working
+ * tree, comes before the first resource is created. --hostname moves the Worker from workers.dev to a
  * Workers custom domain in a zone on the account. --email-address enables Email Routing on the
  * address's zone, and the deployment then routes that address to the Worker. Enabling Email Routing
  * rewrites the zone's MX and SPF records, so it stops while the zone has MX records of its own,
  * unless --replace-mail-records allows replacing them. That flag is not saved.
  */
 import { createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { z } from "zod"
 import { parameterBindingValues, resourceNamesFor } from "../cloudflare.config.ts"
@@ -25,10 +26,16 @@ import { MODEL_CONTEXT_PROTOCOL_PATH } from "../src/model_context_protocol/autho
 import { findCloudflareResource, listCloudflareResources, queryCloudflare, runCloudflare } from "./command_execution.ts"
 import {
 	deploymentAdmissionSchema,
+	emailAddressSchema,
+	hostnameSchema,
+	householdMemberNameSchema,
 	readDeploymentParameters,
+	workerNameSchema,
 	workerNameToProvision,
 	writeDeploymentParameters,
 } from "./deployment_parameters.ts"
+import { describeVersionRecord } from "./deployment_record.ts"
+import { askProvisioningQuestions } from "./provisioning_questionnaire.ts"
 import {
 	ACCESS_SESSION_DURATION,
 	accessApplicationBody,
@@ -40,17 +47,24 @@ import {
 	tokenIngestionDestinations,
 	zoneNameCandidates,
 } from "./provisioning_requests.ts"
-import { applyPendingMigrations, deployWorkerVersion } from "./worker_version_deployment.ts"
+import {
+	CommandRefused,
+	admitDeployment,
+	applyPendingMigrations,
+	deployWorkerVersion,
+	describeLiveDeployment,
+} from "./worker_version_deployment.ts"
 import type { DeploymentParameters } from "./deployment_parameters.ts"
+import type { ProvisioningAnswers, QuestionnaireOutcome } from "./provisioning_questionnaire.ts"
 
 const MIGRATIONS_DIRECTORY = "drizzle"
 const USAGE =
-	"Usage: pnpm run provision [--worker-name <name>] [--access-email <address>]... [--household-members <file.json>] [--hostname <name>] [--email-address <address>] [--admit main-branch-commits|releases-only] [--replace-mail-records]"
+	"Usage: pnpm run provision [--worker-name <name>] [--access-email <address>]... [--household-member <name>]... [--hostname <name>] [--email-address <address>] [--admit main-branch-commits|releases-only] [--replace-mail-records]"
 const RERUN = "then run `pnpm run provision` again"
 
 const workersDevHostnamePattern = /https:\/\/([a-z0-9-]+\.[a-z0-9-]+\.workers\.dev)\b/
 
-type StepOutcome = "created" | "updated" | "applied" | "enabled" | "deployed" | "already present"
+type StepOutcome = "admitted" | "created" | "updated" | "applied" | "enabled" | "deployed" | "already present"
 
 interface StepReport {
 	outcome: StepOutcome
@@ -81,7 +95,7 @@ async function attempt<TResult>(
 	try {
 		return await action()
 	} catch (error) {
-		throw new StepFailure(step, remedy, error)
+		throw new StepFailure(step, error instanceof CommandRefused ? error.remedy : remedy, error)
 	}
 }
 
@@ -95,14 +109,13 @@ async function performStep<TReport extends StepReport>(
 	return report
 }
 
-function parseCommandLine(commandLine: Array<string>) {
+function parseCommandLine(commandArguments: Array<string>) {
 	const { values } = parseArgs({
-		// pnpm forwards a `--` separator to the script unchanged.
-		args: commandLine[0] === "--" ? commandLine.slice(1) : commandLine,
+		args: commandArguments,
 		options: {
 			"worker-name": { type: "string" },
 			"access-email": { type: "string", multiple: true },
-			"household-members": { type: "string" },
+			"household-member": { type: "string", multiple: true },
 			hostname: { type: "string" },
 			"email-address": { type: "string" },
 			admit: { type: "string" },
@@ -110,20 +123,57 @@ function parseCommandLine(commandLine: Array<string>) {
 		},
 	})
 	return {
-		workerName: values["worker-name"],
-		accessEmails: values["access-email"]?.map((address) => address.trim().toLowerCase()),
-		householdMembersFile: values["household-members"],
-		customHostname: z.hostname().optional().parse(values.hostname?.trim().toLowerCase()),
-		ingestionEmailAddress: z.email().optional().parse(values["email-address"]?.trim().toLowerCase()),
+		workerName: workerNameSchema.optional().parse(values["worker-name"]),
+		accessEmails: z.array(emailAddressSchema).optional().parse(values["access-email"]),
+		householdMembers: z.array(householdMemberNameSchema).optional().parse(values["household-member"]),
+		customHostname: hostnameSchema.optional().parse(values.hostname),
+		ingestionEmailAddress: emailAddressSchema.optional().parse(values["email-address"]),
 		deploymentAdmission: deploymentAdmissionSchema.optional().parse(values.admit?.replaceAll("-", "_")),
 		replaceMailRecords: values["replace-mail-records"],
 	}
 }
 
-const householdMembersDocumentSchema = z.object({ household_members: z.array(z.string().trim().min(1)).min(1) })
+type CommandLine = ReturnType<typeof parseCommandLine>
 
-function readHouseholdMemberNames(path: string): Array<string> {
-	return householdMembersDocumentSchema.parse(JSON.parse(readFileSync(path, "utf8"))).household_members
+function answersFromCommandLine(commandLine: CommandLine, saved: DeploymentParameters): ProvisioningAnswers {
+	const workerNaming = workerNameToProvision(commandLine.workerName, saved.workerName)
+	if (workerNaming.kind === "refused") {
+		throw new StepFailure(
+			"Command line",
+			"Run `pnpm run provision` without --worker-name to provision this clone's environment again.",
+			workerNaming.reason,
+		)
+	}
+	const [firstEmail, ...otherEmails] = commandLine.accessEmails ?? saved.accessEmails ?? []
+	if (firstEmail === undefined) {
+		throw new StepFailure(
+			"Command line",
+			`Pass --access-email once for every person who may sign in. ${USAGE}`,
+			"No access email address was given, and schublade.deploy.json saves none.",
+		)
+	}
+	return {
+		workerName: workerNaming.workerName,
+		accessEmails: [firstEmail, ...otherEmails],
+		householdMembers: commandLine.householdMembers ?? saved.householdMembers ?? [],
+		customHostname: commandLine.customHostname ?? saved.customHostname,
+		deploymentAdmission: commandLine.deploymentAdmission ?? saved.deploymentAdmission ?? "main_branch_commits",
+	}
+}
+
+async function obtainAnswers(
+	commandArguments: Array<string>,
+	commandLine: CommandLine,
+	saved: DeploymentParameters,
+): Promise<QuestionnaireOutcome> {
+	const freshClone = saved.workerName === undefined
+	const inTerminal = process.stdin.isTTY && process.stdout.isTTY
+	if (commandArguments.length === 0 && freshClone && inTerminal) {
+		return attempt("Questions", `Answer every question, or pass the answers as flags. ${USAGE}`, () =>
+			askProvisioningQuestions(process.stdin, process.stdout),
+		)
+	}
+	return { kind: "confirmed", answers: answersFromCommandLine(commandLine, saved) }
 }
 
 // Derived from the display name, so a rerun finds the member it recorded before instead of adding a duplicate.
@@ -604,43 +654,11 @@ async function ensureAccessDeployment(parameters: DeploymentParameters & { worke
 }
 
 async function main(): Promise<void> {
-	const commandLine = await attempt("Command line", USAGE, () => parseCommandLine(process.argv.slice(2)))
+	const commandArguments = process.argv.slice(2)
+	// pnpm forwards a `--` separator to the script unchanged.
+	if (commandArguments[0] === "--") commandArguments.shift()
+	const commandLine = await attempt("Command line", USAGE, () => parseCommandLine(commandArguments))
 	const saved = readDeploymentParameters()
-	const workerNaming = workerNameToProvision(commandLine.workerName, saved.workerName)
-	if (workerNaming.kind === "refused") {
-		throw new StepFailure(
-			"Command line",
-			"Run `pnpm run provision` without --worker-name to provision this clone's environment again.",
-			workerNaming.reason,
-		)
-	}
-	const { workerName } = workerNaming
-	let parameters: DeploymentParameters & { workerName: string } = {
-		...saved,
-		workerName,
-		accessEmails: commandLine.accessEmails ?? saved.accessEmails,
-		householdMembersFile: commandLine.householdMembersFile ?? saved.householdMembersFile,
-		customHostname: commandLine.customHostname ?? saved.customHostname,
-		ingestionEmailAddress: commandLine.ingestionEmailAddress ?? saved.ingestionEmailAddress,
-		deploymentAdmission: commandLine.deploymentAdmission ?? saved.deploymentAdmission,
-	}
-	const { accessEmails, householdMembersFile, customHostname, ingestionEmailAddress } = parameters
-	if (accessEmails === undefined) {
-		throw new StepFailure(
-			"Command line",
-			`Pass --access-email once for every person who may sign in. ${USAGE}`,
-			"No access email address was given, and schublade.deploy.json saves none.",
-		)
-	}
-	const householdMemberNames =
-		householdMembersFile === undefined
-			? []
-			: await attempt(
-					`Household members file ${householdMembersFile}`,
-					"Pass --household-members a JSON file whose `household_members` array lists display names, such as test_fixtures/documents/expected_extraction.json.",
-					() => readHouseholdMemberNames(householdMembersFile),
-				)
-	await attempt("Command line", USAGE, () => writeDeploymentParameters(parameters))
 
 	const account = await attempt(
 		"Cloudflare account",
@@ -648,7 +666,37 @@ async function main(): Promise<void> {
 		resolveAccount,
 	)
 	process.env.CLOUDFLARE_ACCOUNT_ID = account.id
+
+	const outcome = await obtainAnswers(commandArguments, commandLine, saved)
+	if (outcome.kind === "declined") {
+		console.log("Nothing was written or created.")
+		return
+	}
+	const { workerName, accessEmails, householdMembers, customHostname, deploymentAdmission } = outcome.answers
+	const ingestionEmailAddress = commandLine.ingestionEmailAddress ?? saved.ingestionEmailAddress
+	let parameters: DeploymentParameters & { workerName: string } = {
+		...saved,
+		workerName,
+		accessEmails,
+		householdMembers: householdMembers.length === 0 ? undefined : householdMembers,
+		customHostname,
+		ingestionEmailAddress,
+		deploymentAdmission,
+	}
+	await attempt("Command line", USAGE, () => writeDeploymentParameters(parameters))
+
 	console.log(`Provisioning ${workerName} in ${account.name}`)
+	await performStep(
+		"Deployment admission",
+		`Confirm that \`git status\` and \`pnpm exec cf workers deployments list --worker ${workerName}\` succeed, ${RERUN}.`,
+		async () => {
+			const { plan, admission } = await admitDeployment({ workerName, deploymentAdmission })
+			return {
+				outcome: "admitted",
+				detail: `${describeVersionRecord(plan.record)} under ${admission}; live version ${describeLiveDeployment(plan.replaces)}`,
+			}
+		},
+	)
 
 	const names = resourceNamesFor(workerName)
 	const { databaseIdentifier } = await performStep(
@@ -691,14 +739,14 @@ async function main(): Promise<void> {
 		`List the pending migrations with \`pnpm exec cf d1 migrations list ${databaseIdentifier} --dir ${MIGRATIONS_DIRECTORY}\`. Fix a failing migration with a new one from \`pnpm database:generate\`, never by editing an applied one, ${RERUN}.`,
 		() => applyMigrations(databaseIdentifier),
 	)
-	for (const displayName of householdMemberNames) {
+	for (const displayName of householdMembers) {
 		await performStep(
 			`Household member ${displayName}`,
 			`Inspect the table with \`pnpm exec cf d1 query ${databaseIdentifier} --sql "SELECT * FROM household_members"\`, ${RERUN}.`,
 			() => ensureHouseholdMember(databaseIdentifier, displayName),
 		)
 	}
-	if (householdMembersFile === undefined) console.log("  Household members: none given (pass --household-members)")
+	if (householdMembers.length === 0) console.log("  Household members: none given (pass --household-member)")
 
 	const { workerHostname } = await performStep(
 		"Locked first deployment",

@@ -14,14 +14,22 @@ export const deploymentAdmissionSchema = z.enum(["main_branch_commits", "release
 
 export type DeploymentAdmission = z.infer<typeof deploymentAdmissionSchema>
 
+export const DEFAULT_WORKER_NAME = "schublade"
+
+export const workerNameSchema = z
+	.string()
+	.trim()
+	.regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, "Use lowercase letters, digits, and inner hyphens")
+export const emailAddressSchema = z.string().trim().toLowerCase().pipe(z.email())
+export const hostnameSchema = z.string().trim().toLowerCase().pipe(z.hostname())
+export const householdMemberNameSchema = z.string().trim().min(1)
+
 const deploymentParametersSchema = z.strictObject({
-	workerName: z
-		.string()
-		.regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, "use lowercase letters, digits, and inner hyphens")
-		.optional(),
+	workerName: workerNameSchema.optional(),
 	deploymentAdmission: deploymentAdmissionSchema.optional(),
-	accessEmails: z.array(z.email()).min(1).optional(),
-	householdMembersFile: z.string().min(1).optional(),
+	accessEmails: z.array(emailAddressSchema).min(1).optional(),
+	// Inserted into D1 on every run of `pnpm run provision`, which never changes a member that exists.
+	householdMembers: z.array(householdMemberNameSchema).min(1).optional(),
 	databaseIdentifier: z.uuid().optional(),
 	documentStorageBucketName: z.string().min(1).optional(),
 	searchInstanceName: z.string().min(1).optional(),
@@ -71,8 +79,20 @@ function readJsonFile(path: string): unknown {
 	return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {}
 }
 
+// Files written before the household names were saved name the JSON file those names came from.
+// D1 holds its members already, so the key is dropped and the next write omits it.
+const LEGACY_PARAMETER_KEY = "householdMembersFile"
+
+export function parseDeploymentParameters(document: unknown): DeploymentParameters {
+	const current =
+		typeof document === "object" && document !== null
+			? Object.fromEntries(Object.entries(document).filter(([key]) => key !== LEGACY_PARAMETER_KEY))
+			: document
+	return deploymentParametersSchema.parse(current)
+}
+
 export function readDeploymentParameters(): DeploymentParameters {
-	return deploymentParametersSchema.parse(readJsonFile(DEPLOYMENT_PARAMETERS_FILE))
+	return parseDeploymentParameters(readJsonFile(DEPLOYMENT_PARAMETERS_FILE))
 }
 
 export function writeDeploymentParameters(parameters: DeploymentParameters): void {
@@ -107,7 +127,7 @@ export function workerNameToProvision(
 	requested: string | undefined,
 	saved: string | undefined,
 ): { kind: "named"; workerName: string } | { kind: "refused"; reason: string } {
-	if (saved === undefined) return { kind: "named", workerName: requested ?? "schublade" }
+	if (saved === undefined) return { kind: "named", workerName: requested ?? DEFAULT_WORKER_NAME }
 	if (requested === undefined || requested === saved) return { kind: "named", workerName: saved }
 	return {
 		kind: "refused",

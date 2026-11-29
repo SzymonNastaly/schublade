@@ -28,6 +28,7 @@ import type {
 	RelationToHead,
 	RepositoryState,
 } from "./deployment_admission.ts"
+import type { DeploymentAdmission } from "./deployment_parameters.ts"
 import type { CommitIdentifier } from "./deployment_record.ts"
 
 const MIGRATIONS_DIRECTORY = "drizzle"
@@ -151,11 +152,32 @@ export async function applyPendingMigrations(
 	return { pending: pending.length }
 }
 
-function describeLiveDeployment(live: LiveDeployment): string {
+export function describeLiveDeployment(live: LiveDeployment): string {
 	if (live.kind === "absent") return "none"
 	return live.versions
 		.map((version) => (version.kind === "recorded" ? describeVersionRecord(version.record) : "an unrecorded version"))
 		.join(" and ")
+}
+
+export interface AdmittedDeployment {
+	plan: DeploymentPlan
+	admission: DeploymentAdmission
+}
+
+export async function admitDeployment(target: {
+	workerName: string
+	deploymentAdmission: DeploymentAdmission
+}): Promise<AdmittedDeployment> {
+	const { workerName, deploymentAdmission } = target
+	const repository = await readRepositoryState()
+	const facts: AdmissionFacts =
+		deploymentAdmission === "releases_only"
+			? { admission: "releases_only", origin: await readOriginState() }
+			: { admission: "main_branch_commits" }
+	const live = await readLiveDeployment(workerName, repository.headCommit)
+	const decision = decideDeployment({ workerName, facts, repository, live })
+	if (decision.kind === "refused") throw new CommandRefused(describeDeploymentRefusal(decision.refusal))
+	return { plan: decision.plan, admission: deploymentAdmission }
 }
 
 export interface DeploymentReport {
@@ -173,18 +195,13 @@ export async function deployWorkerVersion(options: {
 	const hostname = parameters.customHostname ?? parameters.workerHostname
 	console.log(`Deploying ${workerName}${hostname === undefined ? "" : ` (${hostname})`}`)
 
-	const repository = await readRepositoryState()
-	const facts: AdmissionFacts =
-		parameters.deploymentAdmission === "releases_only"
-			? { admission: "releases_only", origin: await readOriginState() }
-			: { admission: "main_branch_commits" }
-	const live = await readLiveDeployment(workerName, repository.headCommit)
-	const decision = decideDeployment({ workerName, facts, repository, live })
-	if (decision.kind === "refused") throw new CommandRefused(describeDeploymentRefusal(decision.refusal))
-	const { plan } = decision
+	const { plan, admission } = await admitDeployment({
+		workerName,
+		deploymentAdmission: parameters.deploymentAdmission ?? "main_branch_commits",
+	})
 	const { tag, message } = composeVersionAnnotations(plan.record)
-	console.log(`  Commit: ${describeVersionRecord(plan.record)}, admitted (${facts.admission})`)
-	console.log(`  Live version: ${describeLiveDeployment(live)}`)
+	console.log(`  Commit: ${describeVersionRecord(plan.record)}, admitted (${admission})`)
+	console.log(`  Live version: ${describeLiveDeployment(plan.replaces)}`)
 
 	if (options.dryRun) {
 		const { pending } = await applyPendingMigrations(databaseIdentifier, { dryRun: true })

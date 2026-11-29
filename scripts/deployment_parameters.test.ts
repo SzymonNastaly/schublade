@@ -1,10 +1,24 @@
 import { expect, test } from "vitest"
-import { parseDevelopmentParameters, requireProvisioned, workerNameToProvision } from "./deployment_parameters"
+import {
+	parseDeploymentParameters,
+	parseDevelopmentParameters,
+	requireProvisioned,
+	workerNameToProvision,
+} from "./deployment_parameters"
 
 test("requireProvisioned refuses parameters without the resource identifiers and names each one", () => {
 	expect(() => requireProvisioned({ workerName: "schublade-staging", documentStorageBucketName: "documents" })).toThrow(
 		"schublade.deploy.json does not name databaseIdentifier, searchInstanceName, authorizationStateNamespaceIdentifier. Run `pnpm run provision` before building or deploying.",
 	)
+})
+
+test("parseDeploymentParameters drops the household members file an earlier provisioning saved", () => {
+	expect(
+		parseDeploymentParameters({
+			workerName: "schublade-staging",
+			householdMembersFile: "test_fixtures/documents/expected_extraction.json",
+		}),
+	).toEqual({ workerName: "schublade-staging" })
 })
 
 test("parseDevelopmentParameters accepts what a local mode reads and refuses a deployed environment's identifiers", () => {

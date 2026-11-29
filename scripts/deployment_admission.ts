@@ -116,7 +116,8 @@ export function describeDeploymentRefusal(refusal: DeploymentRefusal): { message
 		case "working_tree_modified":
 			return {
 				message: `The working tree differs from its commit (${refusal.paths.join(", ")}).`,
-				remedy: "Commit or remove the changes, so that the Worker version names a commit that holds exactly what runs.",
+				remedy:
+					"Commit or remove the changes, so that the Worker version names a commit that holds exactly what runs. Keep files of your own, such as a list of names, outside the checkout.",
 			}
 		case "commit_not_on_main_branch":
 			return {
