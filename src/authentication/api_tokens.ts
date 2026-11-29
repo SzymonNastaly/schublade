@@ -14,16 +14,15 @@ const bearerPattern = /^Bearer +(\S+)$/i
 const LAST_USE_RECORDING_INTERVAL_MILLISECONDS = 60 * 60 * 1000
 
 /**
- * A member issues a token that only adds documents, or one that also reads the archive. No route
- * for a token needs a level above read.
+ * The levels a token holds. Settings issues app tokens, which read and add documents, because the
+ * Mac and iPhone apps are what connect to an archive now. A token that only adds documents, issued
+ * for a scanner or a script before, keeps working at its level. No route needs a level above read.
  */
-const issuableLevels = ["ingest", "read"] as const satisfies ReadonlyArray<PermissionLevel>
+type TokenLevel = Extract<PermissionLevel, "ingest" | "read">
 
-export type IssuableLevel = (typeof issuableLevels)[number]
-
+/** What a member types to issue an app token: only its description. */
 export const apiTokenIssuanceSchema = z.strictObject({
 	description: z.string().trim().min(1).max(200),
-	level: z.enum(issuableLevels),
 })
 
 export interface ApiTokenListing {
@@ -49,7 +48,7 @@ async function digestToken(token: string): Promise<string> {
 /** Stores only the digest, so the returned token is the one and only time the caller sees it. */
 export async function issueApiToken(
 	database: ArchiveDatabase,
-	issuance: z.infer<typeof apiTokenIssuanceSchema>,
+	issuance: z.infer<typeof apiTokenIssuanceSchema> & { level: TokenLevel },
 ): Promise<{ token: string; listing: ApiTokenListing }> {
 	const token = TOKEN_PREFIX + encodeBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_RANDOM_BYTES)))
 	const [record] = await database

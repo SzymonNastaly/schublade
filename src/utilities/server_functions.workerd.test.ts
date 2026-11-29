@@ -21,6 +21,7 @@ const compiled = <TBuilder extends object>(builder: TBuilder): TBuilder =>
 	})
 vi.spyOn(reactStart, "createServerFn").mockImplementation((...parameters) => compiled(createServerFn(...parameters)))
 const {
+	issueApiTokenRecord,
 	listAuthorizedClientRecords,
 	retrieveDocument,
 	retrieveDocumentStatuses,
@@ -130,4 +131,18 @@ test("each server function of the failed documents and the document page refuses
 		listAuthorizedClientRecords: { below: "This action requires the administer permission", at: [] },
 		revokeAuthorizedClientRecord: { below: "This action requires the administer permission", at: undefined },
 	})
+})
+
+test("Settings issues an app token, which reads and adds documents, and nothing that only adds", async () => {
+	await reset()
+	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
+	const member: Caller = { kind: "member_session" }
+
+	const issued = (await call(issueApiTokenRecord, member, { description: "Schublade on Jonas's Mac" })) as {
+		listing: { description: string; level: PermissionLevel }
+	}
+	const refused = await call(issueApiTokenRecord, member, { description: "Network scanner", level: "ingest" })
+
+	expect(issued.listing).toMatchObject({ description: "Schublade on Jonas's Mac", level: "read" })
+	expect(refused).toContain("Unrecognized key")
 })

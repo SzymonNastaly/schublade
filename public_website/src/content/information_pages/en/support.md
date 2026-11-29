@@ -13,19 +13,14 @@ The apps work with a Schublade archive that you run yourself. You deploy the arc
 ## How do I connect the iPhone app?
 
 1. Open your archive in the browser and go to **Settings**.
-2. Under **API tokens**, choose **Schublade app: reads and adds documents** and issue the token. The archive shows the token only once, so copy it now.
+2. Under **API tokens**, describe the device, such as "Schublade on my iPhone", and choose **Issue app token**. The archive shows the token only once, so copy it now.
 3. Open Schublade on your iPhone. On **Connect Your Archive**, enter your archive's address and paste the token.
 
 The app checks the token with your archive before it stores it. It then copies your archive's records to the phone, so the library opens and searches without a connection.
 
 ## Which token do I need?
 
-The archive issues two kinds of token.
-
-- **Adds documents.** For a scanner, a script, a Shortcut, or the folder collector on a Mac. It can send documents, but it cannot read a title, a text, or an original from your archive.
-- **Reads and adds documents.** For the Schublade app. It sends documents and also reads your archive, which the app needs to show your library.
-
-Settings starts with the first kind, so that reading is never the default. Revoke a token in Settings when you no longer need it. If the archive refuses the app's token, issue a new one and enter it under **Settings**, **Replace Token** in the app.
+The archive issues one kind of token, the app token. The app sends documents with it and reads your archive, which it needs to show your library. Issue one for each device, so you can revoke the token of a device you no longer use. A token that only adds documents, issued for a scanner or a script before, keeps working. If the archive refuses the app's token, issue a new one and enter it under **Settings**, **Replace Token** in the app.
 
 ## How do I scan without opening the app?
 

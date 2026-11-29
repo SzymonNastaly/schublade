@@ -13,19 +13,14 @@ Die Apps arbeiten mit einem Schublade-Archiv, das du selbst betreibst. Du richte
 ## Wie verbinde ich die iPhone-App?
 
 1. Öffne dein Archiv im Browser und geh zu **Settings**.
-2. Wähl unter **API tokens** den Eintrag **Schublade app: reads and adds documents** und stell das Token aus. Das Archiv zeigt das Token nur einmal, also kopier es gleich.
+2. Beschreib unter **API tokens** das Gerät, etwa „Schublade auf meinem iPhone“, und wähl **Issue app token**. Das Archiv zeigt das Token nur einmal, also kopier es gleich.
 3. Öffne Schublade auf deinem iPhone. Gib unter **Connect Your Archive** die Adresse deines Archivs ein und füge das Token ein.
 
 Die App prüft das Token bei deinem Archiv, bevor sie es speichert. Danach kopiert sie die Einträge deines Archivs aufs Telefon. So öffnet und durchsucht sie deine Bibliothek auch ohne Verbindung.
 
 ## Welches Token brauche ich?
 
-Das Archiv stellt zwei Arten von Token aus.
-
-- **Adds documents.** Für einen Scanner, ein Skript, einen Kurzbefehl oder den Ordner-Sammler auf dem Mac. Damit lassen sich Dokumente senden, aber weder Titel noch Text noch Originale aus deinem Archiv lesen.
-- **Reads and adds documents.** Für die Schublade-App. Damit lassen sich Dokumente senden und dein Archiv lesen. Das braucht die App, um deine Bibliothek zu zeigen.
-
-Die Einstellungen beginnen mit der ersten Art, damit Lesen nie die Voreinstellung ist. Widerrufe ein Token in den Einstellungen, wenn du es nicht mehr brauchst. Lehnt das Archiv das Token der App ab, stell ein neues aus und trag es in der App unter **Settings**, **Replace Token** ein.
+Das Archiv stellt eine Art von Token aus, das App-Token. Die App sendet damit Dokumente und liest dein Archiv, das braucht sie, um deine Bibliothek zu zeigen. Stell für jedes Gerät ein eigenes aus, dann kannst du das Token eines Geräts widerrufen, das du nicht mehr nutzt. Ein Token, das nur Dokumente hinzufügt und früher für einen Scanner oder ein Skript ausgestellt wurde, funktioniert weiter. Lehnt das Archiv das Token der App ab, stell ein neues aus und trag es in der App unter **Settings**, **Replace Token** ein.
 
 ## Wie scanne ich, ohne die App zu öffnen?
 
