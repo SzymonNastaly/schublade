@@ -12,5 +12,7 @@ public protocol LibraryQueries {
 	func original(_ document: DocumentIdentifier) async throws(RepresentationRefusal) -> LocalFile
 	func thumbnail(_ document: DocumentIdentifier) async throws(RepresentationRefusal) -> LocalFile?
 	func extractedText(_ document: DocumentIdentifier) async throws(RepresentationRefusal) -> String
+	/// Deletes a document from the archive; one the archive no longer holds counts as deleted.
+	func deleteDocument(_ document: DocumentIdentifier) async throws(DeletionRefusal)
 	func synchronize()
 }

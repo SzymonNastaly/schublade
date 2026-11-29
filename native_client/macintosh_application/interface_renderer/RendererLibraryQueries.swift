@@ -93,6 +93,8 @@ final class RendererLibraryQueries: LibraryQueries {
 		return text
 	}
 
+	func deleteDocument(_: DocumentIdentifier) async throws(DeletionRefusal) {}
+
 	func synchronize() {}
 
 	/// The number of documents the scene's listing shows, for the painted subtitle.

@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationBindings
 import ApplicationPresentation
 
@@ -23,12 +24,33 @@ extension MainWindowController {
 		updateNavigation { $0.search(text) }
 	}
 
+	/// The toolbar's Back, which a sender's documents show, leaves for All Documents when no earlier
+	/// place is left.
 	func navigateBack() {
 		updateNavigation { navigation in
-			navigation.destination = navigation.previousDestination ?? .library(.allDocuments, title: nil)
-			navigation.previousDestination = nil
-			navigation.selectedDocument = nil
+			if !navigation.step(.backward, admitting: destinationIsReachable) {
+				navigation.visit(.library(.allDocuments, title: nil))
+			}
 		}
+	}
+
+	@objc func goBackAction(_: Any?) {
+		updateNavigation { $0.step(.backward, admitting: destinationIsReachable) }
+	}
+
+	@objc func goForwardAction(_: Any?) {
+		updateNavigation { $0.step(.forward, admitting: destinationIsReachable) }
+	}
+
+	func offersHistoryStep(_ direction: NavigationHistory.Direction) -> Bool {
+		workspaceController != nil && navigation.history.offersStep(direction, admitting: destinationIsReachable)
+	}
+
+	private func destinationIsReachable(_ destination: NavigationDestination) -> Bool {
+		guard case let .running(statuses) = latestSituation else {
+			return false
+		}
+		return destination.isReachable(in: statuses)
 	}
 
 	func rememberPlace() {

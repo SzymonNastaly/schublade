@@ -32,7 +32,7 @@ public final class LibraryWorkspaceViewController: NSSplitViewController {
 	let inspectorController: DocumentInspectorViewController
 
 	private(set) var onNavigationChange: NavigationChange?
-	private var onReplaceTokenRequested: (() -> Void)?
+	private(set) var onReplaceTokenRequested: (() -> Void)?
 	private(set) var onFocusSearchRequested: (() -> Void)?
 	private(set) var latestNavigation = LibraryNavigationState()
 	private(set) var latestStatuses = ApplicationStatuses()
@@ -335,11 +335,7 @@ extension LibraryWorkspaceViewController {
 	}
 
 	func searchAllDocuments() {
-		onNavigationChange? { navigation in
-			navigation.previousDestination = nil
-			navigation.destination = .library(.allDocuments, title: nil)
-			navigation.selectedDocument = nil
-		}
+		onNavigationChange? { $0.visit(.library(.allDocuments, title: nil)) }
 	}
 
 	func handleStatusLinePress(_ line: StatusLinePresentation) {

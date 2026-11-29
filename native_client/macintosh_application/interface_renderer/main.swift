@@ -43,3 +43,4 @@ let fixtures = RendererFixtures(fixturesDirectory: fixturesURL, temporaryDirecto
 let renderer = ScreenRenderer(outputDirectory: outputURL, fixtures: fixtures)
 try await renderer.renderAllScreens()
 try await StatusItemRenderer(outputDirectory: outputURL, fixtures: fixtures).renderAll()
+try MenuBarRenderer(outputDirectory: outputURL, fixtures: fixtures).renderAll()

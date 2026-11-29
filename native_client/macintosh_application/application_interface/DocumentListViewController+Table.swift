@@ -97,6 +97,15 @@ extension DocumentListViewController: NSTableViewDataSource, NSTableViewDelegate
 		return provider
 	}
 
+	/// Typing a title's first letters selects its document, as a Finder list does. Headings take no
+	/// part.
+	func tableView(_: NSTableView, typeSelectStringFor _: NSTableColumn?, row: Int) -> String? {
+		guard case let .document(documentRow)? = model.row(at: row) else {
+			return nil
+		}
+		return documentRow.title
+	}
+
 	func tableViewSelectionDidChange(_: Notification) {
 		if !isApplyingTableUpdates {
 			onSelectionChanged(selectedDocumentIdentifier())

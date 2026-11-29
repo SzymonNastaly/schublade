@@ -43,9 +43,13 @@ public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 	}
 
 	public func applicationDidFinishLaunching(_: Notification) {
-		MainMenuBuilder.installMainMenu(offersUpdates: softwareUpdate != nil) { [weak self] in
-			self?.controller.mainWindowController.workspaceController?.shareableItems() ?? []
-		}
+		MainMenuBuilder.installMainMenu(
+			offersUpdates: softwareUpdate != nil,
+			shareableItems: { [weak self] in
+				self?.controller.mainWindowController.workspaceController?.shareableItems() ?? []
+			},
+			folderPlaces: { [weak self] in self?.goPlaces.folders ?? [] }
+		)
 		if let softwareUpdate {
 			controller.statusItem.onCheckForUpdates = { softwareUpdate.checkForUpdates() }
 		}
@@ -99,10 +103,6 @@ public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 		controller.showMainWindow()
 	}
 
-	@objc func showUploadsWindow(_: Any?) {
-		controller.mainWindowController.show(.uploads, selecting: nil)
-	}
-
 	@objc private func systemDidWake(_: Notification) {
 		controller.systemResumed()
 	}
@@ -151,18 +151,5 @@ public final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 			return false
 		}
 		return true
-	}
-}
-
-/// Window > Uploads applies while this Mac collects.
-extension ApplicationDelegate: NSMenuItemValidation {
-	public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-		guard menuItem.action == #selector(showUploadsWindow(_:)) else {
-			return true
-		}
-		guard case let .running(statuses) = controller.situation else {
-			return false
-		}
-		return statuses.collector != nil
 	}
 }

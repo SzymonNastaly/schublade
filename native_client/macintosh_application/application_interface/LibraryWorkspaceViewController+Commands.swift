@@ -13,8 +13,10 @@ extension LibraryWorkspaceViewController: NSMenuItemValidation {
 		     #selector(toggleQuickLookAction(_:)),
 		     #selector(exportSelectedDocument(_:)):
 			return allowsDocuments && hasSelection
-		case #selector(openSelectedDocumentInBrowser(_:)):
-			return allowsDocuments && detailLoader.detail.flatMap { URL(string: $0.archivePage) } != nil
+		case #selector(openSelectedDocumentInBrowser(_:)), #selector(copyArchiveLinkAction(_:)):
+			return allowsDocuments && selectedArchivePage != nil
+		case #selector(deleteSelectedDocumentAction(_:)):
+			return offersDocumentDeletion
 		case #selector(toggleInspector(_:)):
 			return allowsDocuments && super.validateUserInterfaceItem(menuItem)
 		case #selector(toggleSidebar(_:)):
@@ -109,10 +111,26 @@ extension LibraryWorkspaceViewController {
 	}
 
 	@objc func openSelectedDocumentInBrowser(_: Any?) {
-		guard let urlText = detailLoader.detail?.archivePage, let url = URL(string: urlText) else {
+		if let page = selectedArchivePage {
+			NSWorkspace.shared.open(page)
+		}
+	}
+
+	/// Puts the address of the document's page in the archive on the pasteboard, as a link and as text.
+	@objc func copyArchiveLinkAction(_: Any?) {
+		guard let page = selectedArchivePage else {
 			return
 		}
-		NSWorkspace.shared.open(url)
+		let pasteboard = NSPasteboard.general
+		pasteboard.declareTypes([.URL, .string], owner: nil)
+		pasteboard.setString(page.absoluteString, forType: .URL)
+		pasteboard.setString(page.absoluteString, forType: .string)
+	}
+
+	/// The archive's page of the selected document, once its detail has loaded.
+	var selectedArchivePage: URL? {
+		detailLoader.detail
+			.flatMap { $0.document == latestNavigation.selectedDocument ? URL(string: $0.archivePage) : nil }
 	}
 
 	@objc func exportSelectedDocument(_: Any?) {
@@ -124,7 +142,7 @@ extension LibraryWorkspaceViewController {
 
 	@objc func enrollFolderAction(_: Any?) {
 		actions.presentAddFolderPanel(in: view.window) { [weak self] folder in
-			self?.onNavigationChange? { $0.destination = .folder(folder.identifier) }
+			self?.onNavigationChange? { $0.visit(.folder(folder.identifier)) }
 		}
 	}
 
@@ -151,15 +169,7 @@ extension LibraryWorkspaceViewController {
 	}
 
 	func navigateToScope(_ scope: NamedScope) {
-		onNavigationChange? { navigation in
-			navigation.previousDestination = if case .sender = scope.scope {
-				navigation.destination
-			} else {
-				nil
-			}
-			navigation.destination = .library(scope.scope, title: scope.name)
-			navigation.selectedDocument = nil
-		}
+		onNavigationChange? { $0.visit(.library(scope.scope, title: scope.name)) }
 	}
 
 	/// A command of a row's context menu. The row need not be the selected one, so the commands that

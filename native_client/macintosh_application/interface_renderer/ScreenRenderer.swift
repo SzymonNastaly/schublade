@@ -33,6 +33,7 @@ final class ScreenRenderer {
 		try await renderExtractedTextScreens()
 		try await renderReaderAndInspectorScreens()
 		try await renderLibraryStatusScreens()
+		try await renderDeletionScenes()
 		for scene in CollectorScenes.all(fixtures: fixtures) {
 			try await renderWorkspaceScene(
 				name: scene.name,

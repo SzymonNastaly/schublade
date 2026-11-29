@@ -31,18 +31,12 @@ extension LibraryWorkspaceViewController {
 	/// Moves to a destination from a page, such as a folder's upload or Show Failed Documents.
 	func navigate(to destination: NavigationDestination, selecting document: DocumentIdentifier?) {
 		onNavigationChange? { navigation in
-			navigation.previousDestination = nil
-			navigation.destination = destination
+			navigation.visit(destination, selecting: document)
 			navigation.searchText = ""
-			navigation.selectedDocument = document
 		}
 	}
 
 	func selectSidebarDestination(_ destination: NavigationDestination) {
-		onNavigationChange? { navigation in
-			navigation.previousDestination = nil
-			navigation.destination = destination
-			navigation.selectedDocument = nil
-		}
+		onNavigationChange? { $0.visit(destination) }
 	}
 }

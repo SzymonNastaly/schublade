@@ -3,84 +3,93 @@ import ApplicationPresentation
 
 /// Builds the main menu. Every command of the window is here under the name it has elsewhere, the
 /// application's own items carry a symbol as the system's do, and the Help menu lets a person
-/// search them.
-enum MainMenuBuilder {
-	private typealias Workspace = LibraryWorkspaceViewController
+/// search them. Go opens the places of the sidebar, and Document
+/// holds what acts on the selected document.
+public enum MainMenuBuilder {
+	typealias Workspace = LibraryWorkspaceViewController
 
-	/// Rebuilds File > Share for the selected document each time the File menu opens; the menu keeps
-	/// only a weak reference to its delegate.
-	private static var shareMenuUpdater: ShareMenuUpdater?
+	/// The menus' delegates, which a menu holds only weakly.
+	static var shareMenuUpdater: ShareMenuUpdater?
+	static var goMenuUpdater: GoMenuUpdater?
 
-	static func installMainMenu(offersUpdates: Bool, shareableItems: @escaping () -> [Any]) {
+	static func installMainMenu(
+		offersUpdates: Bool,
+		shareableItems: @escaping () -> [Any],
+		folderPlaces: @escaping () -> [GoMenuPlace]
+	) {
 		NSWindow.allowsAutomaticWindowTabbing = false
-		let mainMenu = NSMenu()
-		mainMenu.addItem(makeApplicationMenu(offersUpdates: offersUpdates))
-		mainMenu.addItem(makeFileMenu(shareableItems: shareableItems))
-		mainMenu.addItem(makeEditMenu())
-		mainMenu.addItem(makeViewMenu())
-		let window = makeWindowMenu()
-		mainMenu.addItem(window)
-		let help = makeHelpMenu()
-		mainMenu.addItem(help)
+		let mainMenu = makeMainMenu(
+			offersUpdates: offersUpdates,
+			shareableItems: shareableItems,
+			folderPlaces: folderPlaces
+		)
 		NSApp.mainMenu = mainMenu
-		NSApp.windowsMenu = window.submenu
-		NSApp.helpMenu = help.submenu
+		NSApp.windowsMenu = mainMenu.items.lazy.compactMap(\.submenu).first { $0.title == "Window" }
+		NSApp.helpMenu = mainMenu.items.lazy.compactMap(\.submenu).first { $0.title == "Help" }
 	}
 
-	private static func makeApplicationMenu(offersUpdates: Bool) -> NSMenuItem {
-		let root = NSMenuItem()
+	public static func makeMainMenu(
+		offersUpdates: Bool,
+		shareableItems: @escaping () -> [Any],
+		folderPlaces: @escaping () -> [GoMenuPlace]
+	) -> NSMenu {
+		let mainMenu = NSMenu()
+		for menu in [
+			makeApplicationMenu(offersUpdates: offersUpdates),
+			makeFileMenu(),
+			makeEditMenu(),
+			makeViewMenu(),
+			makeGoMenu(folderPlaces: folderPlaces),
+			makeDocumentMenu(shareableItems: shareableItems),
+			makeWindowMenu(),
+			makeHelpMenu(),
+		] {
+			let root = NSMenuItem()
+			root.submenu = menu
+			mainMenu.addItem(root)
+		}
+		return mainMenu
+	}
+
+	/// The Dock tile's menu: Pause or Resume Uploads and Add Folder… while this Mac collects.
+	public static func makeDockMenu(_ commands: [DockMenuCommand], target: AnyObject?) -> NSMenu {
 		let menu = NSMenu()
-		menu.addItem(
-			withTitle: "About Schublade",
-			action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-			keyEquivalent: ""
-		)
+		for command in commands {
+			let action = switch command {
+			case .controlUploads: #selector(ApplicationDelegate.controlUploadsFromDock(_:))
+			case .addFolder: #selector(ApplicationDelegate.addFolderFromDock(_:))
+			}
+			let entry = NSMenuItem(title: command.title, action: action, keyEquivalent: "")
+			entry.target = target
+			menu.addItem(entry)
+		}
+		return menu
+	}
+
+	private static func makeApplicationMenu(offersUpdates: Bool) -> NSMenu {
+		let menu = NSMenu(title: "Schublade")
+		menu.addItem(item("About Schublade", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
 		if offersUpdates {
-			menu.addItem(
-				withTitle: "Check for Updates…",
-				action: #selector(ApplicationDelegate.checkForUpdates(_:)),
-				keyEquivalent: ""
-			)
+			menu.addItem(item("Check for Updates…", #selector(ApplicationDelegate.checkForUpdates(_:))))
 		}
 		menu.addItem(.separator())
-		menu.addItem(
-			withTitle: "Settings…",
-			action: #selector(ApplicationDelegate.showSettings(_:)),
-			keyEquivalent: ","
-		)
+		menu.addItem(item("Settings…", #selector(ApplicationDelegate.showSettings(_:)), key: ","))
 		menu.addItem(.separator())
-		menu.addItem(
-			withTitle: "Hide Schublade",
-			action: #selector(NSApplication.hide(_:)),
-			keyEquivalent: "h"
-		)
+		menu.addItem(item("Hide Schublade", #selector(NSApplication.hide(_:)), key: "h"))
 		menu.addItem(item(
 			"Hide Others",
 			#selector(NSApplication.hideOtherApplications(_:)),
 			key: "h",
 			modifiers: [.command, .option]
 		))
-		menu.addItem(
-			withTitle: "Show All",
-			action: #selector(NSApplication.unhideAllApplications(_:)),
-			keyEquivalent: ""
-		)
+		menu.addItem(item("Show All", #selector(NSApplication.unhideAllApplications(_:))))
 		menu.addItem(.separator())
-		menu.addItem(
-			withTitle: "Quit Schublade",
-			action: #selector(NSApplication.terminate(_:)),
-			keyEquivalent: "q"
-		)
-		root.submenu = menu
-		return root
+		menu.addItem(item("Quit Schublade", #selector(NSApplication.terminate(_:)), key: "q"))
+		return menu
 	}
 
-	private static func makeFileMenu(shareableItems: @escaping () -> [Any]) -> NSMenuItem {
-		let root = NSMenuItem()
+	private static func makeFileMenu() -> NSMenu {
 		let menu = NSMenu(title: "File")
-		let updater = ShareMenuUpdater(shareableItems: shareableItems)
-		shareMenuUpdater = updater
-		menu.delegate = updater
 		menu.items = [
 			item(
 				"Add Folder…",
@@ -90,87 +99,49 @@ enum MainMenuBuilder {
 				symbol: "folder.badge.plus"
 			),
 			item("Remove Folder…", #selector(Workspace.removeShownFolderAction(_:)), symbol: "minus.circle"),
-			item("Pause Uploads", #selector(Workspace.toggleUploadPauseAction(_:)), symbol: "pause.circle"),
-			.separator(),
 			item(
-				"Open Original",
-				#selector(Workspace.openSelectedDocumentDefaultApplication(_:)),
-				key: "o",
-				symbol: "arrow.up.forward.app"
-			),
-			item("Quick Look", #selector(Workspace.toggleQuickLookAction(_:)), key: "y", symbol: "eye"),
-			updater.shareItem,
-			item(
-				"Export Original…",
-				#selector(Workspace.exportSelectedDocument(_:)),
-				key: "E",
-				modifiers: [.command, .shift],
-				symbol: "square.and.arrow.down"
-			),
-			item(
-				"Open in Browser",
-				#selector(Workspace.openSelectedDocumentInBrowser(_:)),
-				key: "b",
+				"Pause Uploads",
+				#selector(Workspace.toggleUploadPauseAction(_:)),
+				key: "p",
 				modifiers: [.command, .option],
-				symbol: "safari"
+				symbol: "pause.circle"
 			),
+			.separator(),
+			item("Synchronize Now", #selector(Workspace.synchronizeLibrary(_:)), key: "r", symbol: "arrow.clockwise"),
 			.separator(),
 			item("Close Window", #selector(NSWindow.performClose(_:)), key: "w"),
 		]
-		root.submenu = menu
-		return root
+		return menu
 	}
 
-	private static func makeEditMenu() -> NSMenuItem {
-		let root = NSMenuItem()
+	private static func makeEditMenu() -> NSMenu {
 		let menu = NSMenu(title: "Edit")
-		menu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+		menu.addItem(item("Undo", Selector(("undo:")), key: "z"))
 		menu.addItem(item("Redo", Selector(("redo:")), key: "Z", modifiers: [.command, .shift]))
 		menu.addItem(.separator())
-		menu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-		menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-		menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-		menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+		menu.addItem(item("Cut", #selector(NSText.cut(_:)), key: "x"))
+		menu.addItem(item("Copy", #selector(NSText.copy(_:)), key: "c"))
+		menu.addItem(item("Paste", #selector(NSText.paste(_:)), key: "v"))
+		menu.addItem(item("Select All", #selector(NSText.selectAll(_:)), key: "a"))
 		menu.addItem(.separator())
 
-		let find = NSMenuItem(title: "Find", action: nil, keyEquivalent: "")
 		let findMenu = NSMenu(title: "Find")
-		findMenu.addItem(
-			withTitle: "Search",
-			action: #selector(LibraryWorkspaceViewController.focusSearchFieldAction(_:)),
-			keyEquivalent: "f"
-		)
-		findMenu.addItem(
-			withTitle: "Find Next",
-			action: #selector(MainWindowController.findNextMatch(_:)),
-			keyEquivalent: "g"
-		)
+		findMenu.addItem(item("Search", #selector(Workspace.focusSearchFieldAction(_:)), key: "f"))
+		findMenu.addItem(item("Find Next", #selector(MainWindowController.findNextMatch(_:)), key: "g"))
 		findMenu.addItem(item(
 			"Find Previous",
 			#selector(MainWindowController.findPreviousMatch(_:)),
 			key: "G",
 			modifiers: [.command, .shift]
 		))
+		let find = NSMenuItem(title: "Find", action: nil, keyEquivalent: "")
 		find.submenu = findMenu
 		menu.addItem(find)
-		root.submenu = menu
-		return root
+		return menu
 	}
 
-	private static func makeViewMenu() -> NSMenuItem {
-		let root = NSMenuItem()
+	private static func makeViewMenu() -> NSMenu {
 		let menu = NSMenu(title: "View")
-		menu.addItem(
-			withTitle: "Original",
-			action: #selector(LibraryWorkspaceViewController.showOriginalRepresentation(_:)),
-			keyEquivalent: "1"
-		)
-		menu.addItem(
-			withTitle: "Text",
-			action: #selector(LibraryWorkspaceViewController.showExtractedTextRepresentation(_:)),
-			keyEquivalent: "2"
-		)
-		menu.addItem(.separator())
 		menu.addItem(makeSortMenuItem())
 		menu.addItem(.separator())
 		menu.addItem(item(
@@ -179,79 +150,57 @@ enum MainMenuBuilder {
 			key: "s",
 			modifiers: [.command, .control]
 		))
-		menu.addItem(item(
+		menu.addItem(item("Hide Inspector", #selector(NSSplitViewController.toggleInspector(_:)), key: "i"))
+		// Option shows the inspector's former key, which keeps working.
+		let formerInspectorKey = item(
 			"Hide Inspector",
 			#selector(NSSplitViewController.toggleInspector(_:)),
 			key: "i",
 			modifiers: [.command, .option]
-		))
+		)
+		formerInspectorKey.isAlternate = true
+		menu.addItem(formerInspectorKey)
 		menu.addItem(.separator())
-		menu.addItem(item(
-			"Synchronize Now",
-			#selector(LibraryWorkspaceViewController.synchronizeLibrary(_:)),
-			key: "r",
-			symbol: "arrow.clockwise"
-		))
 		menu.addItem(item(
 			"Enter Full Screen",
 			#selector(NSWindow.toggleFullScreen(_:)),
 			key: "f",
 			modifiers: [.command, .control]
 		))
-		root.submenu = menu
-		return root
+		return menu
 	}
 
 	private static func makeSortMenuItem() -> NSMenuItem {
-		let sortItem = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
 		let sortMenu = NSMenu(title: "Sort By")
 		for (tag, choice) in SortOrderMenu.entries.enumerated() {
-			let entry = NSMenuItem(
-				title: choice.title,
-				action: #selector(LibraryWorkspaceViewController.selectSortOrder(_:)),
-				keyEquivalent: ""
-			)
+			let entry = item(choice.title, #selector(Workspace.selectSortOrder(_:)))
 			entry.tag = tag
 			sortMenu.addItem(entry)
 		}
+		let sortItem = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
 		sortItem.submenu = sortMenu
 		return sortItem
 	}
 
-	private static func makeWindowMenu() -> NSMenuItem {
-		let root = NSMenuItem()
+	private static func makeWindowMenu() -> NSMenu {
 		let menu = NSMenu(title: "Window")
-		menu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-		menu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+		menu.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m"))
+		menu.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
 		menu.addItem(.separator())
-		menu.addItem(
-			withTitle: "Library",
-			action: #selector(ApplicationDelegate.showLibraryWindow(_:)),
-			keyEquivalent: "0"
-		)
-		menu.addItem(
-			withTitle: "Uploads",
-			action: #selector(ApplicationDelegate.showUploadsWindow(_:)),
-			keyEquivalent: ""
-		)
+		menu.addItem(item("Library", #selector(ApplicationDelegate.showLibraryWindow(_:)), key: "0"))
 		menu.addItem(.separator())
-		menu.addItem(
-			withTitle: "Bring All to Front",
-			action: #selector(NSApplication.arrangeInFront(_:)),
-			keyEquivalent: ""
-		)
-		root.submenu = menu
-		return root
+		menu.addItem(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
+		return menu
 	}
 
-	/// An empty menu that the system fills with its search of the menus.
-	private static func makeHelpMenu() -> NSMenuItem {
-		let root = NSMenuItem()
-		root.submenu = NSMenu(title: "Help")
-		return root
+	/// The system adds its search field, which finds the menus' items.
+	private static func makeHelpMenu() -> NSMenu {
+		let menu = NSMenu(title: "Help")
+		menu.addItem(item(ApplicationMenuPresentation.helpTitle, #selector(ApplicationDelegate.showHelp(_:)), key: "?"))
+		return menu
 	}
 
-	private static func item(
+	static func item(
 		_ title: String,
 		_ action: Selector,
 		key: String = "",
@@ -261,40 +210,6 @@ enum MainMenuBuilder {
 		let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
 		item.keyEquivalentModifierMask = modifiers
 		item.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-		return item
-	}
-}
-
-/// Gives File > Share the system's share menu for the selected document's original each time the
-/// File menu opens, and a disabled Share while no original is at hand.
-private final class ShareMenuUpdater: NSObject, NSMenuDelegate {
-	private let shareableItems: () -> [Any]
-	private(set) var shareItem: NSMenuItem
-
-	init(shareableItems: @escaping () -> [Any]) {
-		self.shareableItems = shareableItems
-		shareItem = Self.unavailableShareItem()
-		super.init()
-	}
-
-	func menuNeedsUpdate(_ menu: NSMenu) {
-		let items = shareableItems()
-		let replacement = items.isEmpty
-			? Self.unavailableShareItem()
-			: NSSharingServicePicker(items: items).standardShareMenuItem
-		replacement.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
-		let index = menu.index(of: shareItem)
-		if index >= 0 {
-			menu.removeItem(at: index)
-			menu.insertItem(replacement, at: index)
-		}
-		shareItem = replacement
-	}
-
-	private static func unavailableShareItem() -> NSMenuItem {
-		let item = NSMenuItem(title: "Share", action: nil, keyEquivalent: "")
-		item.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
-		item.isEnabled = false
 		return item
 	}
 }

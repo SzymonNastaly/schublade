@@ -230,9 +230,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 	func show(_ destination: NavigationDestination, selecting document: DocumentIdentifier?) {
 		present()
 		updateNavigation { navigation in
-			navigation.destination = destination
+			navigation.visit(destination, selecting: document)
 			navigation.searchText = ""
-			navigation.selectedDocument = document
 		}
 	}
 

@@ -28,7 +28,7 @@ extension LibraryWorkspaceViewController {
 		wording: @escaping () -> ApplicationWordingContext,
 		target: @escaping () -> LibraryWorkspaceViewController?
 	) -> DocumentListViewController {
-		DocumentListViewController(
+		let list = DocumentListViewController(
 			queries: queries,
 			pictureStore: store,
 			wordingContextProvider: { wording().library },
@@ -45,5 +45,8 @@ extension LibraryWorkspaceViewController {
 					?? []
 			}
 		)
+		list.tableView.onDeleteSelectedDocument = { target()?.requestDeletionOfSelectedDocument() }
+		list.tableView.onCancel = { target()?.endSearchFromList() }
+		return list
 	}
 }

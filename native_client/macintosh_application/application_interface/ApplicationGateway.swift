@@ -249,3 +249,16 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 }
+
+extension ApplicationGateway {
+	func deleteDocument(_ document: DocumentIdentifier) async throws(DeletionRefusal) {
+		guard let library else {
+			throw .Application(fault: .Stopped)
+		}
+		try await narrowing {
+			try await library.deleteDocument(document: document)
+		} otherwise: { detail in
+			DeletionRefusal.Application(fault: .Unexpected(detail: detail))
+		}
+	}
+}

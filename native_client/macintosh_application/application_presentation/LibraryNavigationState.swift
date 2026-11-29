@@ -3,10 +3,11 @@ import Foundation
 import LibraryPresentation
 
 /// What a person currently views in the window: the selected destination, search, order, document,
-/// reader tab, inspector visibility, and any token replacement in progress.
+/// reader tab, inspector visibility, the places Back and Forward reach, and any token replacement in
+/// progress.
 public struct LibraryNavigationState: Equatable, Sendable {
 	public var destination: NavigationDestination
-	public var previousDestination: NavigationDestination?
+	public private(set) var history = NavigationHistory()
 	public var searchText: String
 	public var browseOrder: ListingOrder
 	public var selectedDocument: DocumentIdentifier?
@@ -20,7 +21,6 @@ public struct LibraryNavigationState: Equatable, Sendable {
 
 	public init(
 		destination: NavigationDestination = .library(.allDocuments, title: nil),
-		previousDestination: NavigationDestination? = nil,
 		searchText: String = "",
 		browseOrder: ListingOrder = .documentDate,
 		selectedDocument: DocumentIdentifier? = nil,
@@ -29,7 +29,6 @@ public struct LibraryNavigationState: Equatable, Sendable {
 		replacingTokenOrigin: String? = nil
 	) {
 		self.destination = destination
-		self.previousDestination = previousDestination
 		self.searchText = searchText
 		self.browseOrder = browseOrder
 		self.selectedDocument = selectedDocument
@@ -49,9 +48,34 @@ public struct LibraryNavigationState: Equatable, Sendable {
 		case .library:
 			break
 		case .needsAttention, .folder, .uploads:
-			destination = .library(.allDocuments, title: nil)
-			selectedDocument = nil
+			visit(.library(.allDocuments, title: nil))
 		}
+	}
+
+	/// Moves to a destination, with a document selected there or none, as a step Back returns from.
+	/// Choosing the shown destination again only changes the selection.
+	public mutating func visit(_ next: NavigationDestination, selecting document: DocumentIdentifier? = nil) {
+		if next != destination {
+			history.leave(VisitedPlace(destination: destination, selectedDocument: selectedDocument))
+		}
+		destination = next
+		selectedDocument = document
+	}
+
+	/// Returns to the place before or after this one with the document selected there, and reports
+	/// whether a place `admits` still holds was left to return to.
+	@discardableResult
+	public mutating func step(
+		_ direction: NavigationHistory.Direction,
+		admitting admits: (NavigationDestination) -> Bool
+	) -> Bool {
+		let current = VisitedPlace(destination: destination, selectedDocument: selectedDocument)
+		guard let place = history.step(direction, from: current, admitting: admits) else {
+			return false
+		}
+		destination = place.destination
+		selectedDocument = place.selectedDocument
+		return true
 	}
 
 	public var trimmedSearchText: String {

@@ -30,7 +30,7 @@ final class DocumentListViewController: NSViewController {
 	private var searchAllDocumentsAvailable = false
 	private var textIndexingNotice: String?
 	private var newestRequestNumber: UInt64 = 0
-	private(set) var isApplyingTableUpdates = false
+	var isApplyingTableUpdates = false
 	private var pendingScroll = PendingScroll.selection
 	private(set) var incrementalUpdateCount = 0
 
@@ -345,7 +345,9 @@ private extension DocumentListViewController {
 			onSelectionChanged(nil)
 		}
 	}
+}
 
+extension DocumentListViewController {
 	func updateEmptyAndFooterViews() {
 		if model.rowCount > 0 {
 			emptyView.isHidden = true
