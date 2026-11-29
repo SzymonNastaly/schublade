@@ -1,98 +1,90 @@
 # Schublade
 
-Schublade is a document archive that runs on your own Cloudflare account. Upload a PDF, forward an email, or photograph a letter. Schublade reads it, gives it a title, a date, a sender, a category, and a person, and makes it searchable across languages. You tag nothing by hand.
+**A document archive for your household that files itself, on your own Cloudflare account.**
 
-Schublade is German for "drawer". One deployment serves one household, and everyone who can sign in sees every document. Your files and the models that read them stay on your Cloudflare account, so you need no other model provider and no API key.
+Scan a letter, forward an invoice, or drop a PDF into a folder. Schublade reads it, gives it a title, a date, a sender, a category, and the person it belongs to, and makes it searchable. You never tag anything by hand.
 
-The website is [schublade.org](https://schublade.org). The web app is the archive itself, and you deploy it yourself. Apps for iPhone and Mac work with it and are not released yet.
+![Schublade on a Mac and an iPhone: the library with an electricity statement in the reader, and the iPhone library with a scan arriving](public_website/src/assets/device_mockups/readme_overview.png)
+
+Schublade is German for "drawer". It is software, not a service: there is no Schublade account and no Schublade server. You deploy the archive to your Cloudflare account, every app talks only to that archive, and the AI models that read your documents run there too. You need no API key from another provider.
+
+## What it does
+
+- **Files every document.** Each document gets a title, a date, a sender, a category, and a person, plus details such as amounts, due dates, and IBANs.
+- **Reads scans and photos.** A PDF is read from its text, and a scan or a photo of a receipt is read by a vision model, even when it is sideways.
+- **Finds by meaning.** Search combines keywords with meaning and works across languages. Filter by sender, category, or tag.
+- **Takes documents from anywhere.** Upload in the browser, scan with the iPhone, share from any app, let the Mac collect your Downloads or scanner folder, or forward an email.
+- **Keeps each file once.** Send the same file twice, by any route, and you get the document that already holds it.
+- **Works with your AI assistant.** Connect Claude or another MCP client, and choose whether it reads the whole archive or only some categories, senders, or tags.
+- **Belongs to one household.** Everyone you allow signs in through Cloudflare Access and sees the same documents.
+
+## Apps
+
+| App    | What it adds                                                                               | Get it                                                              |
+| ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Web    | The archive itself: upload, search, edit, retry, and delete. Works on any phone or computer. | You deploy it, as below.                                            |
+| iPhone | Scanning in one step, the share sheet, and your whole archive offline.                     | [App Store](https://apps.apple.com/app/id6838529522)                |
+| Mac    | A native library with offline search, and folders it collects for you.                    | [schublade.org/mac](https://schublade.org/mac/), updates itself |
 
 ## Deploy
 
 You need:
 
-- A Cloudflare account on the Workers Paid plan, with Cloudflare Zero Trust enabled. The Zero Trust free plan covers 50 users.
-- Node.js 24.22 or later, and pnpm.
+- A Cloudflare account on the Workers Paid plan, with Cloudflare Zero Trust enabled. The Zero Trust free plan covers 50 people.
+- Node.js 24.22 or later, pnpm, and git.
+
+Clone the newest release, then let Schublade set itself up:
 
 ```bash
+git clone https://github.com/SzymonNastaly/schublade.git
+cd schublade
+git checkout $(git tag --list 'archive-*' --sort=-version:refname | head -n 1)
 pnpm install
 pnpm exec cf auth login
 pnpm run provision
 ```
 
-`pnpm run provision` asks for the Worker name, an optional domain, the addresses that may sign in, and the household members, and shows a summary to confirm. It then creates the database, storage, search index, and sign-in rules, and deploys the Worker. Run it again at any time, and it reuses what exists. Without a terminal, pass the answers as flags instead, such as `pnpm run provision -- --worker-name schublade --access-email alex@example.com --household-member "Alex Meyer" --household-member "Sam Meyer"`.
+`pnpm run provision` asks for a name, an optional domain such as `archive.example.com`, the email addresses that may sign in, and the names of your household members. After you confirm, it creates everything on your Cloudflare account and prints the address of your archive. Run it again at any time; it reuses what exists.
 
-- Repeat `--access-email` for each person who may sign in and send mail.
-- To use a domain on your account instead of `workers.dev`, add `--hostname archive.example.com`.
-- To receive mail, add `--email-address documents@example.com`. Remove any parking CNAME or MX records on that zone's apex first.
+Each document costs about 0.0023 USD to file, and each scanned page or photo about 0.0008 USD to read. A PDF with a text layer needs no reading.
 
-To ship later code changes, run `pnpm run deploy`. After an upgrade, run `pnpm run provision` once, so that sign-in lets new routes through.
+### Upgrade
 
-## Add documents
+A release is a tag named `archive-<n>`. To move to the newest one:
 
-Schublade accepts PDF, JPEG, PNG, and WebP files. Send up to 20 at once, 25 MB each and 50 MB in total.
+```bash
+git fetch --tags
+git checkout $(git tag --list 'archive-*' --sort=-version:refname | head -n 1)
+pnpm install
+pnpm run deploy
+```
 
-- **Browser.** Upload files in the archive. On a phone, add Schublade to your home screen and use the camera.
-- **Email.** Forward mail from an allowed address to the address you provisioned. Schublade archives the attachments. It prints a message without attachments to a PDF.
-- **Scanner or script.** Issue a token under **Settings**, then post your files. Any app that sends a multipart form works, such as an Apple Shortcut.
+`pnpm run deploy` updates the database before the new code goes live, and it refuses a checkout with changes of your own. Then run `pnpm run provision` once more, so sign-in lets any new routes through; it changes nothing when nothing needs changing.
 
-  ```bash
-  curl -X POST -H "Authorization: Bearer <token>" -F "files=@invoice.pdf;type=application/pdf" https://<host>/api/documents/ingest
-  ```
+### Receive documents by email
 
-- **Folder collector.** A program watches your folders, asks the archive which files it lacks, and sends only those. [notes/client_protocol.md](notes/client_protocol.md) describes its routes.
-
-Schublade keeps each file once, by the SHA-256 of its bytes. Send the same file again, by any route, and you get the document that already holds it. A renamed copy is the same file. Another scan of the same letter is a new one.
-
-A file that Schublade cannot read appears under **Failed documents**, where you retry or delete it.
+Run `pnpm run provision -- --email-address documents@example.com` to archive mail that the people you allowed forward to that address. Cloudflare then takes over that domain's mail, so choose a domain that receives no other mail.
 
 ## Connect an AI client
 
-Add `https://<host>/mcp` as a connector in Claude or another MCP client. A consent page lets you allow the whole archive or only the categories, senders, and tags you select. The client gets four read-only tools: `search_documents`, `list_documents`, `read_document`, and `list_filter_options`. To end its access, select **Disconnect** under **Settings**.
+Add `https://<your archive>/mcp` as a connector in Claude or another MCP client. A consent page asks which part of the archive the client may read. The client can search, list, and read documents, and change nothing. Disconnect it under **Settings**.
 
-## How it works
+## Contributing
 
-One Cloudflare Worker serves the interface and runs ingestion.
+The repository holds the archive in `src/`, the iPhone and Mac apps and the folder collector in `native_client/`, and the website in `public_website/`. To run the archive locally:
 
-| Job                                 | Runs on                                               |
-| ----------------------------------- | ----------------------------------------------------- |
-| Interface and server functions      | Workers with TanStack Start                           |
-| Sign-in                             | Cloudflare Access                                     |
-| Records                             | D1                                                    |
-| Original files and extracted text   | R2                                                    |
-| Ingestion steps                     | Workflows                                             |
-| Keyword and semantic search         | AI Search                                             |
-| Reading scanned pages and photos    | PDFium in WebAssembly, Images, and Moondream 3.1      |
-| Classification                      | DeepSeek V4.1 Flash on Workers AI, through AI Gateway |
-| Inbound mail and printing it to PDF | Email Routing and Browser Run                         |
-| Live updates in open browsers       | Durable Objects                                       |
+```bash
+pnpm install
+VITE_ACCESS_DEVELOPMENT_EXEMPTION=true pnpm dev   # http://localhost:3000
+pnpm check                                        # types, lint, format, unused code, and tests
+```
 
-A PDF with a readable text layer skips text recognition. Classification costs about 0.0023 USD per document, and each recognized page costs about 0.0008 USD.
-
-Workers Free is a goal. Today, reading a scanned page takes more CPU time than the 10 ms the free plan allows.
-
-## Development
-
-Development uses your Cloudflare login, because Workers AI, Browser Run, Images, and AI Search run remotely. Set `aiGatewayIdentifier` in `schublade.deploy.json` to an AI Gateway on your account, and create the development search index once:
+Local development uses your Cloudflare login, because the AI models and search run remotely. Create the development search index once:
 
 ```bash
 pnpm exec cf ai-search create schublade-development --custom-metadata '[{"field_name":"person","data_type":"text"},{"field_name":"sender","data_type":"text"},{"field_name":"category","data_type":"text"},{"field_name":"document_date","data_type":"datetime"}]'
 ```
 
-Then start the server and run the checks:
+[AGENTS.md](AGENTS.md) explains how everything fits together and the rules for contributors and coding agents. [notes/client_protocol.md](notes/client_protocol.md) describes the routes that apps, scanners, and scripts use with an API token.
 
-```bash
-VITE_ACCESS_DEVELOPMENT_EXEMPTION=true pnpm dev   # http://localhost:3000, without the Access check
-pnpm check                                        # types, lint, format, unused code, and tests
-pnpm --dir public_website install --ignore-workspace   # the website's own dependencies, once
-pnpm website:check                                # checks and builds the website
-```
-
-The repository holds three projects:
-
-- `src/` is the archive, the Worker described above.
-- `native_client/` holds the iPhone and Mac apps and the folder collector, in Rust and Swift.
-- `public_website/` is the website, static Astro pages in English and German.
-
-[AGENTS.md](AGENTS.md) holds the rules for contributors and coding agents.
-
-Paperless-ngx inspired Schublade. Fayaz Ahmed's [Coworkers](https://github.com/fayazara/coworkers) repository informed its runtime choices.
+Schublade is licensed under the [AGPL-3.0](LICENSE). Paperless-ngx inspired it, and Fayaz Ahmed's [Coworkers](https://github.com/fayazara/coworkers) informed its runtime choices.
