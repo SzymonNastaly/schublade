@@ -23,7 +23,6 @@
 		"format:check": "prettier --check .",
 		"knip": "knip",
 		"check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm knip && pnpm test",
-		"prepare": "simple-git-hooks",
 		"test": "vitest run",
 		"website:check": "pnpm --dir public_website run check"
 	},
@@ -72,12 +71,8 @@
 		"pdfkit": "^0.20.2",
 		"prettier": "^3.9.10",
 		"prettier-plugin-tailwindcss": "^0.8.1",
-		"simple-git-hooks": "^2.14.0",
 		"typescript": "~6.0.3",
 		"vite": "^8.3.6",
 		"vitest": "^5.1.0"
-	},
-	"simple-git-hooks": {
-		"pre-push": "pnpm check"
 	}
 }
