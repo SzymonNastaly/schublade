@@ -16,6 +16,7 @@ final class DocumentListViewController: NSViewController {
 	let onDragFailed: (RepresentationRefusal) -> Void
 	private let onRequestAddFolder: () -> Void
 	private let onRequestSearchAllDocuments: () -> Void
+	private let onChooseFilter: (ListingFilter) -> Void
 	let onRowCommand: (DocumentRowCommand, DocumentRow) -> Void
 	let shareableItems: (DocumentRow) -> [Any]
 	var onShownDocumentsChanged: ((Int) -> Void)?
@@ -28,6 +29,7 @@ final class DocumentListViewController: NSViewController {
 	private var listingFaultText: String?
 	private var hasCollector = true
 	private var searchAllDocumentsAvailable = false
+	private var filterPresentation: ListingFilterPresentation?
 	private var textIndexingNotice: String?
 	private var newestRequestNumber: UInt64 = 0
 	var isApplyingTableUpdates = false
@@ -40,12 +42,14 @@ final class DocumentListViewController: NSViewController {
 		switch action {
 		case .addFolder: self?.onRequestAddFolder()
 		case .searchAllDocuments: self?.onRequestSearchAllDocuments()
+		case .clearFilters: self?.onChooseFilter(ListingFilter())
 		case .replaceToken, .tryAgain, .reviewFolder, .showUploads, .resumeUploads: break
 		}
 	}
 
 	private let contextMenu = NSMenu()
 	private let footerView = DocumentListFooterView()
+	private let filterBarView = ListingFilterBarView()
 
 	var focusTargetView: NSView {
 		tableView
@@ -62,6 +66,7 @@ final class DocumentListViewController: NSViewController {
 		onDragFailed: @escaping (RepresentationRefusal) -> Void,
 		onRequestAddFolder: @escaping () -> Void,
 		onRequestSearchAllDocuments: @escaping () -> Void,
+		onChooseFilter: @escaping (ListingFilter) -> Void,
 		onRowCommand: @escaping (DocumentRowCommand, DocumentRow) -> Void,
 		shareableItems: @escaping (DocumentRow) -> [Any]
 	) {
@@ -75,6 +80,7 @@ final class DocumentListViewController: NSViewController {
 		self.onDragFailed = onDragFailed
 		self.onRequestAddFolder = onRequestAddFolder
 		self.onRequestSearchAllDocuments = onRequestSearchAllDocuments
+		self.onChooseFilter = onChooseFilter
 		self.onRowCommand = onRowCommand
 		self.shareableItems = shareableItems
 		super.init(nibName: nil, bundle: nil)
@@ -109,6 +115,7 @@ final class DocumentListViewController: NSViewController {
 		libraryFault = statuses.libraryFault
 		hasCollector = statuses.collector != nil
 		searchAllDocumentsAvailable = workspace.searchAllDocumentsAvailable
+		filterPresentation = workspace.filter
 		textIndexingNotice = workspace.textIndexingNotice
 		if requestChanged {
 			pendingScroll = PendingScroll.after(activeRequest, changedTo: nextRequest)
@@ -202,10 +209,12 @@ private extension DocumentListViewController {
 		emptyView.translatesAutoresizingMaskIntoConstraints = false
 		footerView.isHidden = true
 		footerView.translatesAutoresizingMaskIntoConstraints = false
+		filterBarView.isHidden = true
+		filterBarView.translatesAutoresizingMaskIntoConstraints = false
 	}
 
 	func configureLayout() {
-		let stack = NSStackView(views: [scrollView, footerView])
+		let stack = NSStackView(views: [filterBarView, scrollView, footerView])
 		stack.orientation = .vertical
 		stack.spacing = 0
 		stack.translatesAutoresizingMaskIntoConstraints = false
@@ -216,6 +225,7 @@ private extension DocumentListViewController {
 			stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
 			stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 			stack.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+			filterBarView.widthAnchor.constraint(equalTo: stack.widthAnchor),
 			scrollView.widthAnchor.constraint(equalTo: stack.widthAnchor),
 			footerView.widthAnchor.constraint(equalTo: stack.widthAnchor),
 			emptyView.topAnchor.constraint(equalTo: scrollView.topAnchor),
@@ -361,30 +371,13 @@ extension DocumentListViewController {
 			))
 			emptyView.isHidden = false
 		}
+		filterBarView.render(filterPresentation) { [weak self] filter in
+			self?.onChooseFilter(filter)
+		}
 		footerView.render(
 			showsSearchAllDocuments: searchAllDocumentsAvailable && model.rowCount > 0,
 			indexingNotice: textIndexingNotice,
 			onSearchAllDocuments: onRequestSearchAllDocuments
 		)
-	}
-}
-
-/// Where the list scrolls once its next listing arrives.
-private enum PendingScroll {
-	case unchanged
-	/// To the selected document, which came from outside the list: a launch, the menu bar, or a sort.
-	case selection
-	/// To the first result of a new search or scope, above any document still selected.
-	case top
-
-	static func after(_ previous: ListingRequest?, changedTo next: ListingRequest?) -> PendingScroll {
-		switch (previous, next) {
-		case (nil, _):
-			.selection
-		case let (.browse(previousScope, _)?, .browse(nextScope, _)?) where previousScope == nextScope:
-			.selection
-		default:
-			.top
-		}
 	}
 }

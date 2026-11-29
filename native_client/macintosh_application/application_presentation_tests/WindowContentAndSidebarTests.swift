@@ -143,7 +143,8 @@ struct WindowContentAndSidebarTests {
 		)
 		#expect(categoryNavigation.activeListingRequest == .search(
 			scope: .category(category: CategoryIdentifier(value: "c1")),
-			text: "versicherung"
+			text: "versicherung",
+			filter: ListingFilter()
 		))
 
 		let searchContent = WindowContent.resolve(
@@ -163,7 +164,11 @@ struct WindowContentAndSidebarTests {
 
 		categoryNavigation.searchText = ""
 		categoryNavigation.destination = .library(.recentlyAdded, title: nil)
-		#expect(categoryNavigation.activeListingRequest == .browse(scope: .recentlyAdded, order: .addition))
+		#expect(categoryNavigation.activeListingRequest == .browse(
+			scope: .recentlyAdded,
+			order: .addition,
+			filter: ListingFilter()
+		))
 	}
 
 	@Test func sidebarFiltersEmptyTaxonomiesAndFormatsLocalizedFolderNames() throws {

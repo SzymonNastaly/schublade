@@ -44,6 +44,27 @@ extension ScreenRenderer {
 		)
 	}
 
+	/// The filter bar over the list, with four parts set and the Filter symbol filled.
+	func renderFilterBarScreen() async throws {
+		try await renderWorkspaceScene(
+			name: "library_filter_bar",
+			statuses: fixtures.makeStatuses(),
+			navigation: LibraryNavigationState(
+				destination: .library(.allDocuments, title: nil),
+				filter: ListingFilter(
+					kind: .portableDocument,
+					year: 2026,
+					person: .member(member: MemberIdentifier(value: "m1")),
+					withAmount: true
+				),
+				selectedDocument: fixtures.invoiceIdentifier,
+				readerTab: .original,
+				inspectorVisible: true
+			),
+			queries: fixtures.queries.scene(listing: fixtures.sampleListing)
+		)
+	}
+
 	/// The extracted text with a search's match marked, and without a search beside no inspector, so
 	/// the column's limit shows.
 	func renderExtractedTextScreens() async throws {

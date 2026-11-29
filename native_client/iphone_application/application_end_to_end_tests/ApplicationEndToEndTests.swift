@@ -25,7 +25,7 @@ final class ApplicationEndToEndTests: XCTestCase {
 
 		let status = try await Self.awaitDocuments(Self.seededDocuments, in: gateway)
 		let listing = try await gateway.listDocuments(
-			request: .browse(scope: .allDocuments, order: .documentDate)
+			request: .browse(scope: .allDocuments, order: .documentDate, filter: ListingFilter())
 		)
 		XCTAssertEqual(UInt64(listing.documentCount()), status.counts.documents)
 		await gateway.shutdown()

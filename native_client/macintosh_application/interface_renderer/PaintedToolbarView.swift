@@ -4,7 +4,7 @@ import LibraryPresentation
 
 /// Painted stand-in for macOS unified toolbar glass, which renders black or transparent offscreen.
 /// It sets the items where the window's toolbar sets them, over the parts of the workspace's split
-/// view: the sidebar's toggle and Back over the sidebar, the title and Sort over the list, Original
+/// view: the sidebar's toggle and Back over the sidebar, the title, Sort, and Filter over the list, Original
 /// and Text, Share, and the search field over the reader, and the inspector's toggle at the
 /// trailing edge. A page that collapsed the list and the inspector shows only the search field
 /// after the title.
@@ -23,6 +23,7 @@ final class PaintedToolbarView: NSView {
 	private let sidebarSymbol = PaintedToolbarView.makeSymbolView("sidebar.leading")
 	private let backSymbol = PaintedToolbarView.makeSymbolView("chevron.backward")
 	private let sortSymbol = PaintedToolbarView.makeSymbolView("arrow.up.arrow.down")
+	private let filterSymbol: NSImageView
 	private let shareSymbol = PaintedToolbarView.makeSymbolView("square.and.arrow.up")
 	private let inspectorSymbol = PaintedToolbarView.makeSymbolView("sidebar.trailing")
 	private let searchPill: NSView
@@ -44,8 +45,12 @@ final class PaintedToolbarView: NSView {
 		showsBackButton: Bool,
 		readerTab: ReaderTab,
 		hasSelectedDocument: Bool,
+		filterActive: Bool,
 		width: CGFloat
 	) {
+		filterSymbol = Self.makeSymbolView(
+			filterActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+		)
 		searchPill = Self.makeSearchPill(text: searchText, placeholder: searchPlaceholder)
 		super.init(frame: NSRect(x: 0, y: 0, width: width, height: Self.height))
 		wantsLayer = true
@@ -70,7 +75,8 @@ final class PaintedToolbarView: NSView {
 		titleStack.spacing = 0
 
 		let views = [
-			sidebarSymbol, backSymbol, titleStack, sortSymbol, readerTabControl, collapsedReaderTabs, shareSymbol,
+			sidebarSymbol, backSymbol, titleStack, sortSymbol, filterSymbol, readerTabControl, collapsedReaderTabs,
+			shareSymbol,
 			searchPill, inspectorSymbol,
 		]
 		for view in views {
@@ -132,6 +138,7 @@ final class PaintedToolbarView: NSView {
 		)
 		shareSymbol.isHidden = !showsDocuments
 		sortSymbol.isHidden = !showsDocuments
+		filterSymbol.isHidden = !showsDocuments
 		readerTabControl.isHidden = !showsDocuments
 		if showsDocuments {
 			place(shareSymbol, trailing: searchPill.frame.minX - 14)
@@ -141,7 +148,8 @@ final class PaintedToolbarView: NSView {
 		var titleEnd = searchPill.frame.minX - 14
 		if let listEnd = sections.listEnd {
 			placeReaderTabs(leading: listEnd + 12)
-			place(sortSymbol, trailing: listEnd - 14)
+			place(filterSymbol, trailing: listEnd - 14)
+			place(sortSymbol, trailing: filterSymbol.frame.minX - 12)
 			titleEnd = sortSymbol.frame.minX - 8
 		}
 		let titleHeight = titleStack.fittingSize.height

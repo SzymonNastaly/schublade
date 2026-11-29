@@ -11,6 +11,7 @@ public enum MainMenuBuilder {
 	/// The menus' delegates, which a menu holds only weakly.
 	static var shareMenuUpdater: ShareMenuUpdater?
 	static var goMenuUpdater: GoMenuUpdater?
+	static let filterMenuUpdater = FilterMenuUpdater()
 
 	static func installMainMenu(
 		offersUpdates: Bool,
@@ -143,6 +144,7 @@ public enum MainMenuBuilder {
 	private static func makeViewMenu() -> NSMenu {
 		let menu = NSMenu(title: "View")
 		menu.addItem(makeSortMenuItem())
+		menu.addItem(makeFilterMenuItem())
 		menu.addItem(.separator())
 		menu.addItem(item(
 			"Hide Sidebar",
@@ -180,6 +182,16 @@ public enum MainMenuBuilder {
 		let sortItem = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
 		sortItem.submenu = sortMenu
 		return sortItem
+	}
+
+	/// Filled each time it opens, because its values are the archive's years, people, categories,
+	/// and tags.
+	private static func makeFilterMenuItem() -> NSMenuItem {
+		let filterMenu = NSMenu(title: "Filter")
+		filterMenu.delegate = filterMenuUpdater
+		let filterItem = NSMenuItem(title: "Filter", action: nil, keyEquivalent: "")
+		filterItem.submenu = filterMenu
+		return filterItem
 	}
 
 	private static func makeWindowMenu() -> NSMenu {

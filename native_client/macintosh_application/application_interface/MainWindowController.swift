@@ -251,6 +251,7 @@ private extension MainWindowController {
 		toolbarController = WorkspaceToolbarController(
 			onNavigateBack: { [weak self] in self?.navigateBack() },
 			onSelectOrder: { [weak self] order in self?.setBrowseOrder(order) },
+			onSelectFilter: { [weak self] filter in self?.updateNavigation { $0.filter = filter } },
 			onSelectReaderTab: { [weak self] tab in self?.workspaceController?.setReaderTab(tab) },
 			onSearchTextChanged: { [weak self] query in self?.setSearchText(query) },
 			onMoveFocusToList: { [weak self] selectsFirstDocument in

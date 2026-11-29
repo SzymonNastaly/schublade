@@ -20,9 +20,11 @@ public enum EmptyStateAction: Equatable, Sendable {
 	case reviewFolder(FolderIdentifier)
 	case showUploads
 	case resumeUploads
+	case clearFilters
 
 	public var title: String {
 		switch self {
+		case .clearFilters: ListingFilterPresentation.clearingTitle
 		case .addFolder: "Add Folder…"
 		case .reviewFolder: "Review Folder"
 		case .showUploads: "Show Uploads"
@@ -154,6 +156,27 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 		}
 	}
 
+	/// A list that a filter emptied, once the copy is read, offers to clear the filter: the scope
+	/// may hold documents, only none that match.
+	private static func filteredList(
+		navigation: LibraryNavigationState,
+		libraryStatus: LibraryStatus?,
+		faulted: Bool
+	) -> EmptyStatePresentation? {
+		guard navigation.filter != ListingFilter(), !faulted, case .complete? = libraryStatus?.copy else {
+			return nil
+		}
+		let query = navigation.trimmedSearchText
+		return EmptyStatePresentation(
+			picture: .symbol("line.3.horizontal.decrease.circle"),
+			title: "No Matching Documents",
+			detail: query.isEmpty
+				? "No document here matches the filters."
+				: "Nothing here matched \"\(query)\" with the filters.",
+			action: .clearFilters
+		)
+	}
+
 	/// The list of a scope that holds no row, from the wording both devices share.
 	public static func list(
 		navigation: LibraryNavigationState,
@@ -166,6 +189,13 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 			listedScope
 		} else {
 			nil
+		}
+		if let filtered = filteredList(
+			navigation: navigation,
+			libraryStatus: libraryStatus,
+			faulted: libraryFault != nil || listingFault != nil
+		) {
+			return filtered
 		}
 		guard let shared = EmptyListPresentation.resolve(
 			scope: scope,

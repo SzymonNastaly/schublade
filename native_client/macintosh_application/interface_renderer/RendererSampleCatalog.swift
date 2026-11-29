@@ -44,7 +44,8 @@ enum RendererSampleCatalog {
 		tags: [
 			ScopeCount(scope: tagStrom, documents: 38),
 			ScopeCount(scope: tagTax, documents: 24),
-		]
+		],
+		years: [YearCount(year: 2026, documents: 1102), YearCount(year: 2025, documents: 406)]
 	)
 
 	static let emptyFacets = LibraryFacets(

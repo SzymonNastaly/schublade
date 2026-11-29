@@ -30,6 +30,7 @@ final class ScreenRenderer {
 		try await renderConnectionAndEmptyScreens()
 		try await renderListStateScreens()
 		try await renderLibraryDocumentScreens()
+		try await renderFilterBarScreen()
 		try await renderExtractedTextScreens()
 		try await renderReaderAndInspectorScreens()
 		try await renderLibraryStatusScreens()
@@ -125,6 +126,7 @@ final class ScreenRenderer {
 				showsBackButton: workspace.showsBackButton,
 				readerTab: navigation.readerTab,
 				hasSelectedDocument: navigation.selectedDocument != nil,
+				filterActive: workspace.filter?.isActive ?? false,
 				width: windowSize.width
 			)
 			let host = makeToolbarHost(toolbar: toolbar, contentController: workspaceController, size: windowSize)

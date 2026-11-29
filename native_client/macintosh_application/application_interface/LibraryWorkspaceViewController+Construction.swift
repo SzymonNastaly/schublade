@@ -39,6 +39,7 @@ extension LibraryWorkspaceViewController {
 			onDragFailed: { target()?.reportDragFailure($0) },
 			onRequestAddFolder: { target()?.enrollFolderAction(nil) },
 			onRequestSearchAllDocuments: { target()?.searchAllDocuments() },
+			onChooseFilter: { target()?.chooseFilter($0) },
 			onRowCommand: { target()?.perform($0, on: $1) },
 			shareableItems: { row in
 				target().map { [$0.actions.shareableItem(for: row.document, suggestedFileName: row.suggestedFileName)] }

@@ -104,7 +104,7 @@ public final class StatusItemController: NSObject, NSMenuDelegate {
 	public func contentRevisionChanged() {
 		Task {
 			// The archive's newest documents, however old: Recently Added covers only 30 days.
-			let request = ListingRequest.browse(scope: .allDocuments, order: .addition)
+			let request = ListingRequest.browse(scope: .allDocuments, order: .addition, filter: ListingFilter())
 			guard let reply = try? await queries.listDocuments(request: request, preceding: nil) else {
 				return
 			}

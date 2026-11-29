@@ -5,12 +5,13 @@ import LibraryPresentation
 
 /// Owns the unified window toolbar. Its items stand over the parts of the workspace's split view
 /// they act on, kept there by the system's tracking separators: the sidebar's toggle and Back over
-/// the sidebar, Sort over the list, Original and Text, Share, and the search field over the reader,
+/// the sidebar, Sort and Filter over the list, Original and Text, Share, and the search field over the reader,
 /// and the inspector's toggle over the inspector. A page that is not about documents shows only
 /// what still applies.
 final class WorkspaceToolbarController: NSObject {
 	private static let backIdentifier = NSToolbarItem.Identifier("schublade.back")
 	private static let sortIdentifier = NSToolbarItem.Identifier("schublade.sort")
+	private static let filterIdentifier = NSToolbarItem.Identifier("schublade.filter")
 	private static let listSeparatorIdentifier = NSToolbarItem.Identifier("schublade.listSeparator")
 	private static let searchIdentifier = NSToolbarItem.Identifier("schublade.search")
 	private static let shareIdentifier = NSToolbarItem.Identifier("schublade.share")
@@ -39,6 +40,7 @@ final class WorkspaceToolbarController: NSObject {
 		(.sidebarTrackingSeparator, .always),
 		(.flexibleSpace, .whileDocumentsShow),
 		(sortIdentifier, .whileDocumentsShow),
+		(filterIdentifier, .whileDocumentsShow),
 		(listSeparatorIdentifier, .whileDocumentsShow),
 		(readerTabIdentifier, .whileDocumentsShow),
 		(.flexibleSpace, .always),
@@ -52,6 +54,7 @@ final class WorkspaceToolbarController: NSObject {
 	let toolbar = NSToolbar(identifier: NSToolbar.Identifier("org.schublade.libraryToolbar"))
 	private let backItem = NSToolbarItem(itemIdentifier: backIdentifier)
 	private let sortItem = NSMenuToolbarItem(itemIdentifier: sortIdentifier)
+	private let filterItem = NSMenuToolbarItem(itemIdentifier: filterIdentifier)
 	private let searchItem = NSSearchToolbarItem(itemIdentifier: searchIdentifier)
 	private let shareItem = NSSharingServicePickerToolbarItem(itemIdentifier: shareIdentifier)
 	private lazy var readerTabGroup = NSToolbarItemGroup(
@@ -63,12 +66,16 @@ final class WorkspaceToolbarController: NSObject {
 		action: #selector(readerTabChosen(_:))
 	)
 	private let sortMenu = NSMenu()
+	private let filterMenu = NSMenu()
+	/// What the filter menu shows now, so that a render that changes nothing rebuilds nothing.
+	private var shownFilter: ListingFilterPresentation?
 	/// The places in `arrangement` of the items the toolbar shows now.
 	private var shownPlaces: [Int]
 	private weak var trackedSplitView: NSSplitView?
 
 	private let onNavigateBack: () -> Void
 	private let onSelectOrder: (ListingOrder) -> Void
+	private let onSelectFilter: (ListingFilter) -> Void
 	private let onSelectReaderTab: (ReaderTab) -> Void
 	private let onSearchTextChanged: (String) -> Void
 	private let onMoveFocusToList: (_ selectsFirstDocument: Bool) -> Void
@@ -77,6 +84,7 @@ final class WorkspaceToolbarController: NSObject {
 	init(
 		onNavigateBack: @escaping () -> Void,
 		onSelectOrder: @escaping (ListingOrder) -> Void,
+		onSelectFilter: @escaping (ListingFilter) -> Void,
 		onSelectReaderTab: @escaping (ReaderTab) -> Void,
 		onSearchTextChanged: @escaping (String) -> Void,
 		onMoveFocusToList: @escaping (_ selectsFirstDocument: Bool) -> Void,
@@ -84,6 +92,7 @@ final class WorkspaceToolbarController: NSObject {
 	) {
 		self.onNavigateBack = onNavigateBack
 		self.onSelectOrder = onSelectOrder
+		self.onSelectFilter = onSelectFilter
 		self.onSelectReaderTab = onSelectReaderTab
 		self.onSearchTextChanged = onSearchTextChanged
 		self.onMoveFocusToList = onMoveFocusToList
@@ -133,6 +142,7 @@ final class WorkspaceToolbarController: NSObject {
 				item.state = order == workspace.effectiveOrder ? .on : .off
 			}
 		}
+		applyFilter(workspace.filter)
 		searchItem.searchField.placeholderString = workspace.searchPlaceholder
 		if searchItem.searchField.stringValue != navigation.searchText {
 			searchItem.searchField.stringValue = navigation.searchText
@@ -140,6 +150,25 @@ final class WorkspaceToolbarController: NSObject {
 		shareItem.isEnabled = hasSelectedDocument
 		readerTabGroup.isEnabled = workspace.offersReaderTabs(for: navigation)
 		readerTabGroup.selectedIndex = Self.readerTabs.firstIndex(of: navigation.shownReaderTab) ?? 0
+	}
+
+	private func applyFilter(_ presentation: ListingFilterPresentation?) {
+		filterItem.isEnabled = presentation != nil
+		guard presentation != shownFilter || filterMenu.items.isEmpty else {
+			return
+		}
+		shownFilter = presentation
+		ListingFilterMenu.populate(
+			filterMenu,
+			from: presentation,
+			target: self,
+			action: #selector(filterMenuItemChosen(_:))
+		)
+		let isActive = presentation?.isActive ?? false
+		filterItem.image = NSImage(
+			systemSymbolName: isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
+			accessibilityDescription: "Filter"
+		)
 	}
 
 	func focusSearchField() {
@@ -155,6 +184,11 @@ final class WorkspaceToolbarController: NSObject {
 		backItem.action = #selector(backPressed)
 
 		configureSortMenu()
+		filterItem.label = "Filter"
+		filterItem.toolTip = "Filter Documents"
+		filterItem.menu = filterMenu
+		filterItem.showsIndicator = true
+		applyFilter(nil)
 
 		searchItem.searchField.delegate = self
 		searchItem.searchField.target = self
@@ -227,6 +261,13 @@ final class WorkspaceToolbarController: NSObject {
 		onSelectOrder(order)
 	}
 
+	@objc private func filterMenuItemChosen(_ sender: NSMenuItem) {
+		guard let choice = sender.representedObject as? FilterMenuChoice else {
+			return
+		}
+		onSelectFilter(choice.filter)
+	}
+
 	@objc private func readerTabChosen(_: Any?) {
 		let index = readerTabGroup.selectedIndex
 		guard Self.readerTabs.indices.contains(index) else {
@@ -259,6 +300,8 @@ extension WorkspaceToolbarController: NSToolbarDelegate, NSSearchFieldDelegate {
 			backItem
 		case Self.sortIdentifier:
 			sortItem
+		case Self.filterIdentifier:
+			filterItem
 		case .sidebarTrackingSeparator, Self.listSeparatorIdentifier, .inspectorTrackingSeparator:
 			trackedSplitView.map { splitView in
 				NSTrackingSeparatorToolbarItem(

@@ -168,6 +168,18 @@ extension LibraryWorkspaceViewController {
 		onNavigationChange? { $0.browseOrder = selected }
 	}
 
+	/// An item of View's Filter menu, which carries the filter it gives.
+	@objc func chooseListingFilter(_ sender: NSMenuItem) {
+		guard let choice = sender.representedObject as? FilterMenuChoice else {
+			return
+		}
+		chooseFilter(choice.filter)
+	}
+
+	func chooseFilter(_ filter: ListingFilter) {
+		onNavigationChange? { $0.filter = filter }
+	}
+
 	func navigateToScope(_ scope: NamedScope) {
 		onNavigationChange? { $0.visit(.library(scope.scope, title: scope.name)) }
 	}

@@ -35,7 +35,7 @@ final class DocumentReaderViewController: NSViewController {
 		switch action {
 		case .replaceToken: self?.onReplaceToken()
 		case .tryAgain: self?.reloadCurrentDocumentRepresentations()
-		case .addFolder, .searchAllDocuments, .reviewFolder, .showUploads, .resumeUploads: break
+		case .addFolder, .searchAllDocuments, .reviewFolder, .showUploads, .resumeUploads, .clearFilters: break
 		}
 	}
 

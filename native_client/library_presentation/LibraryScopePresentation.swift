@@ -22,12 +22,14 @@ public struct LibraryScopePresentation: Equatable, Sendable {
 		self.searchAllDocumentsAvailable = searchAllDocumentsAvailable
 	}
 
-	/// `name` is the name a member, category, tag, or sender was chosen by.
+	/// `name` is the name a member, category, tag, or sender was chosen by. `filter` narrows the
+	/// browse and the search alike.
 	public static func resolve(
 		scope: LibraryScope,
 		name: String?,
 		searchText: String,
-		browseOrder: ListingOrder
+		browseOrder: ListingOrder,
+		filter: ListingFilter = ListingFilter()
 	) -> LibraryScopePresentation {
 		let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 		let isSearching = !query.isEmpty
@@ -35,12 +37,19 @@ public struct LibraryScopePresentation: Equatable, Sendable {
 		return LibraryScopePresentation(
 			title: scopeTitle(scope, name: name),
 			request: isSearching
-				? .search(scope: scope, text: query)
-				: .browse(scope: scope, order: effectiveOrder),
+				? .search(scope: scope, text: query, filter: filter)
+				: .browse(scope: scope, order: effectiveOrder, filter: filter),
 			effectiveOrder: effectiveOrder,
 			allowsSortSelection: !isSearching && scope != .recentlyAdded,
 			searchAllDocumentsAvailable: isSearching && scope != .allDocuments
 		)
+	}
+
+	/// The scope the request lists.
+	public var scope: LibraryScope {
+		switch request {
+		case let .browse(scope, _, _), let .search(scope, _, _): scope
+		}
 	}
 
 	public static func textIndexingNotice(searchText: String, counts: LibraryCounts) -> String? {

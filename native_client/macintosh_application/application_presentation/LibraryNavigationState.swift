@@ -2,14 +2,17 @@ import ApplicationBindings
 import Foundation
 import LibraryPresentation
 
-/// What a person currently views in the window: the selected destination, search, order, document,
-/// reader tab, inspector visibility, the places Back and Forward reach, and any token replacement in
-/// progress.
+/// What a person currently views in the window: the selected destination, search, order, filter,
+/// document, reader tab, inspector visibility, the places Back and Forward reach, and any token
+/// replacement in progress.
 public struct LibraryNavigationState: Equatable, Sendable {
 	public var destination: NavigationDestination
 	public private(set) var history = NavigationHistory()
 	public var searchText: String
 	public var browseOrder: ListingOrder
+	/// What the list keeps of its destination. A filter belongs to the place it was chosen in, so
+	/// leaving the place, by a visit or by Back and Forward, clears it.
+	public var filter: ListingFilter
 	public var selectedDocument: DocumentIdentifier?
 	/// The tab a person chose.
 	public var readerTab: ReaderTab
@@ -23,6 +26,7 @@ public struct LibraryNavigationState: Equatable, Sendable {
 		destination: NavigationDestination = .library(.allDocuments, title: nil),
 		searchText: String = "",
 		browseOrder: ListingOrder = .documentDate,
+		filter: ListingFilter = ListingFilter(),
 		selectedDocument: DocumentIdentifier? = nil,
 		readerTab: ReaderTab = .original,
 		inspectorVisible: Bool = true,
@@ -31,6 +35,7 @@ public struct LibraryNavigationState: Equatable, Sendable {
 		self.destination = destination
 		self.searchText = searchText
 		self.browseOrder = browseOrder
+		self.filter = filter
 		self.selectedDocument = selectedDocument
 		self.readerTab = readerTab
 		self.inspectorVisible = inspectorVisible
@@ -57,6 +62,7 @@ public struct LibraryNavigationState: Equatable, Sendable {
 	public mutating func visit(_ next: NavigationDestination, selecting document: DocumentIdentifier? = nil) {
 		if next != destination {
 			history.leave(VisitedPlace(destination: destination, selectedDocument: selectedDocument))
+			filter = ListingFilter()
 		}
 		destination = next
 		selectedDocument = document
@@ -75,6 +81,7 @@ public struct LibraryNavigationState: Equatable, Sendable {
 		}
 		destination = place.destination
 		selectedDocument = place.selectedDocument
+		filter = ListingFilter()
 		return true
 	}
 
@@ -90,7 +97,8 @@ public struct LibraryNavigationState: Equatable, Sendable {
 			scope: scope,
 			name: name,
 			searchText: searchText,
-			browseOrder: browseOrder
+			browseOrder: browseOrder,
+			filter: filter
 		).request
 	}
 

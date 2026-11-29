@@ -102,9 +102,12 @@ public enum WindowContent: Equatable, Sendable {
 					scope: scope,
 					name: name,
 					searchText: navigation.searchText,
-					browseOrder: navigation.browseOrder
+					browseOrder: navigation.browseOrder,
+					filter: navigation.filter
 				),
-				scope: scope,
+				filter: detailMode == .documents
+					? ListingFilterPresentation.resolve(filter: navigation.filter, scope: scope, facets: facets)
+					: nil,
 				detailMode: detailMode,
 				sidebar: sidebar,
 				indexingNotice: LibraryScopePresentation.textIndexingNotice(
@@ -133,12 +136,12 @@ public enum WindowContent: Equatable, Sendable {
 
 	private static func listingWorkspace(
 		listing: LibraryScopePresentation,
-		scope: LibraryScope,
+		filter: ListingFilterPresentation?,
 		detailMode: WorkspaceDetailMode,
 		sidebar: SidebarPresentation,
 		indexingNotice: String?
 	) -> LibraryWorkspacePresentation {
-		let showsBackButton = if case .sender = scope {
+		let showsBackButton = if case .sender = listing.scope {
 			true
 		} else {
 			false
@@ -151,6 +154,7 @@ public enum WindowContent: Equatable, Sendable {
 			sidebar: sidebar,
 			allowsSortSelection: listing.allowsSortSelection,
 			effectiveOrder: listing.effectiveOrder,
+			filter: filter,
 			searchAllDocumentsAvailable: listing.searchAllDocumentsAvailable,
 			textIndexingNotice: indexingNotice,
 			searchPlaceholder: "Search \(listing.title)"
@@ -209,6 +213,7 @@ public enum WindowContent: Equatable, Sendable {
 			sidebar: sidebar,
 			allowsSortSelection: false,
 			effectiveOrder: navigation.browseOrder,
+			filter: nil,
 			searchAllDocumentsAvailable: false,
 			textIndexingNotice: nil,
 			searchPlaceholder: "Search All Documents"
