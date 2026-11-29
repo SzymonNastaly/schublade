@@ -11,13 +11,15 @@ use std::time::{Duration, SystemTime};
 
 use archive_access::{ArchiveToken, ContentDigest, DocumentIdentifier, Timestamp};
 use archive_replica::replica_records::{
-    CalendarDate, DocumentCondition, DocumentRecord, ExtractedField, FieldValue, IngestionStage, PersonAssignment,
-    SenderIdentifier, SenderRecord,
+    CalendarDate, CategoryIdentifier, CategoryRecord, DocumentCondition, DocumentRecord, ExtractedField, FieldValue,
+    IngestionStage, MemberIdentifier, MemberRecord, PersonAssignment, SenderIdentifier, SenderRecord, TagIdentifier,
+    TagRecord,
 };
 use archive_replica::{
-    ArchiveReader, DocumentListing, LibraryScope, ListingDifference, ListingOrder, ListingRequest, ListingRow, Replica,
-    ReplicaEvent, ReplicaQueries, ReplicaStore, RepresentationRefusal, RowPassage, SynchronizationInput,
-    SynchronizationState, WakeReason, exchange_page, listing_difference,
+    ArchiveReader, DocumentKind, DocumentListing, LibraryScope, ListingDifference, ListingFilter, ListingOrder,
+    ListingRequest, ListingRow, PersonFilter, Replica, ReplicaEvent, ReplicaQueries, ReplicaStore,
+    RepresentationRefusal, RowPassage, SynchronizationInput, SynchronizationState, WakeReason, YearCount,
+    exchange_page, listing_difference,
 };
 use scenario_support::{ARCHIVE_ORIGIN, Generator, START, TOKEN, attach, identifier, start_replica, status_after};
 use scripted_archive::ScriptedArchive;
@@ -141,10 +143,12 @@ fn the_difference_of_two_listings_applied_to_the_first_gives_the_second() {
     let by_date = ListingRequest::Browse {
         scope: LibraryScope::AllDocuments,
         order: ListingOrder::DocumentDate,
+        filter: ListingFilter::default(),
     };
     let by_title = ListingRequest::Browse {
         scope: LibraryScope::AllDocuments,
         order: ListingOrder::Title,
+        filter: ListingFilter::default(),
     };
 
     // One change of each kind, with the positions a table view receives.
@@ -258,6 +262,241 @@ fn the_difference_of_two_listings_applied_to_the_first_gives_the_second() {
     }
 }
 
+/// A date field as the archive delivers it.
+fn date_field(date: &str) -> ExtractedField {
+    ExtractedField {
+        value: FieldValue::Date(CalendarDate::parse(date).unwrap()),
+        confidence: None,
+    }
+}
+
+/// The numbers of the documents a browse by date lists, in their order, without the headings.
+fn listed_numbers(copy: &mut ListedCopy, scope: LibraryScope, filter: ListingFilter) -> Vec<String> {
+    let request = ListingRequest::Browse {
+        scope,
+        order: ListingOrder::DocumentDate,
+        filter,
+    };
+    let listing = copy.list(&request);
+    outline(&listing)
+        .into_iter()
+        .filter(|row| row.starts_with("document"))
+        .collect()
+}
+
+#[test]
+fn each_part_of_a_filter_narrows_the_scope_and_the_parts_combine() {
+    let lena = MemberIdentifier::parse(&identifier(1, 1)).unwrap();
+    let invoices = CategoryIdentifier::parse(&identifier(3, 1)).unwrap();
+    let tax = TagIdentifier::parse(&identifier(4, 1)).unwrap();
+    let mut copy = ListedCopy::of_an_empty_archive();
+    copy.archive.put_member(MemberRecord {
+        identifier: lena.clone(),
+        display_name: "Lena Kentzler".to_owned(),
+    });
+    copy.archive.put_category(CategoryRecord {
+        identifier: invoices.clone(),
+        name: "Invoice".to_owned(),
+        expected_fields: Vec::new(),
+    });
+    copy.archive.put_tag(TagRecord {
+        identifier: tax.clone(),
+        name: "Steuer".to_owned(),
+        color_hex: None,
+    });
+    let amount = BTreeMap::from([(
+        "amount".to_owned(),
+        ExtractedField {
+            value: FieldValue::Number(72.09),
+            confidence: None,
+        },
+    )]);
+    // Lena's PDF invoice of 2025 with an amount, the one every part of the filter below keeps.
+    copy.archive.put_document(DocumentRecord {
+        person: PersonAssignment::Member(lena.clone()),
+        category: Some(invoices.clone()),
+        tags: BTreeSet::from([tax.clone()]),
+        fields: amount.clone(),
+        ..letter(1, "Zahnarztrechnung", "2025-06-12")
+    });
+    // The same invoice, photographed.
+    copy.archive.put_document(DocumentRecord {
+        person: PersonAssignment::Member(lena.clone()),
+        category: Some(invoices.clone()),
+        media_type: "image/jpeg".to_owned(),
+        ..letter(2, "Quittung", "2025-03-01")
+    });
+    // Lena's invoice of 2026.
+    copy.archive.put_document(DocumentRecord {
+        person: PersonAssignment::Member(lena.clone()),
+        category: Some(invoices.clone()),
+        fields: amount,
+        ..letter(3, "Stromrechnung", "2026-02-10")
+    });
+    // A household invoice of 2025 with the tag.
+    copy.archive.put_document(DocumentRecord {
+        category: Some(invoices.clone()),
+        tags: BTreeSet::from([tax.clone()]),
+        ..letter(4, "Grundsteuerbescheid", "2025-08-15")
+    });
+    // A household letter of 2025, a WebP picture.
+    copy.archive.put_document(DocumentRecord {
+        media_type: "image/webp".to_owned(),
+        ..letter(5, "Mietvertrag", "2025-01-20")
+    });
+
+    let every = ListingFilter::default;
+    let all = LibraryScope::AllDocuments;
+    assert_eq!(
+        listed_numbers(&mut copy, all.clone(), every()),
+        ["document 3", "document 4", "document 1", "document 2", "document 5"]
+    );
+    let narrowed = [
+        (
+            ListingFilter {
+                kind: Some(DocumentKind::PortableDocument),
+                ..every()
+            },
+            vec!["document 3", "document 4", "document 1"],
+        ),
+        (
+            ListingFilter {
+                kind: Some(DocumentKind::Picture),
+                ..every()
+            },
+            vec!["document 2", "document 5"],
+        ),
+        (
+            ListingFilter {
+                year: Some(2026),
+                ..every()
+            },
+            vec!["document 3"],
+        ),
+        (
+            ListingFilter {
+                person: Some(PersonFilter::Member(lena.clone())),
+                ..every()
+            },
+            vec!["document 3", "document 1", "document 2"],
+        ),
+        (
+            ListingFilter {
+                person: Some(PersonFilter::Household),
+                ..every()
+            },
+            vec!["document 4", "document 5"],
+        ),
+        (
+            ListingFilter {
+                category: Some(invoices.clone()),
+                ..every()
+            },
+            vec!["document 3", "document 4", "document 1", "document 2"],
+        ),
+        (
+            ListingFilter {
+                tag: Some(tax.clone()),
+                ..every()
+            },
+            vec!["document 4", "document 1"],
+        ),
+        (
+            ListingFilter {
+                with_amount: true,
+                ..every()
+            },
+            vec!["document 3", "document 1"],
+        ),
+    ];
+    for (filter, expected) in narrowed {
+        assert_eq!(
+            listed_numbers(&mut copy, all.clone(), filter.clone()),
+            expected,
+            "{filter:?}"
+        );
+    }
+
+    // Lena's invoices from 2025 that are PDFs, then the same filter within a tag and a search.
+    let pdf_invoices_of_2025 = ListingFilter {
+        kind: Some(DocumentKind::PortableDocument),
+        year: Some(2025),
+        category: Some(invoices),
+        ..every()
+    };
+    assert_eq!(
+        listed_numbers(&mut copy, LibraryScope::Member(lena), pdf_invoices_of_2025.clone()),
+        ["document 1"]
+    );
+    assert_eq!(
+        listed_numbers(&mut copy, LibraryScope::Tag(tax), pdf_invoices_of_2025),
+        ["document 4", "document 1"]
+    );
+    let search = ListingRequest::Search {
+        scope: all,
+        text: "rechnung".to_owned(),
+        filter: ListingFilter {
+            year: Some(2025),
+            ..every()
+        },
+    };
+    assert_eq!(outline(&copy.list(&search)), ["DetailsMatched", "document 1"]);
+}
+
+#[test]
+fn a_deadline_filter_keeps_due_and_renewal_dates_from_a_week_before_to_a_month_after_today() {
+    // START is 2026-09-21, so the window runs from 2026-09-14 to 2026-10-21.
+    let mut copy = ListedCopy::of_an_empty_archive();
+    for (number, key, date) in [
+        (1, "due_date", "2026-09-13"),
+        (2, "due_date", "2026-09-14"),
+        (3, "renewal_date", "2026-10-21"),
+        (4, "renewal_date", "2026-10-22"),
+        (5, "issue_date", "2026-09-21"),
+    ] {
+        copy.archive.put_document(DocumentRecord {
+            fields: BTreeMap::from([(key.to_owned(), date_field(date))]),
+            ..letter(number, "Beitragsrechnung", "2026-01-05")
+        });
+    }
+    let approaching = ListingFilter {
+        approaching_deadline: true,
+        ..ListingFilter::default()
+    };
+    assert_eq!(
+        listed_numbers(&mut copy, LibraryScope::AllDocuments, approaching),
+        ["document 3", "document 2"]
+    );
+}
+
+#[test]
+fn the_facets_name_every_year_of_the_listing_dates_newest_first() {
+    let mut copy = ListedCopy::of_an_empty_archive();
+    copy.archive.put_document(letter(1, "Stromrechnung", "2026-09-22"));
+    copy.archive.put_document(letter(2, "Mietvertrag", "2024-08-03"));
+    copy.archive.put_document(letter(3, "Kontoauszug", "2026-01-31"));
+    // A file without a date takes the day it arrived, in 2026.
+    copy.archive.put_document(arriving(4));
+    copy.list(&ListingRequest::Browse {
+        scope: LibraryScope::AllDocuments,
+        order: ListingOrder::DocumentDate,
+        filter: ListingFilter::default(),
+    });
+    assert_eq!(
+        copy.queries.facets().unwrap().years,
+        [
+            YearCount {
+                year: 2026,
+                documents: 3
+            },
+            YearCount {
+                year: 2024,
+                documents: 1
+            }
+        ]
+    );
+}
+
 /// Follows the replica until it has read the journal's end and every text.
 fn settled(replica: &Replica, events: &Receiver<ReplicaEvent>, held_revision: u64) -> u64 {
     let mut revision = held_revision;
@@ -278,6 +517,7 @@ fn found(replica: &Replica, text: &str) -> Vec<String> {
     let request = ListingRequest::Search {
         scope: LibraryScope::AllDocuments,
         text: text.to_owned(),
+        filter: ListingFilter::default(),
     };
     let listing = replica.list_documents(&request, None).unwrap().listing;
     rows_of(&listing)

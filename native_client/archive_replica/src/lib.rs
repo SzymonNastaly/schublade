@@ -45,8 +45,9 @@ use archive_access::{
 pub use archive_reader::{ArchiveReader, HttpArchiveReader, OriginalAnswer, PageAnswer, ThumbnailAnswer};
 pub use document_detail::{DetailField, DocumentDetail, DocumentPerson, OriginalKind};
 pub use document_listing::{
-    Amount, DocumentListing, DocumentRow, LibraryScope, ListingAnswer, ListingDifference, ListingHeading, ListingOrder,
-    ListingRequest, ListingRow, NamedScope, ReplicaFacets, RowPassage, ScopeCount, listing_difference,
+    Amount, DocumentKind, DocumentListing, DocumentRow, LibraryScope, ListingAnswer, ListingDifference, ListingFilter,
+    ListingHeading, ListingOrder, ListingRequest, ListingRow, NamedScope, PersonFilter, ReplicaFacets, RowPassage,
+    ScopeCount, YearCount, listing_difference,
 };
 pub use replica_coordinator::exchange_page;
 pub use replica_queries::{DocumentRevision, DocumentRevisions, ReplicaQueries, RepresentationSource, TextStanding};

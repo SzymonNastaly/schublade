@@ -111,6 +111,15 @@ pub struct LibraryFacets {
     pub members: Vec<ScopeCount>,
     pub categories: Vec<ScopeCount>,
     pub tags: Vec<ScopeCount>,
+    /// The years of the documents' listing dates, the newest first.
+    #[uniffi(default = [])]
+    pub years: Vec<YearCount>,
+}
+
+#[derive(uniffi::Record, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct YearCount {
+    pub year: u16,
+    pub documents: u64,
 }
 
 #[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -121,10 +130,51 @@ pub enum ListingOrder {
     Sender,
 }
 
+/// An email the archive printed is a PDF.
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DocumentKind {
+    PortableDocument,
+    Picture,
+}
+
+#[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum PersonFilter {
+    Household,
+    Member { member: MemberIdentifier },
+}
+
+/// What a list keeps of its scope. Every part that is set narrows it further.
+#[derive(uniffi::Record, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct ListingFilter {
+    #[uniffi(default = None)]
+    pub kind: Option<DocumentKind>,
+    #[uniffi(default = None)]
+    pub year: Option<u16>,
+    #[uniffi(default = None)]
+    pub person: Option<PersonFilter>,
+    #[uniffi(default = None)]
+    pub category: Option<CategoryIdentifier>,
+    #[uniffi(default = None)]
+    pub tag: Option<TagIdentifier>,
+    #[uniffi(default = false)]
+    pub with_amount: bool,
+    /// A `due_date` or `renewal_date` from 7 days ago to 30 days ahead.
+    #[uniffi(default = false)]
+    pub approaching_deadline: bool,
+}
+
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ListingRequest {
-    Browse { scope: LibraryScope, order: ListingOrder },
-    Search { scope: LibraryScope, text: String },
+    Browse {
+        scope: LibraryScope,
+        order: ListingOrder,
+        filter: ListingFilter,
+    },
+    Search {
+        scope: LibraryScope,
+        text: String,
+        filter: ListingFilter,
+    },
 }
 
 #[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -411,21 +461,64 @@ pub(crate) fn to_core_listing_request(
     request: ListingRequest,
 ) -> Result<archive_replica::ListingRequest, ApplicationFault> {
     Ok(match request {
-        ListingRequest::Browse { scope, order } => archive_replica::ListingRequest::Browse {
+        ListingRequest::Browse { scope, order, filter } => archive_replica::ListingRequest::Browse {
             scope: to_core_scope(scope)?,
             order: to_core_order(order),
+            filter: to_core_filter(filter)?,
         },
-        ListingRequest::Search { scope, text } => archive_replica::ListingRequest::Search {
+        ListingRequest::Search { scope, text, filter } => archive_replica::ListingRequest::Search {
             scope: to_core_scope(scope)?,
             text,
+            filter: to_core_filter(filter)?,
         },
     })
 }
 
-fn to_core_scope(scope: LibraryScope) -> Result<archive_replica::LibraryScope, ApplicationFault> {
-    let invalid = |kind: &str, value: &str| ApplicationFault::Unexpected {
+fn invalid_identifier(kind: &str, value: &str) -> ApplicationFault {
+    ApplicationFault::Unexpected {
         detail: format!("Invalid {kind} identifier: {value}"),
-    };
+    }
+}
+
+fn to_core_filter(filter: ListingFilter) -> Result<archive_replica::ListingFilter, ApplicationFault> {
+    let ListingFilter {
+        kind,
+        year,
+        person,
+        category,
+        tag,
+        with_amount,
+        approaching_deadline,
+    } = filter;
+    Ok(archive_replica::ListingFilter {
+        kind: kind.map(|kind| match kind {
+            DocumentKind::PortableDocument => archive_replica::DocumentKind::PortableDocument,
+            DocumentKind::Picture => archive_replica::DocumentKind::Picture,
+        }),
+        year,
+        person: person
+            .map(|person| match person {
+                PersonFilter::Household => Ok(archive_replica::PersonFilter::Household),
+                PersonFilter::Member { member } => CoreMemberIdentifier::parse(&member.value)
+                    .map(archive_replica::PersonFilter::Member)
+                    .ok_or_else(|| invalid_identifier("member", &member.value)),
+            })
+            .transpose()?,
+        category: category
+            .map(|category| {
+                CoreCategoryIdentifier::parse(&category.value)
+                    .ok_or_else(|| invalid_identifier("category", &category.value))
+            })
+            .transpose()?,
+        tag: tag
+            .map(|tag| CoreTagIdentifier::parse(&tag.value).ok_or_else(|| invalid_identifier("tag", &tag.value)))
+            .transpose()?,
+        with_amount,
+        approaching_deadline,
+    })
+}
+
+fn to_core_scope(scope: LibraryScope) -> Result<archive_replica::LibraryScope, ApplicationFault> {
     Ok(match scope {
         LibraryScope::AllDocuments => archive_replica::LibraryScope::AllDocuments,
         LibraryScope::RecentlyAdded => archive_replica::LibraryScope::RecentlyAdded,
@@ -433,16 +526,17 @@ fn to_core_scope(scope: LibraryScope) -> Result<archive_replica::LibraryScope, A
         LibraryScope::Failed => archive_replica::LibraryScope::Failed,
         LibraryScope::Household => archive_replica::LibraryScope::Household,
         LibraryScope::Member { member } => archive_replica::LibraryScope::Member(
-            CoreMemberIdentifier::parse(&member.value).ok_or_else(|| invalid("member", &member.value))?,
+            CoreMemberIdentifier::parse(&member.value).ok_or_else(|| invalid_identifier("member", &member.value))?,
         ),
         LibraryScope::Category { category } => archive_replica::LibraryScope::Category(
-            CoreCategoryIdentifier::parse(&category.value).ok_or_else(|| invalid("category", &category.value))?,
+            CoreCategoryIdentifier::parse(&category.value)
+                .ok_or_else(|| invalid_identifier("category", &category.value))?,
         ),
         LibraryScope::Tag { tag } => archive_replica::LibraryScope::Tag(
-            CoreTagIdentifier::parse(&tag.value).ok_or_else(|| invalid("tag", &tag.value))?,
+            CoreTagIdentifier::parse(&tag.value).ok_or_else(|| invalid_identifier("tag", &tag.value))?,
         ),
         LibraryScope::Sender { sender } => archive_replica::LibraryScope::Sender(
-            CoreSenderIdentifier::parse(&sender.value).ok_or_else(|| invalid("sender", &sender.value))?,
+            CoreSenderIdentifier::parse(&sender.value).ok_or_else(|| invalid_identifier("sender", &sender.value))?,
         ),
     })
 }
@@ -485,6 +579,7 @@ pub(crate) fn library_facets(facets: archive_replica::ReplicaFacets) -> LibraryF
         members,
         categories,
         tags,
+        years,
     } = facets;
     LibraryFacets {
         content_revision,
@@ -495,6 +590,10 @@ pub(crate) fn library_facets(facets: archive_replica::ReplicaFacets) -> LibraryF
         members: members.into_iter().map(scope_count).collect(),
         categories: categories.into_iter().map(scope_count).collect(),
         tags: tags.into_iter().map(scope_count).collect(),
+        years: years
+            .into_iter()
+            .map(|archive_replica::YearCount { year, documents }| YearCount { year, documents })
+            .collect(),
     }
 }
 

@@ -14,7 +14,8 @@ use archive_replica::replica_records::{
     JournalCursor, JournalPage, PersonAssignment, SenderIdentifier, SenderRecord, TagIdentifier, TagRecord,
 };
 use archive_replica::{
-    LibraryScope, ListingOrder, ListingRequest, ListingRow, ReplicaQueries, ReplicaStore, RetrievedText, RowPassage,
+    LibraryScope, ListingFilter, ListingOrder, ListingRequest, ListingRow, ReplicaQueries, ReplicaStore, RetrievedText,
+    RowPassage,
 };
 
 const DOCUMENTS: usize = 5_000;
@@ -461,12 +462,14 @@ fn main() {
     let search = |text: &str| ListingRequest::Search {
         scope: LibraryScope::AllDocuments,
         text: text.to_owned(),
+        filter: ListingFilter::default(),
     };
     measure(
         "every document by date",
         ListingRequest::Browse {
             scope: LibraryScope::AllDocuments,
             order: ListingOrder::DocumentDate,
+            filter: ListingFilter::default(),
         },
     );
     measure(
@@ -474,6 +477,7 @@ fn main() {
         ListingRequest::Browse {
             scope: LibraryScope::AllDocuments,
             order: ListingOrder::Title,
+            filter: ListingFilter::default(),
         },
     );
     measure("an IBAN (one document)", search("DE28930245800000000417"));

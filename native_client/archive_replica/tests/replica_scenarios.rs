@@ -22,9 +22,9 @@ use archive_replica::replica_records::{
     MemberRecord, PersonAssignment, SenderIdentifier, SenderRecord, TagIdentifier, TagRecord,
 };
 use archive_replica::{
-    ArchiveReader, LibraryScope, ListingHeading, ListingRequest, ListingRow, MirroredArchive, OriginalAnswer,
-    PageAnswer, Replica, ReplicaEvent, ReplicaFault, ReplicaSettings, ReplicaStatus, ReplicaStore, RowPassage,
-    SuspensionReason, SynchronizationInput, SynchronizationState, SynchronizationTiming, ThumbnailAnswer,
+    ArchiveReader, LibraryScope, ListingFilter, ListingHeading, ListingRequest, ListingRow, MirroredArchive,
+    OriginalAnswer, PageAnswer, Replica, ReplicaEvent, ReplicaFault, ReplicaSettings, ReplicaStatus, ReplicaStore,
+    RowPassage, SuspensionReason, SynchronizationInput, SynchronizationState, SynchronizationTiming, ThumbnailAnswer,
     exchange_page,
 };
 use scenario_support::{ARCHIVE_ORIGIN, Generator, START, TOKEN, attach, identifier, start_replica, status_after};
@@ -581,6 +581,7 @@ fn a_follower_sees_the_fill_complete_with_every_text_and_never_an_older_revision
             &ListingRequest::Search {
                 scope: LibraryScope::AllDocuments,
                 text: "48213".to_owned(),
+                filter: ListingFilter::default(),
             },
             None,
         )

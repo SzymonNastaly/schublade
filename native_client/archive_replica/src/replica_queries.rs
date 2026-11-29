@@ -14,8 +14,8 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, ToSql};
 
 use crate::document_detail::{DetailField, DocumentDetail, DocumentPerson, OriginalKind, suggested_file_name};
 use crate::document_listing::{
-    Amount, DocumentListing, DocumentRow, LibraryScope, ListingHeading, ListingOrder, ListingRequest, ListingRow,
-    NamedScope, ReplicaFacets, RowPassage, ScopeCount,
+    Amount, DocumentListing, DocumentRow, LibraryScope, ListingFilter, ListingHeading, ListingOrder, ListingRequest,
+    ListingRow, NamedScope, PersonFilter, ReplicaFacets, RowPassage, ScopeCount, YearCount,
 };
 use crate::replica_records::{
     CalendarDate, CategoryIdentifier, DocumentCondition, FieldValue, MemberIdentifier, SenderIdentifier, TagIdentifier,
@@ -93,13 +93,13 @@ impl ReplicaQueries {
         let snapshot = self.connection.transaction()?;
         let content_revision = content_revision(&snapshot)?;
         let rows = match request {
-            ListingRequest::Browse { scope, order } => browsed_rows(&snapshot, scope, *order, now)?,
-            ListingRequest::Search { scope, text } => {
+            ListingRequest::Browse { scope, order, filter } => browsed_rows(&snapshot, scope, filter, *order, now)?,
+            ListingRequest::Search { scope, text, filter } => {
                 let expression = SearchExpression::parse(text);
                 if expression.terms().is_empty() {
-                    browsed_rows(&snapshot, scope, ListingOrder::DocumentDate, now)?
+                    browsed_rows(&snapshot, scope, filter, ListingOrder::DocumentDate, now)?
                 } else {
-                    found_rows(&snapshot, scope, &expression, now)?
+                    found_rows(&snapshot, scope, filter, &expression, now)?
                 }
             }
         };
@@ -140,6 +140,18 @@ impl ReplicaQueries {
              GROUP BY tags.id ORDER BY document_count DESC, tags.name COLLATE NOCASE, tags.id",
             &|tag| TagIdentifier::parse(tag).map(LibraryScope::Tag),
         )?;
+        let years = snapshot
+            .prepare_cached(
+                "SELECT substr(listing_date, 1, 4) AS year, count(*) AS document_count \
+                 FROM documents GROUP BY year ORDER BY year DESC",
+            )?
+            .query_map([], |row| {
+                Ok(YearCount {
+                    year: stored(row, "year", |year: &str| year.parse().ok())?,
+                    documents: stored_count(row, "document_count")?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<YearCount>>>()?;
         snapshot
             .prepare_cached(
                 "SELECT count(*) AS documents, \
@@ -157,6 +169,7 @@ impl ReplicaQueries {
                     members,
                     categories,
                     tags,
+                    years,
                 })
             })
     }
@@ -361,6 +374,68 @@ fn scope_condition(scope: &LibraryScope, now: Timestamp) -> (&'static str, Optio
     }
 }
 
+/// What a filter adds to the condition of a scope. The text never changes, so a filter prepares
+/// no statement of its own: each part is a parameter, and a part that is not set is null or false.
+const FILTER_CONDITION: &str = "\
+     AND (:media_types IS NULL OR documents.media_type IN (SELECT value FROM json_each(:media_types))) \
+     AND (:year IS NULL OR substr(documents.listing_date, 1, 4) = :year) \
+     AND (NOT :household OR documents.person_assignment = 'household') \
+     AND (:member IS NULL OR documents.member_id = :member) \
+     AND (:category IS NULL OR documents.category_id = :category) \
+     AND (:tag IS NULL OR documents.id IN (SELECT document_id FROM document_tags WHERE tag_id = :tag)) \
+     AND (NOT :with_amount OR documents.amount IS NOT NULL) \
+     AND (NOT :approaching_deadline OR EXISTS (SELECT 1 FROM extracted_fields \
+     WHERE extracted_fields.document_id = documents.id AND field_key IN ('due_date', 'renewal_date') \
+     AND value_text BETWEEN date(:now / 1000, 'unixepoch', '-7 days') AND date(:now / 1000, 'unixepoch', '+30 days')))";
+
+/// The values of the parameters of `FILTER_CONDITION`.
+struct FilterParameters {
+    media_types: Option<String>,
+    year: Option<String>,
+    household: bool,
+    member: Option<String>,
+    category: Option<String>,
+    tag: Option<String>,
+    with_amount: bool,
+    approaching_deadline: bool,
+    now: i64,
+}
+
+impl FilterParameters {
+    fn of(filter: &ListingFilter, now: Timestamp) -> FilterParameters {
+        FilterParameters {
+            media_types: filter
+                .kind
+                .map(|kind| serde_json::to_string(kind.media_types()).unwrap_or_default()),
+            year: filter.year.map(|year| format!("{year:04}")),
+            household: filter.person == Some(PersonFilter::Household),
+            member: match &filter.person {
+                Some(PersonFilter::Member(member)) => Some(member.as_str().to_owned()),
+                Some(PersonFilter::Household) | None => None,
+            },
+            category: filter.category.as_ref().map(|category| category.as_str().to_owned()),
+            tag: filter.tag.as_ref().map(|tag| tag.as_str().to_owned()),
+            with_amount: filter.with_amount,
+            approaching_deadline: filter.approaching_deadline,
+            now: now.0,
+        }
+    }
+
+    fn named(&self) -> [(&str, &dyn ToSql); 9] {
+        [
+            (":media_types", &self.media_types),
+            (":year", &self.year),
+            (":household", &self.household),
+            (":member", &self.member),
+            (":category", &self.category),
+            (":tag", &self.tag),
+            (":with_amount", &self.with_amount),
+            (":approaching_deadline", &self.approaching_deadline),
+            (":now", &self.now),
+        ]
+    }
+}
+
 /// A document of a listing with what orders it and decides its heading.
 struct ListedDocument {
     row: DocumentRow,
@@ -394,13 +469,14 @@ impl ListedDocument {
     }
 }
 
-/// The documents of `scope`, all of them or those whose `document_row` is selected, in no
-/// order. SQLite sorts whole rows, which took longer than the read itself, so a listing sorts
-/// what it has read. The columns are read by position, because the statement runs once per
-/// document of the library.
+/// The documents of `scope` that `filter` keeps, all of them or those whose `document_row` is
+/// selected, in no order. SQLite sorts whole rows, which took longer than the read itself, so a
+/// listing sorts what it has read. The columns are read by position, because the statement runs
+/// once per document of the library.
 fn listed_documents(
     connection: &Connection,
     scope: &LibraryScope,
+    filter: &ListingFilter,
     now: Timestamp,
     selected: Option<&BTreeSet<i64>>,
     by_addition: bool,
@@ -419,7 +495,8 @@ fn listed_documents(
         let numbers: Vec<String> = selected.iter().map(i64::to_string).collect();
         format!("[{}]", numbers.join(","))
     });
-    let mut parameters: Vec<(&str, &dyn ToSql)> = Vec::new();
+    let filter_parameters = FilterParameters::of(filter, now);
+    let mut parameters: Vec<(&str, &dyn ToSql)> = filter_parameters.named().to_vec();
     if let Some(scope_value) = &scope_value {
         parameters.push((":scope", scope_value));
     }
@@ -433,7 +510,7 @@ fn listed_documents(
              documents.summary, documents.original_sha256 IS NOT NULL, documents.amount, documents.currency, \
              documents.listing_date, documents.media_type \
              FROM documents LEFT JOIN senders ON senders.id = documents.sender_id \
-             WHERE {condition} {selection}"
+             WHERE {condition} {FILTER_CONDITION} {selection}"
         ))?
         .query_map(parameters.as_slice(), |row| {
             let unreadable = |column: usize| rusqlite::Error::InvalidColumnType(column, String::new(), Type::Text);
@@ -477,10 +554,11 @@ fn listed_documents(
 fn browsed_rows(
     connection: &Connection,
     scope: &LibraryScope,
+    filter: &ListingFilter,
     order: ListingOrder,
     now: Timestamp,
 ) -> rusqlite::Result<Vec<ListingRow>> {
-    let mut documents = listed_documents(connection, scope, now, None, order == ListingOrder::Addition)?;
+    let mut documents = listed_documents(connection, scope, filter, now, None, order == ListingOrder::Addition)?;
     // An alphabetical order is not SQLite's, whose alphabet ends before the umlauts. The sort is
     // stable, so the documents of one title or sender stay newest first.
     let alphabetical = |name: &Option<String>| {
@@ -525,6 +603,7 @@ fn browsed_rows(
 fn found_rows(
     connection: &Connection,
     scope: &LibraryScope,
+    filter: &ListingFilter,
     expression: &SearchExpression,
     now: Timestamp,
 ) -> rusqlite::Result<Vec<ListingRow>> {
@@ -560,7 +639,7 @@ fn found_rows(
         if selected.is_empty() {
             continue;
         }
-        let mut documents = listed_documents(connection, scope, now, Some(selected), false)?;
+        let mut documents = listed_documents(connection, scope, filter, now, Some(selected), false)?;
         documents.sort_unstable_by(ListedDocument::newest_date_first);
         rows.extend((!documents.is_empty()).then_some(ListingRow::Heading(heading)));
         for (position, document) in documents.into_iter().enumerate() {

@@ -51,12 +51,57 @@ pub enum ListingOrder {
     Sender,
 }
 
+/// The kind of file a filter keeps. An email the archive printed is a PDF, and one it has not
+/// printed yet is neither.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DocumentKind {
+    PortableDocument,
+    /// A JPEG, PNG, or WebP picture.
+    Picture,
+}
+
+impl DocumentKind {
+    /// The media types of the originals of this kind, the ones `OriginalKind::of_media_type`
+    /// names a PDF or a picture.
+    pub(crate) fn media_types(self) -> &'static [&'static str] {
+        match self {
+            DocumentKind::PortableDocument => &["application/pdf"],
+            DocumentKind::Picture => &["image/jpeg", "image/png", "image/webp"],
+        }
+    }
+}
+
+/// Whom the documents a filter keeps concern.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum PersonFilter {
+    Household,
+    Member(MemberIdentifier),
+}
+
+/// What a list keeps of its scope. Every part that is set narrows it further, and the default
+/// keeps every document.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct ListingFilter {
+    pub kind: Option<DocumentKind>,
+    /// The year of the date on the document, or of its arrival for a document without one.
+    pub year: Option<u16>,
+    pub person: Option<PersonFilter>,
+    pub category: Option<CategoryIdentifier>,
+    pub tag: Option<TagIdentifier>,
+    /// Only the documents with an `amount` field.
+    pub with_amount: bool,
+    /// Only the documents whose `due_date` or `renewal_date` lies from 7 days before the day of
+    /// the listing to 30 days after it.
+    pub approaching_deadline: bool,
+}
+
 /// What a list shows. A search is ranked, so it has no order to choose.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ListingRequest {
     Browse {
         scope: LibraryScope,
         order: ListingOrder,
+        filter: ListingFilter,
     },
     /// The documents of the scope in which every term of the text is found, those whose details
     /// hold every term first, then those found through their text, each newest first. A text
@@ -64,6 +109,7 @@ pub enum ListingRequest {
     Search {
         scope: LibraryScope,
         text: String,
+        filter: ListingFilter,
     },
 }
 
@@ -326,4 +372,13 @@ pub struct ReplicaFacets {
     pub categories: Vec<ScopeCount>,
     /// The tags with a document, the one with the most documents first.
     pub tags: Vec<ScopeCount>,
+    /// The years of the documents' listing dates, the newest first.
+    pub years: Vec<YearCount>,
+}
+
+/// A year that a filter can keep, with the number of documents whose listing date lies in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct YearCount {
+    pub year: u16,
+    pub documents: u64,
 }

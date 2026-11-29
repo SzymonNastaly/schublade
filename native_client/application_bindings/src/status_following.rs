@@ -330,8 +330,8 @@ mod tests {
     use crate::{
         Amount, ArchiveConnection, ArchivePermission, BacklogSummary, CalendarDate, CollectionPlacement,
         CollectionProgress, ConnectionCondition, DocumentCondition, DocumentIdentifier, DocumentRow, FolderAdmission,
-        FolderIdentifier, FolderReference, LibraryCopy, LibraryScope, ListingHeading, ListingOrder, ListingRequest,
-        ListingRow, OriginalKind, RowPassage, SkipReason, SkippedCount, SpotlightCatalog,
+        FolderIdentifier, FolderReference, LibraryCopy, LibraryScope, ListingFilter, ListingHeading, ListingOrder,
+        ListingRequest, ListingRow, OriginalKind, RowPassage, SkipReason, SkippedCount, SpotlightCatalog,
     };
 
     const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../test_fixtures/collection_corpus");
@@ -614,6 +614,7 @@ mod tests {
         let request = ListingRequest::Browse {
             scope: LibraryScope::AllDocuments,
             order: ListingOrder::DocumentDate,
+            filter: ListingFilter::default(),
         };
         let first_answer = pollster::block_on(Arc::clone(&library).list_documents(request.clone(), None)).unwrap();
         assert!(first_answer.difference.is_none());
@@ -768,6 +769,7 @@ mod tests {
             ListingRequest::Browse {
                 scope: LibraryScope::AllDocuments,
                 order: ListingOrder::DocumentDate,
+                filter: ListingFilter::default(),
             },
             None,
         ))

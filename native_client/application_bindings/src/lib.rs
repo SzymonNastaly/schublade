@@ -37,11 +37,11 @@ pub use document_reading::{DocumentMediaType, DocumentReader, DocumentReading};
 
 pub use published_library::{
     Amount, CalendarDate, CategoryIdentifier, DetailField, DocumentCondition, DocumentDetail, DocumentIdentifier,
-    DocumentListing, DocumentPerson, DocumentRow, FailureReason, FieldValue, IngestionStage, LibraryCopy,
-    LibraryCounts, LibraryFacets, LibraryScope, LibraryStatus, ListingAnswer, ListingDifference, ListingHeading,
-    ListingOrder, ListingRequest, ListingRow, LocalFile, MemberIdentifier, NamedScope, OriginalKind, OriginalStorage,
-    PublishedPermissionLevel, RowPassage, ScopeCount, SenderIdentifier, SpotlightCatalog, SpotlightDocument,
-    SpotlightRevision, TagIdentifier,
+    DocumentKind, DocumentListing, DocumentPerson, DocumentRow, FailureReason, FieldValue, IngestionStage, LibraryCopy,
+    LibraryCounts, LibraryFacets, LibraryScope, LibraryStatus, ListingAnswer, ListingDifference, ListingFilter,
+    ListingHeading, ListingOrder, ListingRequest, ListingRow, LocalFile, MemberIdentifier, NamedScope, OriginalKind,
+    OriginalStorage, PersonFilter, PublishedPermissionLevel, RowPassage, ScopeCount, SenderIdentifier,
+    SpotlightCatalog, SpotlightDocument, SpotlightRevision, TagIdentifier, YearCount,
 };
 pub use published_status::{
     Activity, ArchiveConnection, ArchivePermission, AttentionItem, BacklogSummary, CollectionProgress, CollectorStatus,
