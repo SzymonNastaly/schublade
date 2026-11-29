@@ -206,10 +206,9 @@ const english: InterfaceText = {
 					heading: "What you need",
 					paragraphs: [
 						"A Cloudflare account on the Workers Paid plan with Cloudflare Zero Trust enabled. The Zero Trust free plan covers 50 users. On your computer you need Node.js 24.22 or later and pnpm.",
-						"One command creates every resource on your account, deploys the Worker behind Cloudflare Access, and can set up a custom domain and an email address.",
+						"One command asks who may sign in and who lives in the household, creates every resource on your account, deploys the Worker behind Cloudflare Access, and can set up a custom domain.",
 					],
-					command:
-						"pnpm run provision -- --worker-name schublade --access-email alex@example.com --household-members household.json",
+					command: "pnpm run provision",
 				},
 			},
 		},
@@ -498,10 +497,9 @@ const german: InterfaceText = {
 					heading: "Was du brauchst",
 					paragraphs: [
 						"Ein Cloudflare-Konto mit dem Workers-Paid-Tarif und aktiviertem Cloudflare Zero Trust. Der kostenlose Zero-Trust-Tarif reicht für 50 Personen. Auf deinem Rechner brauchst du Node.js 24.22 oder neuer und pnpm.",
-						"Ein Befehl legt alle Ressourcen auf deinem Konto an, stellt den Worker hinter Cloudflare Access bereit und richtet auf Wunsch eine eigene Domain und eine E-Mail-Adresse ein.",
+						"Ein Befehl fragt, wer sich anmelden darf und wer zum Haushalt gehört, legt alle Ressourcen auf deinem Konto an, stellt den Worker hinter Cloudflare Access bereit und richtet auf Wunsch eine eigene Domain ein.",
 					],
-					command:
-						"pnpm run provision -- --worker-name schublade --access-email alex@example.com --household-members household.json",
+					command: "pnpm run provision",
 				},
 			},
 		},
