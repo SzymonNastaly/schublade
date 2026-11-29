@@ -10,7 +10,7 @@ final class WelcomeHeaderView: UICollectionReusableView {
 		icon.clipsToBounds = true
 		icon.isAccessibilityElement = false
 		let title = UILabel()
-		title.text = "Connect Your Archive"
+		title.text = ConnectionWording.welcomeTitle
 		// At the largest text sizes a word of the title would break across lines, so it grows only
 		// until "Archive" still fits the width of a phone.
 		title.font = UIFontMetrics(forTextStyle: .title1).scaledFont(
@@ -24,7 +24,7 @@ final class WelcomeHeaderView: UICollectionReusableView {
 		title.numberOfLines = 0
 		title.accessibilityTraits = .header
 		let sentence = UILabel()
-		sentence.text = "Schublade sends your letters to your own archive and keeps every document at hand, even offline."
+		sentence.text = ConnectionWording.welcomeSentence
 		// The sentence stops growing below the title's largest size, so the title still leads.
 		sentence.font = UIFontMetrics(forTextStyle: .body).scaledFont(
 			for: .preferredFont(forTextStyle: .body, compatibleWith: .init(preferredContentSizeCategory: .large)),

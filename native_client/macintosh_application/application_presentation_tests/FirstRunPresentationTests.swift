@@ -30,6 +30,28 @@ struct FirstRunPresentationTests {
 		)))
 	}
 
+	@Test func theWelcomeSaysWhatSchubladeIsAndWhereTheTokenComesFrom() {
+		let welcome = ConnectionFormPurpose.welcome
+		#expect(welcome.welcome?.title == "Welcome to Schublade")
+		#expect(welcome.welcome?.features.map(\.title) == [
+			"An archive of your own",
+			"At hand, even offline",
+			"Folders you choose",
+		])
+		#expect(ConnectionFormPurpose.guidance.tokenNote
+			== "Issue an app token for this Mac in your archive's Settings.")
+		#expect(ConnectionFormPurpose.guidance.tokenSteps[1]
+			== "Under API tokens, describe this Mac and choose \u{201C}Issue app token\u{201D}.")
+
+		let replacing = ConnectionFormPurpose.replaceToken(
+			origin: "https://archive.example.org",
+			reason: nil,
+			cancellable: true
+		)
+		#expect(replacing.welcome == nil)
+		#expect(replacing.title == "Replace Token")
+	}
+
 	@Test func aStartFailureSaysWhatHappenedAndWhatToDo() {
 		let failure = WindowContent.resolve(
 			situation: .failedToStart(.DatabaseInUse),

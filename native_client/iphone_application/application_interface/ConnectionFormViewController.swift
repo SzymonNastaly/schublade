@@ -1,10 +1,12 @@
+import LibraryPresentation
 import UIKit
 import UniformTypeIdentifiers
 
-/// The first screen a person sees: the icon, what Schublade does, and the archive's address and a
-/// token, as the website's Settings issues one. Pushed from Settings with the connected archive's
+/// The first screen a person sees: the icon, what Schublade does, the archive's address and a
+/// token, as the website's Settings issues one, the steps to that token behind a question, and the
+/// setup guide for a person without an archive. Pushed from Settings with the connected archive's
 /// address filled in, the same form replaces the token.
-final class ConnectionFormViewController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate {
+final class ConnectionFormViewController: UIViewController, UICollectionViewDelegate {
 	enum Purpose: Equatable {
 		/// No archive is connected yet. Once one is, the root screen shows the library.
 		case firstConnection
@@ -12,16 +14,26 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 		case tokenReplacement(origin: String)
 	}
 
-	private enum FormRow {
+	nonisolated enum FormSection: Hashable {
+		case fields
+		case connect
+		/// The question that unfolds the steps to a token.
+		case tokenGuidance
+		/// The setup guide, on the first screen alone.
+		case setup
+	}
+
+	nonisolated enum FormRow: Hashable {
 		case address
 		case token
 		case connect
+		case tokenQuestion
+		case tokenStep(Int)
+		case setupGuide
 	}
 
-	private static let sections: [[FormRow]] = [[.address, .token], [.connect]]
-
 	private let controller: ApplicationController
-	private let purpose: Purpose
+	let purpose: Purpose
 	private let connected: () -> Void
 	private let addressField = UITextField()
 	private let tokenField = TokenField()
@@ -36,31 +48,53 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 	/// The sentence of the last refusal, which replaces the form's footer until the next attempt.
 	private var refusal: String?
 	private var connecting = false
+	var dataSource: UICollectionViewDiffableDataSource<FormSection, FormRow>?
+	/// The material under the status bar once the first screen scrolls, which has no navigation bar
+	/// of its own to carry it.
+	private let statusBarBackdrop = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
 
-	private lazy var collectionView: UICollectionView = {
+	lazy var collectionView: UICollectionView = {
 		let layout = UICollectionViewCompositionalLayout { [weak self] index, environment in
+			let section = self?.dataSource?.sectionIdentifier(for: index)
 			var configuration = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
-			configuration.headerMode = index == 0 && self?.purpose == .firstConnection ? .supplementary : .none
-			configuration.footerMode = index == 0 ? .supplementary : .none
-			let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
-			if index == 1 {
-				section.contentInsets.top = 8
+			configuration.headerMode = switch section {
+			case .fields: self?.purpose == .firstConnection ? .supplementary : .none
+			case .setup: .supplementary
+			default: .none
 			}
-			return section
+			configuration.footerMode = section == .fields || section == .setup ? .supplementary : .none
+			let layoutSection = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+			if section == .connect {
+				layoutSection.contentInsets.top = 8
+			}
+			return layoutSection
 		}
 		return UICollectionView(frame: .zero, collectionViewLayout: layout)
 	}()
 
-	private lazy var cellRegistration = UICollectionView
+	lazy var fieldRegistration = UICollectionView
 		.CellRegistration<UICollectionViewListCell, FormRow> { [weak self] cell, _, row in
 			self?.configure(cell, row: row)
 		}
 
-	private let headerRegistration = UICollectionView.SupplementaryRegistration<WelcomeHeaderView>(
+	lazy var guidanceRegistration = UICollectionView
+		.CellRegistration<UICollectionViewListCell, FormRow> { cell, _, row in
+			Self.configureGuidance(cell, row: row)
+		}
+
+	let welcomeRegistration = UICollectionView.SupplementaryRegistration<WelcomeHeaderView>(
 		elementKind: UICollectionView.elementKindSectionHeader
 	) { _, _, _ in }
 
-	private let footerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
+	lazy var setupHeaderRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
+		elementKind: UICollectionView.elementKindSectionHeader
+	) { header, _, _ in
+		var content = UIListContentConfiguration.header()
+		content.text = ConnectionWording.guidance.setupQuestion
+		header.contentConfiguration = content
+	}
+
+	let footerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
 		elementKind: UICollectionView.elementKindSectionFooter
 	) { _, _, _ in }
 
@@ -95,20 +129,41 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 		connectButton.addAction(UIAction { [weak self] _ in self?.connect() }, for: .primaryActionTriggered)
 
 		// A registration made during the first dequeue fails an assertion.
-		_ = cellRegistration
-		collectionView.dataSource = self
+		_ = fieldRegistration
+		_ = guidanceRegistration
+		_ = setupHeaderRegistration
+		configureDataSource()
 		collectionView.delegate = self
 		collectionView.keyboardDismissMode = .interactive
 		collectionView.translatesAutoresizingMaskIntoConstraints = false
 		view.addSubview(collectionView)
 		// The form ends above the keyboard, so Connect can scroll into view under the token.
 		view.keyboardLayoutGuide.usesBottomSafeArea = false
+		statusBarBackdrop.alpha = 0
+		statusBarBackdrop.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview(statusBarBackdrop)
 		NSLayoutConstraint.activate([
 			collectionView.topAnchor.constraint(equalTo: view.topAnchor),
 			collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
 			collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 			collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+			statusBarBackdrop.topAnchor.constraint(equalTo: view.topAnchor),
+			statusBarBackdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+			statusBarBackdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+			statusBarBackdrop.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
 		])
+	}
+
+	/// The backdrop fades in over the first points the content travels under the status bar.
+	func scrollViewDidScroll(_ scrollView: UIScrollView) {
+		guard purpose == .firstConnection else {
+			return
+		}
+		let travelled = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+		let alpha = min(1, max(0, travelled / 12))
+		if statusBarBackdrop.alpha != alpha {
+			statusBarBackdrop.alpha = alpha
+		}
 	}
 
 	/// Paste shows while the pasteboard holds text, which a person copied in the browser and brings
@@ -157,7 +212,7 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 			field.clearButtonMode = .whileEditing
 			field.delegate = self
 		}
-		addressField.placeholder = "https://archive.example.org"
+		addressField.placeholder = ConnectionGuidance.addressExample
 		addressField.keyboardType = .URL
 		addressField.textContentType = .URL
 		addressField.returnKeyType = .next
@@ -178,55 +233,16 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 		pasteControl.accessibilityIdentifier = "welcome.paste"
 	}
 
-	// MARK: The list
-
-	func numberOfSections(in _: UICollectionView) -> Int {
-		Self.sections.count
-	}
-
-	func collectionView(_: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-		Self.sections[section].count
-	}
-
-	func collectionView(
-		_ collectionView: UICollectionView,
-		cellForItemAt indexPath: IndexPath
-	) -> UICollectionViewCell {
-		collectionView.dequeueConfiguredReusableCell(
-			using: cellRegistration,
-			for: indexPath,
-			item: Self.sections[indexPath.section][indexPath.item]
-		)
-	}
-
-	func collectionView(
-		_ collectionView: UICollectionView,
-		viewForSupplementaryElementOfKind kind: String,
-		at indexPath: IndexPath
-	) -> UICollectionReusableView {
-		if kind == UICollectionView.elementKindSectionHeader {
-			return collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
-		}
-		let footer = collectionView.dequeueConfiguredReusableSupplementary(using: footerRegistration, for: indexPath)
-		footer.contentConfiguration = footerContent
-		return footer
-	}
-
-	func collectionView(_: UICollectionView, shouldHighlightItemAt _: IndexPath) -> Bool {
-		false
-	}
-
 	/// Where to issue a token, or why the archive refused the last one, in red.
-	private var footerContent: UIListContentConfiguration {
+	var footerContent: UIListContentConfiguration {
 		var content = UIListContentConfiguration.footer()
 		if let refusal {
 			content.text = refusal
 			content.textProperties.color = .systemRed
 		} else if case .tokenReplacement = purpose {
-			content.text = "In your archive's Settings in the browser, issue a new token for this iPhone and paste it "
-				+ "here. It takes the place of the old one."
+			content.text = ConnectionWording.replacementNote
 		} else {
-			content.text = "In your archive's Settings in the browser, issue a token for this iPhone and paste it here."
+			content.text = ConnectionWording.firstConnectionNote
 		}
 		return content
 	}
@@ -240,22 +256,26 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 			cell.host(FormFieldView(label: "Token", field: tokenField, accessory: pasteControl))
 		case .connect:
 			cell.host(connectButton, fillingCell: true)
+		case .tokenQuestion, .tokenStep, .setupGuide:
+			break
 		}
 	}
+}
 
-	// MARK: Connecting
-
-	private func connect() {
+/// Connecting: the check of both fields, the archive's answer, and a refusal in the footer.
+private extension ConnectionFormViewController {
+	func connect() {
 		guard !connecting else {
 			return
 		}
-		let address = (addressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+		let address = ConnectionGuidance.archiveAddress(entered: addressField.text ?? "")
 		let token = (tokenField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !address.isEmpty, !token.isEmpty else {
 			refuse(address.isEmpty ? "Enter your archive's address." : "Enter the token.")
 			return
 		}
 		view.endEditing(true)
+		addressField.text = address
 		show(refusal: nil)
 		setConnecting(true)
 		Task {
@@ -272,7 +292,7 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 		}
 	}
 
-	private func setConnecting(_ connecting: Bool) {
+	func setConnecting(_ connecting: Bool) {
 		self.connecting = connecting
 		connectButton.configuration?.showsActivityIndicator = connecting
 		connectButton.isUserInteractionEnabled = !connecting
@@ -281,13 +301,13 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewData
 		pasteControl.isEnabled = !connecting
 	}
 
-	private func refuse(_ sentence: String) {
+	func refuse(_ sentence: String) {
 		show(refusal: sentence)
 		Haptics.connectionRefused()
 		UIAccessibility.post(notification: .announcement, argument: sentence)
 	}
 
-	private func show(refusal: String?) {
+	func show(refusal: String?) {
 		guard refusal != self.refusal else {
 			return
 		}
@@ -311,6 +331,15 @@ extension ConnectionFormViewController: UITextFieldDelegate {
 			try? await Task.sleep(for: .milliseconds(300))
 			collectionView.scrollToItem(at: IndexPath(item: 0, section: 1), at: .bottom, animated: true)
 		}
+	}
+
+	/// A page of the archive pasted from the browser, or a host typed alone, becomes the archive's
+	/// address as the field is left, so a person sees what Schublade will connect to.
+	func textFieldDidEndEditing(_ textField: UITextField) {
+		guard textField === addressField, let text = textField.text, !text.isEmpty else {
+			return
+		}
+		textField.text = ConnectionGuidance.archiveAddress(entered: text)
 	}
 
 	func textFieldShouldReturn(_ textField: UITextField) -> Bool {

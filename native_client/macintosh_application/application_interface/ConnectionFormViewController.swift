@@ -1,27 +1,37 @@
 import AppKit
 import ApplicationBindings
 import ApplicationPresentation
+import LibraryPresentation
 
-/// The welcome, which connects the first archive under the application's icon, and the replace
-/// form, the same form for a new token of the connected archive.
+/// The welcome, which says what Schublade is beside the form that connects the first archive, and
+/// the replace form, the same form alone for a new token of the connected archive.
 public final class ConnectionFormViewController: NSViewController, NSTextFieldDelegate {
-	private static let formWidth: CGFloat = 420
-	private static let iconSize: CGFloat = 96
+	static let formWidth: CGFloat = 400
+	static let labelColumnWidth: CGFloat = 64
+	/// The fields' column, which the notes and the steps under them wrap to.
+	static let fieldColumnWidth: CGFloat = formWidth - labelColumnWidth - 8
+	static let welcomeColumnWidth: CGFloat = 320
+	static let iconSize: CGFloat = 80
+	static let guidance = ConnectionFormPurpose.guidance
 
 	private let commands: any ApplicationCommands
-	private let purpose: ConnectionFormPurpose
+	let purpose: ConnectionFormPurpose
 	private let onConnected: () -> Void
 	private let onCancel: () -> Void
 
-	private let addressField = NSTextField()
-	private let tokenField = NSSecureTextField()
-	private let submitButton = NSButton()
-	private let cancelButton = NSButton()
-	private let progressIndicator = NSProgressIndicator()
-	private let noteLabel = NSTextField(wrappingLabelWithString: ConnectionFormPurpose.tokenNote)
-	private let refusalSymbol = NSImageView()
-	private let refusalLabel = NSTextField(wrappingLabelWithString: "")
-	private lazy var refusalRow = NSStackView(views: [refusalSymbol, refusalLabel])
+	let addressField = NSTextField()
+	let tokenField = NSSecureTextField()
+	let submitButton = NSButton()
+	let cancelButton = NSButton()
+	let progressIndicator = NSProgressIndicator()
+	let noteLabel = NSTextField(wrappingLabelWithString: ConnectionFormPurpose.guidance.tokenNote)
+	let refusalSymbol = NSImageView()
+	let refusalLabel = NSTextField(wrappingLabelWithString: "")
+	lazy var refusalRow = NSStackView(views: [refusalSymbol, refusalLabel])
+	let guidanceTriangle = NSButton()
+	let guidanceQuestion = NSButton()
+	lazy var guidanceSteps = makeGuidanceSteps()
+	var guidanceRow: NSGridRow?
 	private var isConnecting = false
 	private var hasConnected = false
 	private var columnTop: NSLayoutConstraint?
@@ -54,14 +64,16 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 		configureLayout()
 	}
 
-	/// The column hangs from a top placed once, from its height with the note, so a refusal longer
-	/// than the note grows it downward and nothing above it moves.
+	/// The column hangs from a top placed once, from its height with the steps folded away, so the
+	/// steps and a refusal longer than the note grow it downward and nothing above them moves.
 	override public func viewDidLayout() {
 		super.viewDidLayout()
 		guard let columnTop, columnTop.constant == 0, let column = columnTop.firstItem as? NSView else {
 			return
 		}
-		columnTop.constant = -(column.frame.height / 2).rounded() - 16
+		let room = view.bounds.height
+		let height = column.frame.height
+		columnTop.constant = -min((height / 2).rounded() + 16, (room / 2).rounded() - 24)
 	}
 
 	override public func viewDidAppear() {
@@ -77,8 +89,24 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 		showRefusal(ApplicationFailureWording.connectionRefusalSentence(refusal))
 	}
 
+	/// Unfolds the steps to a token, for the offscreen renderer.
+	public func exhibitTokenGuidance() {
+		loadViewIfNeeded()
+		guidanceTriangle.state = .on
+		showGuidance(true)
+	}
+
 	public func controlTextDidChange(_: Notification) {
 		showRefusal(nil)
+	}
+
+	/// A page of the archive pasted from the browser, or a host typed alone, becomes the archive's
+	/// address as the field is left, so a person sees what Schublade will connect to.
+	public func controlTextDidEndEditing(_ notification: Notification) {
+		guard (notification.object as? NSTextField) === addressField, !addressField.stringValue.isEmpty else {
+			return
+		}
+		addressField.stringValue = ConnectionGuidance.archiveAddress(entered: addressField.stringValue)
 	}
 
 	public func control(
@@ -94,50 +122,39 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 	}
 
 	private func configureLayout() {
-		let column = NSStackView()
-		column.orientation = .vertical
-		column.alignment = .centerX
-		column.spacing = 0
+		let block = NSStackView()
+		block.orientation = .vertical
+		block.alignment = .centerX
+		block.spacing = 0
 
-		if purpose == .welcome {
-			let iconView = NSImageView(image: NSApp.applicationIconImage)
-			iconView.imageScaling = .scaleProportionallyUpOrDown
-			iconView.setAccessibilityElement(false)
-			NSLayoutConstraint.activate([
-				iconView.widthAnchor.constraint(equalToConstant: Self.iconSize),
-				iconView.heightAnchor.constraint(equalToConstant: Self.iconSize),
-			])
-			column.addArrangedSubview(iconView)
-			column.setCustomSpacing(16, after: iconView)
+		let formColumn = makeFormColumn()
+		if let welcome = purpose.welcome {
+			let header = makeWelcomeHeader(welcome)
+			block.addArrangedSubview(header)
+			block.setCustomSpacing(36, after: header)
+			let body = NSStackView(views: [makeWelcomeColumn(welcome), formColumn])
+			body.orientation = .horizontal
+			body.alignment = .top
+			body.spacing = 56
+			// The taller account of Schublade would otherwise stretch the form's grid between its rows,
+			// so the form is pulled to its own height.
+			for view in [formColumn] + formColumn.arrangedSubviews {
+				let shortest = view.heightAnchor.constraint(equalToConstant: 0)
+				shortest.priority = NSLayoutConstraint.Priority(260)
+				shortest.isActive = true
+			}
+			block.addArrangedSubview(body)
+		} else {
+			block.addArrangedSubview(formColumn)
 		}
+		block.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview(block)
 
-		let titleLabel = NSTextField(labelWithString: purpose.title)
-		titleLabel.font = NSFont.boldSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .title1).pointSize)
-		column.addArrangedSubview(titleLabel)
-		column.setCustomSpacing(24, after: titleLabel)
-
-		if let sentence = purpose.sentence {
-			let sentenceLabel = NSTextField(wrappingLabelWithString: sentence)
-			sentenceLabel.font = NSFont.preferredFont(forTextStyle: .body)
-			sentenceLabel.textColor = .secondaryLabelColor
-			sentenceLabel.alignment = .center
-			column.setCustomSpacing(8, after: titleLabel)
-			column.addArrangedSubview(sentenceLabel)
-			column.setCustomSpacing(24, after: sentenceLabel)
-			sentenceLabel.widthAnchor.constraint(equalToConstant: Self.formWidth + 20).isActive = true
-		}
-
-		let grid = makeFormGrid()
-		column.addArrangedSubview(grid)
-		column.translatesAutoresizingMaskIntoConstraints = false
-		view.addSubview(column)
-
-		let top = column.topAnchor.constraint(equalTo: view.centerYAnchor)
+		let top = block.topAnchor.constraint(equalTo: view.centerYAnchor)
 		columnTop = top
 		NSLayoutConstraint.activate([
-			column.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+			block.centerXAnchor.constraint(equalTo: view.centerXAnchor),
 			top,
-			grid.widthAnchor.constraint(equalToConstant: Self.formWidth),
 		])
 	}
 
@@ -153,11 +170,11 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 			return
 		}
 
-		let address = addressField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+		let address = ConnectionGuidance.archiveAddress(entered: addressField.stringValue)
 		let token = tokenField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
 
 		if address.isEmpty {
-			showRefusal("Enter the address of your Schublade archive, such as https://archive.example.org.")
+			showRefusal("Enter the address of your Schublade archive, such as \(ConnectionGuidance.addressExample).")
 			return
 		}
 		if token.isEmpty {
@@ -165,12 +182,25 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 			return
 		}
 
+		addressField.stringValue = address
 		isConnecting = true
 		updateControlsForConnectionState()
 
 		Task {
 			await performConnect(address: address, token: token)
 		}
+	}
+
+	@objc private func toggleGuidance(_ sender: NSButton) {
+		if sender === guidanceQuestion {
+			guidanceTriangle.state = guidanceTriangle.state == .on ? .off : .on
+		}
+		showGuidance(guidanceTriangle.state == .on)
+	}
+
+	/// The steps are a row of the form's grid of their own, which the grid leaves out while hidden.
+	func showGuidance(_ shown: Bool) {
+		guidanceRow?.isHidden = !shown
 	}
 
 	private func performConnect(address: String, token: String) async {
@@ -227,17 +257,19 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 
 private extension ConnectionFormViewController {
 	func configureControls() {
-		addressField.placeholderString = "https://archive.example.org"
+		addressField.placeholderString = ConnectionGuidance.addressExample
 		addressField.stringValue = purpose.address ?? ""
 		addressField.delegate = self
 		addressField.contentType = .URL
 		addressField.setAccessibilityIdentifier(InterfaceIdentifier.connectionAddressField)
+		addressField.setAccessibilityHelp(Self.guidance.addressNote)
 
 		tokenField.placeholderString = "Required"
 		tokenField.delegate = self
 		// `.oneTimeCode` keeps AutoFill from offering to save the token as a password.
 		tokenField.contentType = .oneTimeCode
 		tokenField.setAccessibilityIdentifier(InterfaceIdentifier.connectionTokenField)
+		tokenField.setAccessibilityHelp(Self.guidance.tokenNote)
 
 		submitButton.title = "Connect"
 		submitButton.bezelStyle = .push
@@ -258,10 +290,19 @@ private extension ConnectionFormViewController {
 		progressIndicator.style = .spinning
 		progressIndicator.controlSize = .small
 		progressIndicator.isDisplayedWhenStopped = false
+		configureNotesAndGuidance()
 
+		addressField.nextKeyView = tokenField
+		tokenField.nextKeyView = guidanceTriangle
+		guidanceTriangle.nextKeyView = purpose.cancellable ? cancelButton : submitButton
+		cancelButton.nextKeyView = submitButton
+	}
+
+	func configureNotesAndGuidance() {
 		let noteFont = NSFont.preferredFont(forTextStyle: .subheadline)
 		noteLabel.font = noteFont
 		noteLabel.textColor = .secondaryLabelColor
+		noteLabel.preferredMaxLayoutWidth = Self.fieldColumnWidth
 
 		// The system's red measures 3.55:1 as text on white, so only the symbol carries it.
 		refusalSymbol.image = NSImage(systemSymbolName: "exclamationmark.circle.fill", accessibilityDescription: nil)
@@ -271,55 +312,25 @@ private extension ConnectionFormViewController {
 		refusalLabel.font = noteFont
 		refusalLabel.textColor = .labelColor
 		refusalLabel.isSelectable = true
+		refusalLabel.preferredMaxLayoutWidth = Self.fieldColumnWidth - 22
 		refusalLabel.setAccessibilityIdentifier(InterfaceIdentifier.connectionRefusalLabel)
 		showRefusal(nil)
 
-		addressField.nextKeyView = tokenField
-		tokenField.nextKeyView = purpose.cancellable ? cancelButton : submitButton
-		cancelButton.nextKeyView = submitButton
-	}
-
-	/// The Mac's form: labels at the trailing edge of the first column, the fields in the second,
-	/// and the note, then the buttons, under the fields.
-	func makeFormGrid() -> NSGridView {
-		let addressLabel = NSTextField(labelWithString: "Address:")
-		let tokenLabel = NSTextField(labelWithString: "Token:")
-		refusalRow.orientation = .horizontal
-		refusalRow.alignment = .firstBaseline
-		refusalRow.spacing = 5
-		let notes = NSStackView(views: [noteLabel, refusalRow])
-		notes.orientation = .vertical
-		notes.alignment = .leading
-		notes.spacing = 0
-		notes.detachesHiddenViews = true
-
-		var buttons: [NSView] = [progressIndicator]
-		if purpose.cancellable {
-			buttons.append(cancelButton)
-		}
-		buttons.append(submitButton)
-		let buttonRow = NSStackView(views: buttons)
-		buttonRow.orientation = .horizontal
-		buttonRow.spacing = 12
-		if purpose.cancellable {
-			buttonRow.setCustomSpacing(8, after: cancelButton)
-		}
-
-		let grid = NSGridView(views: [
-			[addressLabel, addressField],
-			[tokenLabel, tokenField],
-			[NSGridCell.emptyContentView, notes],
-			[NSGridCell.emptyContentView, buttonRow],
-		])
-		grid.rowSpacing = 10
-		grid.columnSpacing = 8
-		grid.rowAlignment = .firstBaseline
-		grid.column(at: 0).xPlacement = .trailing
-		grid.column(at: 1).xPlacement = .fill
-		grid.row(at: 2).topPadding = -4
-		grid.row(at: 3).topPadding = 10
-		grid.cell(for: buttonRow)?.xPlacement = .trailing
-		grid.cell(for: notes)?.rowAlignment = .none
-		return grid
+		// The triangle is the one control VoiceOver meets, with its question and whether it is open;
+		// the question beside it is a larger place to click.
+		guidanceTriangle.bezelStyle = .disclosure
+		guidanceTriangle.setButtonType(.pushOnPushOff)
+		guidanceTriangle.title = ""
+		guidanceTriangle.state = .off
+		guidanceTriangle.target = self
+		guidanceTriangle.action = #selector(toggleGuidance)
+		guidanceTriangle.setAccessibilityLabel(Self.guidance.tokenQuestion)
+		guidanceQuestion.title = Self.guidance.tokenQuestion
+		guidanceQuestion.isBordered = false
+		guidanceQuestion.font = noteFont
+		guidanceQuestion.refusesFirstResponder = true
+		guidanceQuestion.target = self
+		guidanceQuestion.action = #selector(toggleGuidance)
+		guidanceQuestion.setAccessibilityElement(false)
 	}
 }

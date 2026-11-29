@@ -8,6 +8,16 @@ extension ScreenRenderer {
 		try await renderAppearances(name: "welcome", queries: nil) {
 			Scene(controller: ConnectionFormViewController(commands: RendererApplicationCommands(), purpose: .welcome))
 		}
+		try await renderAppearances(name: "welcome_guidance", queries: nil) {
+			let form = ConnectionFormViewController(commands: RendererApplicationCommands(), purpose: .welcome)
+			form.exhibitTokenGuidance()
+			return Scene(controller: form)
+		}
+		// The window's smallest size, where the unfolded steps must still end above the bottom.
+		try await renderAppearances(name: "welcome_minimum", size: NSSize(width: 900, height: 560), queries: nil) {
+			let form = ConnectionFormViewController(commands: RendererApplicationCommands(), purpose: .welcome)
+			return Scene(controller: form, afterSettling: { form.exhibitTokenGuidance() })
+		}
 		try await renderAppearances(name: "welcome_refused", queries: nil) {
 			let form = ConnectionFormViewController(commands: RendererApplicationCommands(), purpose: .welcome)
 			return Scene(controller: form, afterSettling: {

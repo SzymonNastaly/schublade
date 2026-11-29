@@ -1,7 +1,17 @@
 import ApplicationBindings
+import LibraryPresentation
 
 /// The sentences of the welcome screen and the replace form, as the Mac words them.
 enum ConnectionWording {
+	static let guidance = ConnectionGuidance(device: IphoneDevice.wording)
+	static let welcomeTitle = "Connect Your Archive"
+	static let welcomeSentence = "Scan a letter or share a file, and Schublade sends it to your own archive. "
+		+ "Every document stays at hand on this iPhone, even offline."
+	/// Under the fields: where the address and the token come from.
+	static let firstConnectionNote = "\(guidance.addressNote) \(guidance.tokenNote)"
+	static let replacementNote = "In your archive's Settings in the browser, issue a new token for this iPhone and "
+		+ "paste it here. It takes the place of the old one."
+
 	static func refusalSentence(_ refusal: ConnectionRefusal) -> String {
 		switch refusal {
 		case .AddressInvalid:

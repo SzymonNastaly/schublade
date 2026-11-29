@@ -1,3 +1,5 @@
+import LibraryPresentation
+
 /// What the connection form asks for: the first archive, on the welcome, or a new token for the
 /// connected one.
 public enum ConnectionFormPurpose: Equatable, Sendable {
@@ -5,7 +7,8 @@ public enum ConnectionFormPurpose: Equatable, Sendable {
 	/// `reason` says why the archive needs a new token, and is nil when a person chose to replace it.
 	case replaceToken(origin: String, reason: String?, cancellable: Bool)
 
-	public static let tokenNote = "In your archive's Settings in the browser, issue a token for the Schublade app."
+	/// Where the address and the token come from, under the fields and behind the question.
+	public static let guidance = ConnectionGuidance(device: MacintoshDevice.wording)
 
 	public var title: String {
 		switch self {
@@ -17,11 +20,16 @@ public enum ConnectionFormPurpose: Equatable, Sendable {
 	/// The sentence under the title.
 	public var sentence: String? {
 		switch self {
-		case .welcome:
-			"Schublade keeps every document of your archive at hand on this Mac, even offline, "
-				+ "and archives the papers in the folders you add."
-		case let .replaceToken(_, reason, _):
-			reason
+		case .welcome: nil
+		case let .replaceToken(_, reason, _): reason
+		}
+	}
+
+	/// What Schublade is, beside the form, on the welcome alone.
+	public var welcome: WelcomePresentation? {
+		switch self {
+		case .welcome: .standard
+		case .replaceToken: nil
 		}
 	}
 
