@@ -1,6 +1,8 @@
 import { expect, test } from "vitest"
 import {
 	CLASSIFIED_DOCUMENT_CHARACTERS,
+	DESCRIBED_PAGE_CHARACTERS,
+	buildDescriptionRequest,
 	buildFieldExtractionRequest,
 	buildPersonAssignmentRequest,
 } from "./classification_request"
@@ -13,9 +15,9 @@ const context = {
 	members: [{ id: "member-1", displayName: "Mira Wiśniewska", addresseeNames: ["Mira Wiśniewska", "M. Wisniewska"] }],
 }
 
-test("the field extraction request offers the recorded categories, then the standard categories not yet recorded", () => {
-	const { document } = buildFieldExtractionRequest("@cf/cloudflare/clairic-flash", context).fields
-	expect(document.properties.category.enum).toEqual([
+test("the description request offers the recorded categories, then the standard categories not yet recorded", () => {
+	const request = buildDescriptionRequest(context)
+	expect(request.response_format.json_schema.schema.properties.category.enum).toEqual([
 		"Invoice",
 		"Utility Bill",
 		"Receipt",
@@ -26,7 +28,7 @@ test("the field extraction request offers the recorded categories, then the stan
 		"Medical",
 		"Official Identification",
 	])
-	expect(document.properties.sender.instructions).toMatch(/return it exactly: Stadtwerke Talbrück GmbH$/)
+	expect(request.messages[0]?.content).toContain("return it exactly: Stadtwerke Talbrück GmbH")
 })
 
 test("the person assignment request chooses among the members and the household, and maps the choice to a member", () => {
@@ -47,7 +49,7 @@ test("the person assignment request chooses among the members and the household,
 	})
 })
 
-test("both requests place the email that delivered a document before the document text", () => {
+test("every request places the email that delivered a document before the document text", () => {
 	const mailContext = {
 		...context,
 		mail: {
@@ -72,14 +74,19 @@ test("both requests place the email that delivered a document before the documen
 	expect([
 		buildFieldExtractionRequest("@cf/cloudflare/clairic-flash", mailContext).state,
 		buildPersonAssignmentRequest("@cf/cloudflare/clef-flash", mailContext)?.request.state,
-	]).toEqual([expectedState, expectedState])
+		buildDescriptionRequest(mailContext).messages[1]?.content,
+	]).toEqual([expectedState, expectedState, expectedState])
 })
 
-test("the models read only the beginning of a long document", () => {
-	const markdown = `Rechnung Nr. 4471 ${"x".repeat(100_000)}`
+test("Clairic reads the beginning of a long document, and the description its first page with text", () => {
+	const markdown = `## Page 1\n\n## Page 2\n\nRechnung Nr. 4471 ${"x".repeat(100_000)}\n\n## Page 3\n\nAGB`
 	const { state } = buildFieldExtractionRequest("@cf/cloudflare/clairic-flash", { ...context, markdown })
-	expect({ length: state.length, start: state.slice(0, 17) }).toEqual({
-		length: CLASSIFIED_DOCUMENT_CHARACTERS,
-		start: "Rechnung Nr. 4471",
+	const description = buildDescriptionRequest({ ...context, markdown }).messages[1]?.content ?? ""
+	expect({
+		extraction: { length: state.length, start: state.slice(0, 9) },
+		description: { length: description.length, start: description.slice(0, 17) },
+	}).toEqual({
+		extraction: { length: CLASSIFIED_DOCUMENT_CHARACTERS, start: "## Page 1" },
+		description: { length: DESCRIBED_PAGE_CHARACTERS, start: "Rechnung Nr. 4471" },
 	})
 })

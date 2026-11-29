@@ -36,6 +36,7 @@ const deploymentParametersSchema = z.strictObject({
 	authorizationStateNamespaceIdentifier: z.string().min(1).optional(),
 	aiGatewayIdentifier: z.string().min(1).optional(),
 	workerHostname: z.hostname().optional(),
+	descriptionModel: z.string().min(1).optional(),
 	classificationModel: z.string().min(1).optional(),
 	personAssignmentModel: z.string().min(1).optional(),
 	accessTeamDomain: z.hostname().optional(),
@@ -66,6 +67,7 @@ const developmentParametersSchema = deploymentParametersSchema
 	.pick({
 		documentStorageBucketName: true,
 		aiGatewayIdentifier: true,
+		descriptionModel: true,
 		classificationModel: true,
 		personAssignmentModel: true,
 		ingestionEmailAddress: true,

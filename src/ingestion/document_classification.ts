@@ -21,16 +21,47 @@ export const extractedFieldKeys = Object.keys(extractedFieldTypes) as Array<Extr
 const invoiceFields: ReadonlyArray<ExtractedFieldKey> = ["amount", "currency", "due_date", "iban", "invoice_number"]
 const contractFields: ReadonlyArray<ExtractedFieldKey> = ["policy_number", "renewal_date", "cancellation_period"]
 
-/** The standard categories that the classification request offers, with the fields the classifier extracts for each. */
-export const standardCategories: ReadonlyArray<{ name: string; expectedFields: ReadonlyArray<ExtractedFieldKey> }> = [
-	{ name: "Invoice", expectedFields: invoiceFields },
-	{ name: "Receipt", expectedFields: invoiceFields },
-	{ name: "Contract", expectedFields: contractFields },
-	{ name: "Insurance", expectedFields: contractFields },
-	{ name: "Tax Notice", expectedFields: [] },
-	{ name: "Bank Statement", expectedFields: [] },
-	{ name: "Medical", expectedFields: [] },
-	{ name: "Official Identification", expectedFields: [] },
+/**
+ * The standard categories that the classification requests offer, each with the definition the
+ * description request states and the fields the classifier extracts for it.
+ */
+export const standardCategories: ReadonlyArray<{
+	name: string
+	definition: string
+	expectedFields: ReadonlyArray<ExtractedFieldKey>
+}> = [
+	{
+		name: "Invoice",
+		definition: "a bill or annual statement that asks for or confirms a payment for goods, services, or utilities",
+		expectedFields: invoiceFields,
+	},
+	{
+		name: "Receipt",
+		definition: "proof of a purchase already paid at a till or online",
+		expectedFields: invoiceFields,
+	},
+	{
+		name: "Contract",
+		definition: "an agreement or its terms, such as a rental contract or general terms and conditions",
+		expectedFields: contractFields,
+	},
+	{
+		name: "Insurance",
+		definition: "a policy, a premium notice, or a claim from an insurer",
+		expectedFields: contractFields,
+	},
+	{ name: "Tax Notice", definition: "an assessment or letter from a tax office", expectedFields: [] },
+	{ name: "Bank Statement", definition: "an account statement from a bank", expectedFields: [] },
+	{
+		name: "Medical",
+		definition: "a document from a doctor, dentist, hospital, or health insurer about a person's health or treatment",
+		expectedFields: [],
+	},
+	{
+		name: "Official Identification",
+		definition: "a certificate or identity document issued by an authority, such as a registration certificate",
+		expectedFields: [],
+	},
 ]
 
 /** The standard category that a category name denotes, if any. */
@@ -45,15 +76,11 @@ export const fieldExtractionResponseSchema = z.object({
 	answers: z.object({
 		document: z.object({
 			value: z.object({
-				sender: z.string().nullable(),
-				title: z.string().nullable(),
-				category: z.string().nullable(),
 				amount: z.number().nullable(),
 				currency: z.string().nullable(),
 				iban: z.string().nullable(),
 				invoice_number: z.string().nullable(),
 				policy_number: z.string().nullable(),
-				tags: z.string().nullable(),
 			}),
 		}),
 		document_date: typedAnswerSchema,
@@ -65,6 +92,41 @@ export const fieldExtractionResponseSchema = z.object({
 })
 
 type FieldExtractionAnswers = z.infer<typeof fieldExtractionResponseSchema>["answers"]
+
+const documentDescriptionSchema = z.object({
+	title: z.string(),
+	sender: z.string().nullable(),
+	category: z.string(),
+	tags: z.array(z.string()),
+})
+
+type DocumentDescription = z.infer<typeof documentDescriptionSchema>
+
+/**
+ * The chat completion of a request built by buildDescriptionRequest, with its JSON content parsed.
+ * A completion cut off at its token limit holds no whole answer, so it fails the parse.
+ */
+export const descriptionResponseSchema = z.object({
+	choices: z.tuple([
+		z.object({
+			message: z.object({
+				content: z
+					.string()
+					.transform((content, context): unknown => {
+						try {
+							return JSON.parse(content)
+						} catch {
+							context.addIssue({ code: "custom", message: "The description is no JSON document" })
+							return z.NEVER
+						}
+					})
+					.pipe(documentDescriptionSchema),
+			}),
+			finish_reason: z.literal("stop"),
+		}),
+	]),
+	usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }),
+})
 
 /** The answer of a Clef request built by buildPersonAssignmentRequest. */
 export const personAssignmentResponseSchema = z.object({
@@ -186,28 +248,28 @@ function normalizeTaxonomyLabel(value: string): string | null {
 	return text === null || normalizeTaxonomyName(text) === "" ? null : text
 }
 
-function normalizeTagNames(tags: string | null): Array<string> {
-	const names = (tags ?? "")
-		.split(",")
-		.map((tag) => normalizeTaxonomyLabel(tag.toLowerCase()))
-		.filter((tag) => tag !== null)
+function normalizeTagNames(tags: ReadonlyArray<string>): Array<string> {
+	const names = tags.map((tag) => normalizeTaxonomyLabel(tag.toLowerCase())).filter((tag) => tag !== null)
 	return [...new Set(names)].slice(0, MAXIMUM_TAG_COUNT)
 }
 
-/** The classification of Clairic's answers, with the member Clef chose, or null for the household. */
+/**
+ * The classification of the description model's answer and Clairic's answers, with the member
+ * Clef chose, or null for the household.
+ */
 export function normalizeClassification(
+	description: DocumentDescription,
 	answers: FieldExtractionAnswers,
 	personMemberId: string | null,
 ): DocumentClassification {
-	const generated = answers.document.value
 	const documentDate = typedValue(answers.document_date)
 	return {
-		title: generated.title === null ? null : normalizeText(generated.title),
+		title: normalizeText(description.title),
 		documentDate: documentDate === null ? null : normalizeCalendarDate(String(documentDate)),
-		senderName: generated.sender === null ? null : normalizeTaxonomyLabel(generated.sender),
-		categoryName: generated.category === null ? null : normalizeTaxonomyLabel(generated.category),
+		senderName: description.sender === null ? null : normalizeTaxonomyLabel(description.sender),
+		categoryName: normalizeTaxonomyLabel(description.category),
 		personMemberId,
-		tagNames: normalizeTagNames(generated.tags),
+		tagNames: normalizeTagNames(description.tags),
 		extractedFields: normalizeExtractedFields(answers),
 	}
 }

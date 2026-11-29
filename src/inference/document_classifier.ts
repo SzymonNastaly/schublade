@@ -1,5 +1,10 @@
-import { buildFieldExtractionRequest, buildPersonAssignmentRequest } from "../ingestion/classification_request"
 import {
+	buildDescriptionRequest,
+	buildFieldExtractionRequest,
+	buildPersonAssignmentRequest,
+} from "../ingestion/classification_request"
+import {
+	descriptionResponseSchema,
 	fieldExtractionResponseSchema,
 	normalizeClassification,
 	personAssignmentResponseSchema,
@@ -8,7 +13,9 @@ import type { ClassificationContext } from "../ingestion/classification_request"
 import type { DocumentClassification } from "../ingestion/document_classification"
 
 export interface ClassificationModels {
-	/** A Clairic model, which reads every field but the person. */
+	/** A chat model, which writes the title, sender, category, and tags from the first page. */
+	description: string
+	/** A Clairic model, which reads the amounts, numbers, and dates. */
 	classification: string
 	/** A Clef model, which chooses the household member the document concerns. */
 	personAssignment: string
@@ -16,12 +23,14 @@ export interface ClassificationModels {
 
 export interface ClassificationResult {
 	classification: DocumentClassification
+	descriptionInputTokens: number
+	descriptionOutputTokens: number
 	classificationInputTokens: number
 	/** Zero when the household has no members to choose from. */
 	personAssignmentInputTokens: number
 }
 
-/** Both models bill input tokens only, so the input tokens measure the cost of a document. */
+/** Clairic and Clef bill input tokens only, the description model input and output tokens. */
 export async function classifyDocument(
 	runtime: Ai,
 	gatewayIdentifier: string,
@@ -40,14 +49,23 @@ export async function classifyDocument(
 		}
 		return { memberId, inputTokens: response.usage.input_tokens }
 	}
-	const [fieldExtraction, person] = await Promise.all([
+	const [description, fieldExtraction, person] = await Promise.all([
+		run(models.description, buildDescriptionRequest(context)).then((response) =>
+			descriptionResponseSchema.parse(response),
+		),
 		run(models.classification, buildFieldExtractionRequest(models.classification, context)).then((response) =>
 			fieldExtractionResponseSchema.parse(response),
 		),
 		assignPerson(),
 	])
 	return {
-		classification: normalizeClassification(fieldExtraction.answers, person.memberId),
+		classification: normalizeClassification(
+			description.choices[0].message.content,
+			fieldExtraction.answers,
+			person.memberId,
+		),
+		descriptionInputTokens: description.usage.prompt_tokens,
+		descriptionOutputTokens: description.usage.completion_tokens,
 		classificationInputTokens: fieldExtraction.usage.input_tokens,
 		personAssignmentInputTokens: person.inputTokens,
 	}

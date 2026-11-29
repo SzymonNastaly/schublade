@@ -50,6 +50,7 @@ type IngestionEnvironment = Pick<
 	| "AI_GATEWAY_IDENTIFIER"
 	| "BROWSER_RENDERER"
 	| "CLASSIFICATION_MODEL"
+	| "DESCRIPTION_MODEL"
 	| "IMAGE_TRANSFORMER"
 	| "PERSON_ASSIGNMENT_MODEL"
 > & { SEARCH_INDEX: SearchIndex }
@@ -97,6 +98,9 @@ const recordStep: WorkflowStepConfig = {
 export interface IngestionOutcome {
 	documentId: string
 	recognizedPageCount: number
+	descriptionModel: string
+	descriptionInputTokens: number
+	descriptionOutputTokens: number
 	classificationModel: string
 	classificationInputTokens: number
 	personAssignmentModel: string
@@ -644,6 +648,7 @@ async function archiveIngestedDocument(
 				environment.AI_RUNTIME,
 				environment.AI_GATEWAY_IDENTIFIER,
 				{
+					description: environment.DESCRIPTION_MODEL,
 					classification: environment.CLASSIFICATION_MODEL,
 					personAssignment: environment.PERSON_ASSIGNMENT_MODEL,
 				},
@@ -672,6 +677,9 @@ async function archiveIngestedDocument(
 		return {
 			documentId,
 			recognizedPageCount,
+			descriptionModel: environment.DESCRIPTION_MODEL,
+			descriptionInputTokens: result.descriptionInputTokens,
+			descriptionOutputTokens: result.descriptionOutputTokens,
 			classificationModel: environment.CLASSIFICATION_MODEL,
 			classificationInputTokens: result.classificationInputTokens,
 			personAssignmentModel: environment.PERSON_ASSIGNMENT_MODEL,

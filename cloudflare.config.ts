@@ -138,6 +138,7 @@ export default defineConfig(({ mode }) => {
 				INGESTION_EMAIL_ADDRESS: bindings.text(bindingValues.INGESTION_EMAIL_ADDRESS),
 				MAIL_SENDER_ALLOWLIST: bindings.json(bindingValues.MAIL_SENDER_ALLOWLIST),
 				AI_GATEWAY_IDENTIFIER: bindings.text(parameters.aiGatewayIdentifier ?? "schublade"),
+				DESCRIPTION_MODEL: bindings.text(parameters.descriptionModel ?? "@cf/google/gemma-4-26b-a4b-it"),
 				CLASSIFICATION_MODEL: bindings.text(parameters.classificationModel ?? "@cf/cloudflare/clairic-flash"),
 				PERSON_ASSIGNMENT_MODEL: bindings.text(parameters.personAssignmentModel ?? "@cf/cloudflare/clef-flash"),
 			},

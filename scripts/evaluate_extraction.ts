@@ -59,7 +59,12 @@ type ListedDocument = z.infer<typeof listedDocumentSchema>
 const workflowInstanceSchema = z.object({
 	result: z.object({
 		output: z
-			.object({ classificationModel: z.string(), personAssignmentModel: z.string(), recognizedPageCount: z.number() })
+			.object({
+				descriptionModel: z.string(),
+				classificationModel: z.string(),
+				personAssignmentModel: z.string(),
+				recognizedPageCount: z.number(),
+			})
 			.nullable()
 			.optional(),
 		error: z.object({ message: z.string() }).nullable().optional(),
@@ -205,7 +210,7 @@ async function stepDurations(documentId: string) {
 		models:
 			instance.output === null || instance.output === undefined
 				? undefined
-				: `${instance.output.classificationModel}, ${instance.output.personAssignmentModel} for the person`,
+				: `${instance.output.descriptionModel} for the description, ${instance.output.classificationModel}, ${instance.output.personAssignmentModel} for the person`,
 		errorMessage: instance.error?.message,
 		recognitionSeconds: seconds("recognize page"),
 		classificationSeconds: seconds("classify document"),

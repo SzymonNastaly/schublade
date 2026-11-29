@@ -312,11 +312,13 @@ test("a client that pages from any earlier cursor ends with the documents the li
 			run: (model: string) =>
 				Promise.resolve(
 					{
+						"@cf/google/gemma-4-26b-a4b-it": recording.descriptionResponse,
 						"@cf/cloudflare/clairic-flash": recording.classificationResponse,
 						"@cf/cloudflare/clef-flash": recording.personAssignmentResponse,
 					}[model],
 				),
 		} as unknown as Ai,
+		DESCRIPTION_MODEL: "@cf/google/gemma-4-26b-a4b-it",
 		CLASSIFICATION_MODEL: "@cf/cloudflare/clairic-flash",
 		PERSON_ASSIGNMENT_MODEL: "@cf/cloudflare/clef-flash",
 		SEARCH_INDEX: searchIndex,
@@ -410,7 +412,7 @@ test("a client that pages from any earlier cursor ends with the documents the li
 		titles: [
 			"Allianz Liability Policy 2026",
 			"Frischemarkt Receipt",
-			"Stadtwerke Talbrück GmbH Gas invoice September 2026",
+			"Stadtwerke Talbrück Electricity Annual Statement 2025-2026",
 		],
 	})
 	expect(repeatedPages[0]).toEqual(repeatedPages[1])

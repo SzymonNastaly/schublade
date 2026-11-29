@@ -7,6 +7,8 @@ const ALPHANUMERIC_CHARACTER = /[\p{L}\p{N}]/gu
 const REPLACEMENT_CHARACTER = /[\uFFFD\p{Co}]|(?![\t\n\r])\p{Cc}/gu
 
 const PAGE_HEADING = /^### Page (\d+)\s*$/gm
+// A client's text marks its pages `## Page N`, a `toMarkdown()` conversion `### Page N`.
+const STORED_PAGE_HEADING = /^#{2,3} Page \d+\s*$/gm
 
 function countMatches(text: string, pattern: RegExp): number {
 	return text.match(pattern)?.length ?? 0
@@ -21,6 +23,20 @@ export function convertedPageTexts(convertedMarkdown: string): Array<string> {
 	return headings.map((heading, position) =>
 		convertedMarkdown.slice(heading.index + heading[0].length, headings[position + 1]?.index),
 	)
+}
+
+/**
+ * The text of the first page that holds any, from a document's stored Markdown. A scan's blank
+ * cover page is skipped, and a text without page headings is one page.
+ */
+export function firstPageText(markdown: string): string {
+	const headings = [...markdown.matchAll(STORED_PAGE_HEADING)]
+	if (headings.length === 0) return markdown.trim()
+	for (const [position, heading] of headings.entries()) {
+		const text = markdown.slice(heading.index + heading[0].length, headings[position + 1]?.index).trim()
+		if (text !== "") return text
+	}
+	return ""
 }
 
 /**

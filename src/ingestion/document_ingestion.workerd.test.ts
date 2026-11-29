@@ -17,6 +17,7 @@ import type { QuarterTurns } from "../database/schema"
 import type { SearchIndex } from "../search/document_indexing"
 
 const recordedResponses: Record<string, () => unknown> = {
+	"@cf/google/gemma-4-26b-a4b-it": () => recording.descriptionResponse,
 	"@cf/cloudflare/clairic-flash": () => recording.classificationResponse,
 	"@cf/cloudflare/clef-flash": () => recording.personAssignmentResponse,
 }
@@ -59,6 +60,7 @@ const recordedBrowserAnswers: Record<string, () => Response> = {
 const recordedEnvironment = {
 	...env,
 	AI_RUNTIME: recordedRuntime as unknown as Ai,
+	DESCRIPTION_MODEL: "@cf/google/gemma-4-26b-a4b-it",
 	CLASSIFICATION_MODEL: "@cf/cloudflare/clairic-flash",
 	PERSON_ASSIGNMENT_MODEL: "@cf/cloudflare/clef-flash",
 	SEARCH_INDEX: recordingSearchIndex,
@@ -159,8 +161,11 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 		outcome: {
 			documentId,
 			recognizedPageCount: 0,
+			descriptionModel: "@cf/google/gemma-4-26b-a4b-it",
+			descriptionInputTokens: 1270,
+			descriptionOutputTokens: 71,
 			classificationModel: "@cf/cloudflare/clairic-flash",
-			classificationInputTokens: 2457,
+			classificationInputTokens: 2178,
 			personAssignmentModel: "@cf/cloudflare/clef-flash",
 			personAssignmentInputTokens: 965,
 		},
@@ -173,8 +178,7 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 		{
 			id: documentId,
 			status: "archived",
-			// Clairic Flash read the electricity statement as a gas invoice in the title.
-			title: "Stadtwerke Talbrück GmbH Gas invoice September 2026",
+			title: "Stadtwerke Talbrück Electricity Annual Statement 2025-2026",
 			documentDate: "2026-09-22",
 			senderName: "Stadtwerke Talbrück GmbH",
 			categoryName: "Invoice",
@@ -183,11 +187,11 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 			summary: null,
 			mimeType: "application/pdf",
 			pageCount: 3,
-			tagNames: [],
+			tagNames: ["annual-statement", "electricity"],
 			fields: [
 				{ fieldKey: "amount", value: expected?.amount?.value, confidence: null },
 				{ fieldKey: "currency", value: expected?.currency?.value, confidence: null },
-				{ fieldKey: "due_date", value: expected?.due_date?.value, confidence: 0.9518867327450323 },
+				{ fieldKey: "due_date", value: expected?.due_date?.value, confidence: 0.9499214381808969 },
 				{ fieldKey: "iban", value: expected?.iban?.value, confidence: null },
 				{ fieldKey: "invoice_number", value: expected?.invoice_number?.value, confidence: null },
 			],
@@ -199,10 +203,10 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 		{
 			name: `${documentId}.md`,
 			content: [
-				"# Stadtwerke Talbrück GmbH Gas invoice September 2026",
+				"# Stadtwerke Talbrück Electricity Annual Statement 2025-2026",
 				"Sender: Stadtwerke Talbrück GmbH",
+				"Tags: annual-statement, electricity",
 				"",
-				"## Page 1",
 			],
 			metadata: {
 				person: "household",
@@ -476,7 +480,7 @@ test("ingestDocument takes a printed email's text from the browser, without read
 						return Promise.reject(new Error("A printed email needs no recognition"))
 					}
 					classificationRequests.push(JSON.stringify(inputs))
-					return Promise.resolve(recording.classificationResponse)
+					return recordedRuntime.run(model)
 				},
 			} as unknown as Ai,
 		},
@@ -537,7 +541,7 @@ function recognitionRuntime(answers: Array<{ answer: string; finishReason: strin
 			inputs: { image: string; max_tokens: number },
 			options: { gateway: { skipCache: boolean } },
 		) => {
-			if (model !== "@cf/moondream/moondream3.1-9B-A2B") return Promise.resolve(recording.classificationResponse)
+			if (model !== "@cf/moondream/moondream3.1-9B-A2B") return recordedRuntime.run(model)
 			const { answer, finishReason } = answers[requests.length] ?? { answer: "", finishReason: "stop" }
 			requests.push({ image: inputs.image, tokenLimit: inputs.max_tokens, skipsCache: options.gateway.skipCache })
 			return Promise.resolve(recognitionEventStream(answer, finishReason))
@@ -646,7 +650,7 @@ test("ingestDocument sends an uploaded photograph through the image transformer 
 			IMAGE_TRANSFORMER: imageTransformer,
 			AI_RUNTIME: {
 				run: (model: string, inputs: { image: string }) => {
-					if (model !== "@cf/moondream/moondream3.1-9B-A2B") return Promise.resolve(recording.classificationResponse)
+					if (model !== "@cf/moondream/moondream3.1-9B-A2B") return recordedRuntime.run(model)
 					recognizedImages.push(inputs.image)
 					return Promise.resolve(recognitionEventStream("Stadtwerke Talbrück", "stop"))
 				},

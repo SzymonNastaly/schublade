@@ -1,21 +1,40 @@
 import { expect, test } from "vitest"
-import { fieldExtractionResponseSchema, normalizeClassification } from "./document_classification"
+import {
+	descriptionResponseSchema,
+	fieldExtractionResponseSchema,
+	normalizeClassification,
+} from "./document_classification"
 
 const memberId = "3e5b9d2c-6a47-4f1e-8c2d-91b0a7e4f502"
+
+function completion(content: string, finishReason: string) {
+	return {
+		choices: [{ message: { role: "assistant", content }, finish_reason: finishReason }],
+		usage: { prompt_tokens: 1295, completion_tokens: 46 },
+	}
+}
+
+const description = descriptionResponseSchema.parse(
+	completion(
+		JSON.stringify({
+			title: "  Stadtwerke Talbrück   Electricity Annual Statement 2025-2026 ",
+			sender: "Stadtwerke Talbrück GmbH",
+			category: "Invoice",
+			tags: ["Utilities", "utilities", " ", "–"],
+		}),
+		"stop",
+	),
+)
 
 const response = fieldExtractionResponseSchema.parse({
 	answers: {
 		document: {
 			value: {
-				sender: "Stadtwerke Talbrück GmbH",
-				title: "  Stadtwerke Talbrück   Electricity Annual Statement 2025-2026 ",
-				category: "Invoice",
 				amount: 72.089,
 				currency: "EUR",
 				iban: "de12 9701 1320 0300 4182 25",
 				invoice_number: " JA-2026-0381547 ",
 				policy_number: null,
-				tags: "Utilities, utilities, , –",
 			},
 			confidence: 0.03,
 		},
@@ -28,7 +47,7 @@ const response = fieldExtractionResponseSchema.parse({
 })
 
 test("normalizeClassification converts the answers into archive values and drops typed values below 0.2 confidence", () => {
-	expect(normalizeClassification(response.answers, memberId)).toEqual({
+	expect(normalizeClassification(description.choices[0].message.content, response.answers, memberId)).toEqual({
 		title: "Stadtwerke Talbrück Electricity Annual Statement 2025-2026",
 		documentDate: "2026-09-22",
 		senderName: "Stadtwerke Talbrück GmbH",
@@ -44,4 +63,8 @@ test("normalizeClassification converts the answers into archive values and drops
 			{ fieldKey: "cancellation_period", fieldType: "text", value: "P3M", confidence: 0.6 },
 		],
 	})
+})
+
+test("a description cut off at its token limit is refused", () => {
+	expect(descriptionResponseSchema.safeParse(completion('{"title": "Stadtwerke', "length")).success).toBe(false)
 })

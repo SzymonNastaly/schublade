@@ -1,6 +1,6 @@
 {
 	"source": "test_fixtures/documents/electricity_invoice_scanned.pdf",
-	"recorded": "2026-11-06, Workers AI through AI Gateway from the local dev server. The text recognition stream keeps its first and last answer chunks and drops the repeated intermediate chunks. The classification response (@cf/cloudflare/clairic-flash) and the person assignment response (@cf/cloudflare/clef-flash) were recorded on 2026-11-26 with cf ai run, from the request bodies the classifier built for this document in a household of Mira Wiśniewska and Jonas Becker, before the sender instruction named the legal form.",
+	"recorded": "2026-11-06, Workers AI through AI Gateway from the local dev server. The text recognition stream keeps its first and last answer chunks and drops the repeated intermediate chunks. The person assignment response (@cf/cloudflare/clef-flash) was recorded on 2026-11-26 with cf ai run, from the request body the classifier built for this document in a household of Mira Wiśniewska and Jonas Becker. The description response (@cf/google/gemma-4-26b-a4b-it) and the classification response (@cf/cloudflare/clairic-flash) were recorded on 2026-11-29 with cf ai run, from the request bodies the classifier built for the recognized text in the same household with an empty taxonomy.",
 	"markdownConversion": {
 		"id": "01M6QY2NAVT7NAQ5ZMRY5MYKSX",
 		"name": "original.pdf",
@@ -10,72 +10,109 @@
 		"data": "# original.pdf\n## Contents\n### Page 1\n\n\n"
 	},
 	"textRecognitionEventStream": "data: {\"id\":\"95ec4e21-3383-4b5a-b31d-2cb5dc838384\",\"status\":\"processing\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":0}}\n\ndata: {\"mode\":\"replace\",\"name\":\"task\",\"value\":\"query\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":0}}\n\ndata: {\"mode\":\"replace\",\"name\":\"input_tokens\",\"value\":762,\"usage\":{\"prompt_tokens\":762,\"completion_tokens\":0,\"total_tokens\":762,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":20.781818389892578}}\n\ndata: {\"mode\":\"replace\",\"name\":\"output_tokens\",\"value\":662,\"usage\":{\"prompt_tokens\":762,\"completion_tokens\":662,\"total_tokens\":1424,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":80.96363830566406}}\n\ndata: {\"chunk\":{\"answer\":\"St\",\"caption\":null,\"finish_reason\":\"\",\"metrics\":{\"decode_time_ms\":0,\"input_tokens\":0,\"output_tokens\":0,\"prefill_time_ms\":0,\"ttft_ms\":0},\"objects\":null,\"points\":null,\"reasoning\":null},\"index\":0,\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":0}}\n\ndata: {\"chunk\":{\"answer\":\"Stadtwerke Talbrück GmbH\\nStadtwerke Talbrück GmbH - Gaserverstraße 3 - 31846 Talbrück\\nFrau Mira Wiśniewska\\nHerrn Jonas Becker\\nAm Lindenhang 7\\n31846 Talbrück\\nVertragskonto: 300 418 225\\nRechnungsnummer: JA-2026-0381547\\nRechnungsdatum: 22.09.2026\\nZählermnummer: 1ESY 1160 4428 17\\n\\nJahresverbrauchsabrechnung Strom vom 01.09.2025 bis 31.08.2026\\n\\nSehr geehrte Frau Wiśniewska, sehr geehrter Herr Becker,\\nmit diesem Schreiben erhalten Sie die Abrechnung Ihres Stromverbrauchs für die Lieferstelle Am Lindenhang 7, 2. Obergeschoss links. Grundlage ist Ihr Tarif Talbrück Strom Basis.\\n\\n| Zählermnummer | Zählernstand 31.08.2025 | Zählernstand 31.08.2026 | Verbrauch |\\n|---------------|-----------------------|-----------------------|----------|\\n| 1ESY 1160 4428 17 | 48.213 kWh | 50.904 kWh | 2.691 kWh |\\n\\n| Position | Menge | Preis | Betrag |\\n|----------|-------|-------|--------|\\n| Arbeitspreis | 2.691 kWh | 31.42 ct/kWh | 845.51 � |\\n| Grundpreis | 12 Monate | 11.90 �/Monat | 142.80 � |\\n| Summe netto | | 988.31 � | |\\n| Umsatzsteuer 19 % | | 187.78 � | |\\n| Gesamtbetrag brutto | | 1176.09 � | |\\n| abzüglich geleisteter Abschlüge | 12 Monate | 92.00 � | -1104.00 � |\\n| Nachzahlung | 72,09 � | 72,09 � |\\n\\nBitte überweisen Sie den Nachzahlungsbetrag von 72,09 � bis zum 06.10.2026 unter Angabe der Rechnungsnummer JA-2026-0381547 das folgende Konto:\\n\\nEmpfänger: Stadtwerke Talbrück GmbH\\nIBAN: DE12 9701 1320 0300 4182 25\\nKreditivitätsnummer: Kreditverein Talbrück eG\\n\\nIhr monatlicher Abschlag bleibt unverändert. Stromkennzeichnung: erneuerbare Energien 68 %, Erdgas 14 %, Kohle 12 %, sonstige fossile Energieträger 6 %, CO₂-Emissionen 182 g/kWh.\\n\\nMit freundlichen Grüßen\\nIhre Stadtwerke Talbrück\",\"caption\":null,\"finish_reason\":\"stop\",\"metrics\":{\"decode_time_ms\":7835.736534994794,\"input_tokens\":762,\"output_tokens\":662,\"prefill_time_ms\":143.30011402489615,\"ttft_ms\":220.19545699004084},\"objects\":null,\"points\":null,\"reasoning\":null},\"index\":650,\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":0}}\n\ndata: {\"response\":\"\",\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0,\"prompt_tokens_details\":{\"cached_tokens\":0},\"neurons\":101.74545669555664}}\n\ndata: [DONE]\n\n",
+	"descriptionResponse": {
+		"id": "chatcmpl-60cc8f11-d797-4eb5-a1a8-b73924d77909",
+		"object": "chat.completion",
+		"created": 1795948856,
+		"model": "@cf/google/gemma-4-26b-a4b-it",
+		"choices": [
+			{
+				"index": 0,
+				"message": {
+					"role": "assistant",
+					"content": "{\n  \"title\": \"Stadtwerke Talbrück Electricity Annual Statement 2025-2026\",\n  \"sender\": \"Stadtwerke Talbrück GmbH\",\n  \"category\": \"Invoice\",\n  \"tags\": [\n    \"electricity\",\n    \"annual-statement\"\n  ]\n}",
+					"refusal": null,
+					"annotations": null,
+					"audio": null,
+					"function_call": null,
+					"reasoning": null
+				},
+				"logprobs": null,
+				"finish_reason": "stop",
+				"stop_reason": 106,
+				"token_ids": null,
+				"routed_experts": null
+			}
+		],
+		"service_tier": null,
+		"usage": {
+			"prompt_tokens": 1270,
+			"completion_tokens": 71,
+			"total_tokens": 1341,
+			"prompt_tokens_details": {
+				"cached_tokens": 0
+			},
+			"neurons": 13.481817245483398
+		},
+		"prompt_logprobs": null,
+		"prompt_token_ids": null,
+		"prompt_text": null,
+		"kv_transfer_params": null,
+		"ec_transfer_params": null,
+		"metrics": null
+	},
 	"classificationResponse": {
 		"model": "clairic-flash",
 		"answers": {
 			"document": {
 				"type": "object",
 				"value": {
-					"sender": "Stadtwerke Talbrück GmbH",
-					"title": "Stadtwerke Talbrück GmbH Gas invoice September 2026",
-					"category": "Invoice",
 					"amount": 72.09,
 					"currency": "EUR",
 					"iban": "DE12 9701 1320 0300 4182 25",
 					"invoice_number": "JA-2026-0381547",
-					"policy_number": null,
-					"tags": null
+					"policy_number": null
 				},
 				"valid": true,
 				"complete": true,
 				"decoder": "parallel-ar-json-scalar-v1",
-				"tokens": 135,
-				"raw": "{\n  \"sender\": \"Stadtwerke Talbrück GmbH\",\n  \"title\": \"Stadtwerke Talbrück GmbH Gas invoice September 2026\",\n  \"category\": \"Invoice\",\n  \"amount\": 72.09,\n  \"currency\": \"EUR\",\n  \"iban\": \"DE12 9701 1320 0300 4182 25\",\n  \"invoice_number\": \"JA-2026-0381547\",\n  \"policy_number\": null,\n  \"tags\": null\n}",
+				"tokens": 86,
+				"raw": "{\n  \"amount\": 72.09,\n  \"currency\": \"EUR\",\n  \"iban\": \"DE12 9701 1320 0300 4182 25\",\n  \"invoice_number\": \"JA-2026-0381547\",\n  \"policy_number\": null\n}",
 				"span": null,
 				"p_null": 0,
 				"p_null_method": "schema_disallows_null",
-				"confidence": 0.025727112517051703,
-				"log_probability": -3.6602098814090667,
+				"confidence": 0.3936621560611383,
+				"log_probability": -0.9322622094495898,
 				"confidence_method": "ar_sequence_probability"
 			},
 			"document_date": {
 				"type": "date",
-				"p_null": 0.0032042725943028927,
+				"p_null": 0.0031853257678449154,
 				"guess": "2026-09-22",
-				"confidence": 0.9103840857343686,
+				"confidence": 0.9087488329065304,
 				"value": "2026-09-22"
 			},
 			"due_date": {
 				"type": "date",
-				"p_null": 0.007597149815410376,
+				"p_null": 0.007399549707770348,
 				"guess": "2026-10-06",
-				"confidence": 0.9518867327450323,
+				"confidence": 0.9499214381808969,
 				"value": "2026-10-06"
 			},
 			"renewal_date": {
 				"type": "date",
-				"p_null": 0.8331403136253357,
+				"p_null": 0.831342875957489,
 				"guess": "2025-08-31",
-				"confidence": 0.1797384508582294,
+				"confidence": 0.18377636847136508,
 				"value": null
 			},
 			"cancellation_period": {
 				"type": "duration",
-				"p_null": 0.9225912094116211,
+				"p_null": 0.9034115672111511,
 				"unit": "months",
 				"guess": 12,
-				"confidence": 0.2704315316687223,
+				"confidence": 0.31751529620720037,
 				"value": null
 			}
 		},
 		"truncated": false,
 		"usage": {
-			"state_tokens": 712,
+			"state_tokens": 713,
 			"image_tokens": 0,
-			"schema_tokens": 1033,
-			"input_tokens": 2457,
-			"output_tokens": 135,
-			"passes": 135
+			"schema_tokens": 752,
+			"input_tokens": 2178,
+			"output_tokens": 86,
+			"passes": 86
 		}
 	},
 	"personAssignmentResponse": {
