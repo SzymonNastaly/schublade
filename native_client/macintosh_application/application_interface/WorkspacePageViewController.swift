@@ -94,6 +94,7 @@ final class WorkspacePageViewController: NSViewController {
 			folderPage.render(
 				folder: statuses.collector?.folders.first { $0.folder.identifier == identifier },
 				receipts: statuses.collector?.recentReceipts ?? [],
+				revision: statuses.collector?.revision,
 				context: context
 			)
 		case .uploads:

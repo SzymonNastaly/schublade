@@ -1,25 +1,25 @@
 import ApplicationBindings
 import LibraryPresentation
 
-/// The confirmation a folder awaits after its survey: what happens to the files already there, and
-/// that every later file uploads without asking.
+/// The review a folder awaits after its survey: what happens to the files already there that do not
+/// upload, and that the choices become the rules every later file follows. What uploads is
+/// `FolderRulesWording`'s, because it moves with the choices.
 public struct BacklogConfirmationWording: Equatable, Sendable {
 	/// The four kinds the archive accepts, as the confirmation names them.
 	private static let acceptedKinds = "PDF, JPEG, PNG, or WebP file"
 
 	public let heading: String
 	public let existingFilesHeading: String
-	/// What happens to the files the survey found, one sentence each.
+	/// What happens to the files the survey found that Schublade holds or refused, one sentence each.
 	public let existingFiles: [String]
 	/// "57 items are skipped:", or `nil` when none are.
 	public let skippedSummary: String?
 	/// The skipped files grouped by reason, largest group first.
 	public let skippedGroups: [SkippedGroup]
 	public let examinationNote: String?
-	public let futureFilesHeading: String
-	/// What happens to every file that arrives after the decision.
-	public let futureFiles: String
-	public let uploadLabel: String
+	public let rulesHeading: String
+	/// That every later file follows the choices.
+	public let rulesNote: String
 	public let removeLabel: String
 
 	public static func make(folderName: String, backlog: BacklogSummary) -> BacklogConfirmationWording {
@@ -39,28 +39,15 @@ public struct BacklogConfirmationWording: Equatable, Sendable {
 			examinationNote: backlog.filesUnderExamination > 0
 				? "Still checking \(countOf(backlog.filesUnderExamination, "file")). The counts update as they finish."
 				: nil,
-			futureFilesHeading: "From now on",
-			futureFiles: "From now on, every new \(acceptedKinds) in \(folderName) uploads to Schublade automatically. "
-				+ "You will not be asked again for this folder.",
-			uploadLabel: backlog.filesNew == 0
-				? "Start Collecting"
-				: "Upload \(DocumentFormatting.groupedNumber(backlog.filesNew)) "
-				+ "\(agree(backlog.filesNew, "File", "Files")) and Start Collecting",
+			rulesHeading: "What uploads",
+			rulesNote: "From now on, every new \(acceptedKinds) in \(folderName) that these choices let through uploads "
+				+ "to Schublade automatically. You can change them on this page later.",
 			removeLabel: "Remove Folder"
 		)
 	}
 
 	private static func existingFileSentences(_ backlog: BacklogSummary) -> [String] {
 		var sentences: [String] = []
-		let filesNew = backlog.filesNew
-		if filesNew == 0 {
-			sentences.append("Nothing new to upload now.")
-		} else {
-			let copies = backlog.newContents < filesNew
-				? " Identical copies upload once, so Schublade receives \(countOf(backlog.newContents, "distinct file"))."
-				: ""
-			sentences.append("\(countOf(filesNew, "new file")) \(agree(filesNew, "uploads", "upload")) now.\(copies)")
-		}
 		let archived = backlog.filesAlreadyArchived
 		if archived > 0 {
 			sentences.append(

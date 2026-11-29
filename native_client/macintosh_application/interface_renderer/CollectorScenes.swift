@@ -2,9 +2,10 @@ import ApplicationBindings
 import ApplicationPresentation
 import Foundation
 
-/// The collector's pages as `InterfaceRenderer` draws them: a folder being surveyed, a folder
-/// awaiting its decision, a folder collecting with its latest uploads, a folder Schublade may not
-/// read, the library while the archive refuses the token, Needs Attention, and the Uploads page.
+/// The collector's pages as `InterfaceRenderer` draws them: a folder being surveyed, the review of
+/// a folder awaiting its decision, a folder collecting with its latest uploads, without and with
+/// rules, a folder Schublade may not read, the library while the archive refuses the token, Needs
+/// Attention, and the Uploads page.
 enum CollectorScenes {
 	struct Scene {
 		let name: String
@@ -15,7 +16,6 @@ enum CollectorScenes {
 
 	static func all(fixtures: RendererFixtures) -> [Scene] {
 		let paperwork = NavigationDestination.folder(RendererFixtures.paperwork.identifier)
-		let downloads = NavigationDestination.folder(RendererFixtures.downloads.identifier)
 		var facetsWithFailures = RendererSampleCatalog.sampleFacets
 		facetsWithFailures.documentsFailed = 2
 		let attention: [AttentionItem] = [
@@ -30,11 +30,6 @@ enum CollectorScenes {
 			scene("folder_surveying", fixtures, paperwork, RendererFixtures.makeCollectorStatus(
 				paperworkAdmission: .surveying(filesUnderExamination: 37)
 			)),
-			scene("folder_confirmation", fixtures, paperwork, RendererFixtures.makeCollectorStatus(
-				paperworkAdmission: .awaitingDecision(backlog: backlog),
-				attention: [.backlogAwaitsDecision(folder: RendererFixtures.paperwork)]
-			)),
-			scene("folder_collecting", fixtures, downloads, RendererFixtures.makeCollectorStatus(receipts: receipts)),
 			scene("folder_unreadable", fixtures, paperwork, RendererFixtures.makeCollectorStatus(
 				paperworkUnavailability: .accessDenied,
 				attention: [.folderUnavailable(folder: RendererFixtures.paperwork, unavailability: .accessDenied)]
@@ -63,7 +58,7 @@ enum CollectorScenes {
 				),
 				facets: facetsWithFailures
 			),
-		] + [uploadsScene(fixtures)]
+		] + reviewScenes(fixtures, receipts: receipts) + [uploadsScene(fixtures)]
 	}
 
 	static func scene(

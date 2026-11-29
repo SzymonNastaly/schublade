@@ -159,8 +159,10 @@ final class RendererFixtures {
 		return ApplicationStatuses(library: library, collector: collector)
 	}
 
-	/// Downloads collecting, and Paperwork in the admission and availability a scene shows.
+	/// Downloads and Paperwork in the admission, rules, and availability a scene shows.
 	static func makeCollectorStatus(
+		downloadsAdmission: FolderAdmission = .collecting,
+		downloadsRules: FolderRules = .none,
 		paperworkAdmission: FolderAdmission = .collecting,
 		paperworkUnavailability: FolderUnavailability? = nil,
 		attention: [AttentionItem] = [],
@@ -170,7 +172,12 @@ final class RendererFixtures {
 		CollectorStatus(
 			revision: 4,
 			folders: [
-				FolderStatus(folder: downloads, admission: .collecting, unavailability: nil, rules: .none),
+				FolderStatus(
+					folder: downloads,
+					admission: downloadsAdmission,
+					unavailability: nil,
+					rules: downloadsRules
+				),
 				FolderStatus(
 					folder: paperwork,
 					admission: paperworkAdmission,

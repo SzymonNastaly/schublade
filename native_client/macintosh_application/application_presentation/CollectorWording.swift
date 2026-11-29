@@ -5,6 +5,7 @@ import LibraryPresentation
 public enum CollectorWording {
 	/// The kinds the archive accepts, as a folder's state names them.
 	private static let collectingDetail = "New PDF, JPEG, PNG, and WebP files upload automatically."
+	private static let collectingWithRulesDetail = "New files this folder's rules let through upload automatically."
 
 	public static func folderState(_ folder: FolderStatus) -> FolderStatePresentation {
 		switch folder.unavailability {
@@ -44,7 +45,7 @@ public enum CollectorWording {
 				mark: .symbol("checkmark.circle.fill"),
 				label: "Collecting",
 				tone: .success,
-				detail: collectingDetail
+				detail: folder.rules == .none ? collectingDetail : collectingWithRulesDetail
 			)
 		}
 	}

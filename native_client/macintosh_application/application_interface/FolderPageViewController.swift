@@ -3,9 +3,9 @@ import ApplicationBindings
 import ApplicationPresentation
 import UniformTypeIdentifiers
 
-/// One folder on this Mac: its survey's progress, then the confirmation of what happens to the
-/// files already there, then the collecting page with the latest uploads. The confirmation is a
-/// page, not a sheet, so a person can leave it, read a document, and come back.
+/// One folder on this Mac: its survey's progress, then the review of what uploads, whose choices
+/// become the folder's rules, then the collecting page with its rules and the latest uploads. The
+/// review is a page, not a sheet, so a person can leave it, read a document, and come back.
 final class FolderPageViewController: NSViewController {
 	private struct Shown: Equatable {
 		let folder: FolderStatus
@@ -21,18 +21,26 @@ final class FolderPageViewController: NSViewController {
 		let admission: Int
 	}
 
-	private let commands: any CollectorCommands
+	let commands: any CollectorCommands
 	private let renderMode: InterfaceRenderMode
-	private let onSelectDocument: (DocumentIdentifier) -> Void
+	let onSelectDocument: (DocumentIdentifier) -> Void
 	private let onFolderWithdrawn: () -> Void
 	private let page = PageColumnView()
 	private var shown: Shown?
 	private var stateDetail: NSTextField?
-	private var folder: FolderStatus?
-	private var receipts: [Receipt] = []
-	private var context: ApplicationWordingContext?
+	private(set) var folder: FolderStatus?
+	private(set) var receipts: [Receipt] = []
+	private(set) var context: ApplicationWordingContext?
 	private var failure: String?
 	private var pending: PendingCommand?
+	/// The collector's status revision, which the reads of the folder's files follow.
+	private(set) var revision: UInt64?
+	/// The choices of the review that shows, kept while its page is drawn again.
+	var review: FolderRulesEditorView?
+	var reviewFolder: FolderIdentifier?
+	var uploadButton: NSButton?
+	var rulesSheet: FolderRulesSheetController?
+	var fileReader: FolderFileReader?
 
 	var commandPending: Bool {
 		pending != nil && pending?.folder == folder?.folder.identifier
@@ -67,7 +75,12 @@ final class FolderPageViewController: NSViewController {
 		view = page
 	}
 
-	func render(folder: FolderStatus?, receipts: [Receipt], context: ApplicationWordingContext) {
+	func render(
+		folder: FolderStatus?,
+		receipts: [Receipt],
+		revision: UInt64?,
+		context: ApplicationWordingContext
+	) {
 		let admission = folder.map { Self.kind(of: $0.admission) }
 		let changed = folder?.folder.identifier != self.folder?.folder.identifier
 			|| folder?.unavailability != self.folder?.unavailability
@@ -81,11 +94,13 @@ final class FolderPageViewController: NSViewController {
 		}
 		self.folder = folder
 		self.receipts = receipts
+		self.revision = revision
 		self.context = context
 		rebuild()
+		followFiles()
 	}
 
-	private func rebuild() {
+	func rebuild() {
 		guard let folder, let context else {
 			// A folder just added, or opened from a notification before the first status, is listed soon.
 			page.show([PageText.body("Opening the folder…", color: .secondaryLabelColor)])
@@ -101,6 +116,7 @@ final class FolderPageViewController: NSViewController {
 		guard next != shown else {
 			// During a survey only the count of files under examination moves; it changes in place.
 			stateDetail?.stringValue = CollectorWording.folderState(folder).detail ?? ""
+			updateUploadButton()
 			return
 		}
 		shown = next
@@ -110,12 +126,19 @@ final class FolderPageViewController: NSViewController {
 		case .surveying:
 			views.append(PageText.secondary(Self.collectionNote))
 		case let .awaitingDecision(backlog):
-			views += confirmation(BacklogConfirmationWording.make(folderName: name, backlog: backlog))
+			let wording = BacklogConfirmationWording.make(folderName: name, backlog: backlog)
+			views += review(wording, folder: folder, context: context)
 		case .collecting:
+			views.append(rulesSection(folder, context: context))
 			if !receipts.isEmpty {
 				views.append(recentUploads(context: context))
 			}
 			views.append(PageText.secondary(Self.collectionNote))
+		}
+		if !awaitsDecision {
+			review = nil
+			reviewFolder = nil
+			uploadButton = nil
 		}
 		if let failure {
 			let label = PageText.body(failure, color: InterfacePalette.attention)
@@ -123,6 +146,13 @@ final class FolderPageViewController: NSViewController {
 			views.append(label)
 		}
 		page.show(views)
+	}
+
+	var awaitsDecision: Bool {
+		guard case .awaitingDecision = folder?.admission else {
+			return false
+		}
+		return true
 	}
 
 	/// The case of an admission, without the counts that change while it lasts.
@@ -247,56 +277,6 @@ extension FolderPageViewController {
 		block.alignment = .leading
 		block.spacing = 4
 		return block
-	}
-
-	func recentUploads(context: ApplicationWordingContext) -> NSView {
-		let group = PageRowGroupView(heading: "Recently Uploaded from This Mac")
-		for receipt in receipts.prefix(8) {
-			group.appendRow(receiptRow(receipt, context: context))
-		}
-		return group
-	}
-
-	/// The outcome's mark, the file's name, and at the trailing edge the outcome where the mark
-	/// does not say it, and the time.
-	func receiptRow(_ receipt: Receipt, context: ApplicationWordingContext) -> NSView {
-		let outcome = CollectorWording.receiptOutcome(receipt.outcome)
-		let mark = PageText.mark(outcome.mark, tone: outcome.tone, description: outcome.label)
-		mark.widthAnchor.constraint(equalToConstant: 18).isActive = true
-		let name = NSButton(title: receipt.fileName, target: self, action: #selector(receiptPressed(_:)))
-		name.isBordered = false
-		name.alignment = .left
-		name.font = NSFont.preferredFont(forTextStyle: .body)
-		name.contentTintColor = .labelColor
-		name.lineBreakMode = .byTruncatingMiddle
-		name.identifier = NSUserInterfaceItemIdentifier(receipt.documentIdentifier)
-		name.setContentHuggingPriority(.defaultLow, for: .horizontal)
-		name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-		var views: [NSView] = [mark, name]
-		if outcome.showsLabel {
-			views.append(PageText.figure(outcome.label, color: PageText.color(of: outcome.tone)))
-		}
-		views.append(PageText.figure(CollectorWording.receiptTime(receipt.receivedAt, context: context)))
-		let row = NSStackView(views: views)
-		row.distribution = .fill
-		row.spacing = 8
-		return row
-	}
-
-	@objc func receiptPressed(_ sender: NSButton) {
-		guard let identifier = sender.identifier?.rawValue else {
-			return
-		}
-		onSelectDocument(DocumentIdentifier(value: identifier))
-	}
-
-	@objc func uploadPressed() {
-		guard let folder, let context else {
-			return
-		}
-		perform { commands throws(DecisionRefusal) in
-			try await commands.decideBacklog(folder.folder.identifier)
-		} describing: { CollectorRefusalWording.decisionRefusalSentence($0, context: context) }
 	}
 
 	@objc func removePressed() {

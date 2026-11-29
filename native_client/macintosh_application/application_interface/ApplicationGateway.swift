@@ -133,6 +133,18 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 
+	func folderFiles(_ folder: FolderIdentifier) async throws(FolderRefusal) -> [FolderFile] {
+		try await collectorCommand(FolderRefusal.Application) { collector in
+			try await collector.folderFiles(folder: folder)
+		}
+	}
+
+	func setFolderRules(_ folder: FolderIdentifier, rules: FolderRules) async throws(FolderRefusal) {
+		try await collectorCommand(FolderRefusal.Application) { collector in
+			try await collector.setFolderRules(folder: folder, rules: rules)
+		}
+	}
+
 	func controlUploads(_ command: UploadPauseCommand) async throws(ApplicationFault) {
 		try await collectorCommand(\ApplicationFault.self) { collector in
 			switch command {

@@ -115,6 +115,19 @@ struct CollectorWordingTests {
 		])
 	}
 
+	@Test func aCollectingFolderWithRulesSaysThatItsRulesDecide() {
+		let ruled = FolderStatus(
+			folder: Self.downloads,
+			admission: .collecting,
+			unavailability: nil,
+			rules: FolderRules(excludedDirectories: ["Books"], modifiedSince: nil, maximumPages: nil)
+		)
+		#expect(CollectorWording.folderState(Self.collectingDownloads).detail
+			== "New PDF, JPEG, PNG, and WebP files upload automatically.")
+		#expect(CollectorWording.folderState(ruled).detail
+			== "New files this folder's rules let through upload automatically.")
+	}
+
 	@Test func folderStateReadsAvailabilityBeforeAdmission() {
 		let surveying = FolderStatus(
 			folder: Self.scans,
