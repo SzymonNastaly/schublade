@@ -35,7 +35,7 @@ public struct ApplicationStatuses: Equatable, Sendable {
 			}
 			return true
 		}
-		guard !reported, let library, case let .configured(_, _, condition, _, _) = library.archive,
+		guard !reported, let library, case let .configured(_, _, condition, _, _, _) = library.archive,
 		      case let .suspended(reason) = condition
 		else {
 			return items

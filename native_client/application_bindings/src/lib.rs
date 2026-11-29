@@ -55,8 +55,8 @@ pub use published_uploads::{
     FolderFile, FolderRules, RuleExclusion, UploadArrangement, UploadDisposition, WaitingUpload,
 };
 pub use refusals::{
-    ApplicationFault, ApplicationStartFailure, ConnectionRefusal, DecisionRefusal, EnrollmentRefusal, FolderRefusal,
-    RepresentationRefusal,
+    ApplicationFault, ApplicationStartFailure, ConnectionRefusal, DecisionRefusal, DeletionRefusal, EnrollmentRefusal,
+    FolderRefusal, RepresentationRefusal,
 };
 
 use published_library::{
@@ -64,7 +64,10 @@ use published_library::{
 };
 use published_status::{origin_host, path_text, publish};
 use published_uploads::{core_folder_rules, publish_folder_file, publish_waiting_upload};
-use refusals::{application_fault, collector_connection_refusal, decision_refusal, enrollment_refusal, folder_refusal};
+use refusals::{
+    application_fault, collector_connection_refusal, decision_refusal, deletion_outcome, enrollment_refusal,
+    folder_refusal,
+};
 use status_following::{LibraryAnnouncements, RevisionAnnouncements};
 
 /// Where the application keeps its databases, its downloaded cache, and its credential, and what
@@ -605,6 +608,20 @@ impl Library {
         .await
     }
 
+    /// Deletes the document from the archive, which needs a token whose `ArchiveConnection`
+    /// says `deletes`. The copy reads the journal at once and drops the document with the next
+    /// status. A document the archive no longer holds counts as deleted.
+    pub async fn delete_document(self: Arc<Self>, document: DocumentIdentifier) -> Result<(), DeletionRefusal> {
+        blocking::unblock(move || {
+            let replica = replica_handle(&self.core)?;
+            let Some(identifier) = archive_access::DocumentIdentifier::parse(&document.value) else {
+                return Ok(());
+            };
+            deletion_outcome(replica.delete_document(&identifier))
+        })
+        .await
+    }
+
     /// Synchronizes the copy now, for the Refresh command.
     pub fn synchronize(&self) {
         if let Ok(replica) = replica_handle(&self.core) {
@@ -983,5 +1000,54 @@ mod tests {
             }
         ));
         pollster::block_on(Arc::clone(&repaired.core).shutdown());
+    }
+
+    #[test]
+    fn a_deleted_document_leaves_the_copy_without_waiting_for_its_next_read() {
+        use collection_core::domain_types::DocumentStatus;
+
+        let fixture = ApplicationFixture::start(CollectionPlacement::Absent);
+        let library = fixture.core.library();
+        let identifier = |number: u8| format!("00000000-0000-4000-8000-{number:012}");
+        let held = |number: u8, status| {
+            fixture.archive.hold(
+                ContentDigest::from_bytes([number; 32]),
+                archive_access::DocumentIdentifier::parse(&identifier(number)).unwrap(),
+                status,
+            );
+        };
+        held(1, DocumentStatus::Archived);
+        let delete = |number: u8| {
+            pollster::block_on(Arc::clone(&library).delete_document(DocumentIdentifier {
+                value: identifier(number),
+            }))
+        };
+        fixture.archive.set_permission_level(PermissionLevel::Administer);
+        pollster::block_on(Arc::clone(&fixture.core).connect_archive(ARCHIVE_ADDRESS.to_owned(), TOKEN.to_owned()))
+            .unwrap();
+        let filled = follow_library_until(&library, |status| matches!(status.copy, LibraryCopy::Complete { .. }));
+        let filled = filled.last().unwrap();
+        assert_eq!(filled.counts.documents, 1);
+        assert!(matches!(
+            filled.archive,
+            ArchiveConnection::Configured { deletes: true, .. }
+        ));
+
+        assert_eq!(delete(1), Ok(()));
+        // The copy holds no document in ingestion and no window attends it, so it reads the
+        // archive every 15 minutes: only the deletion's own wake brings this within 30 seconds.
+        follow_library_until(&library, |status| status.counts.documents == 0);
+        assert_eq!(delete(1), Ok(()));
+        held(2, DocumentStatus::Classifying);
+        assert_eq!(delete(2), Err(DeletionRefusal::StillIngesting));
+        fixture.archive.set_permission_level(PermissionLevel::Read);
+        assert_eq!(delete(2), Err(DeletionRefusal::NotPermitted));
+        pollster::block_on(Arc::clone(&fixture.core).shutdown());
+        assert_eq!(
+            delete(2),
+            Err(DeletionRefusal::Application {
+                fault: ApplicationFault::Stopped
+            })
+        );
     }
 }

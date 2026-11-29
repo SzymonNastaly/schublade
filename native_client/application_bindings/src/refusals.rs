@@ -2,8 +2,8 @@
 //! carried out: one type per kind of call that holds only what the call can answer, so an
 //! application words each with a total switch. No conversion from a core has a wildcard arm.
 
-use archive_access::ArchiveCondition;
-use archive_replica::ReplicaFault;
+use archive_access::{ArchiveCondition, DeletionAnswer};
+use archive_replica::{DeletionFailure, ReplicaFault};
 use collection_core::state_store::StoreOpenFailure;
 use collection_core::{CommandRefusal, StartFailure};
 
@@ -92,6 +92,27 @@ pub enum RepresentationRefusal {
     Application { fault: ApplicationFault },
 }
 
+/// Why a document was not deleted. A document the archive no longer holds counts as deleted.
+#[derive(uniffi::Error, Clone, Debug, PartialEq, Eq)]
+pub enum DeletionRefusal {
+    /// The token's level is below administer, or it sees only a part of the archive: tokens
+    /// issued before deletion read only. A new app token deletes.
+    NotPermitted,
+    /// The archive is still ingesting the document. It can be deleted once that has ended.
+    StillIngesting,
+    /// The archive is older than deletion. Updating it offers deletion.
+    ArchiveOutdated,
+    TokenRefused,
+    ArchiveUnreachable,
+    /// The archive failed, or answered what no archive answers.
+    ArchiveFailed,
+    /// The copy follows no archive, because this start found no token for it.
+    NotConnected,
+    Application {
+        fault: ApplicationFault,
+    },
+}
+
 impl From<StartFailure> for ApplicationStartFailure {
     fn from(failure: StartFailure) -> ApplicationStartFailure {
         let detail = failure.to_string();
@@ -148,6 +169,28 @@ impl From<archive_replica::RepresentationRefusal> for RepresentationRefusal {
                 RepresentationRefusal::Application { fault: fault.into() }
             }
         }
+    }
+}
+
+/// A deletion's outcome as the person is told it: a document the archive no longer holds is deleted.
+pub(crate) fn deletion_outcome(outcome: Result<DeletionAnswer, DeletionFailure>) -> Result<(), DeletionRefusal> {
+    match outcome {
+        Ok(DeletionAnswer::Deleted | DeletionAnswer::AlreadyGone) => Ok(()),
+        Ok(DeletionAnswer::StillIngesting) => Err(DeletionRefusal::StillIngesting),
+        Ok(DeletionAnswer::NotPermitted) => Err(DeletionRefusal::NotPermitted),
+        Ok(DeletionAnswer::NotOffered) => Err(DeletionRefusal::ArchiveOutdated),
+        Err(DeletionFailure::NotConnected) => Err(DeletionRefusal::NotConnected),
+        Err(DeletionFailure::Archive(condition)) => Err(match condition {
+            ArchiveCondition::CredentialRefused => DeletionRefusal::TokenRefused,
+            ArchiveCondition::CredentialInsufficient => DeletionRefusal::NotPermitted,
+            ArchiveCondition::RouteUnknown => DeletionRefusal::ArchiveOutdated,
+            ArchiveCondition::ServiceUnavailable { retry_after: _ }
+            | ArchiveCondition::ConnectionFailed
+            | ArchiveCondition::TimedOut => DeletionRefusal::ArchiveUnreachable,
+            ArchiveCondition::ServerError | ArchiveCondition::ProtocolViolation { detail: _ } => {
+                DeletionRefusal::ArchiveFailed
+            }
+        }),
     }
 }
 
@@ -300,7 +343,8 @@ exported_error!(
     EnrollmentRefusal,
     FolderRefusal,
     DecisionRefusal,
-    RepresentationRefusal
+    RepresentationRefusal,
+    DeletionRefusal
 );
 
 macro_rules! from_application_fault {
@@ -318,5 +362,6 @@ from_application_fault!(
     EnrollmentRefusal,
     FolderRefusal,
     DecisionRefusal,
-    RepresentationRefusal
+    RepresentationRefusal,
+    DeletionRefusal
 );

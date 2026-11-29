@@ -32,7 +32,8 @@ struct StatusLinePresentationTests {
 				host: "archive.example.org",
 				condition: condition,
 				permission: permission,
-				restricted: false
+				restricted: false,
+				deletes: false
 			),
 			copy: copy,
 			contentRevision: 1,

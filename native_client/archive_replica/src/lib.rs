@@ -38,8 +38,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use archive_access::{
-    ArchiveAddress, ArchiveAuthorization, ArchiveToken, Clock, CredentialStore, DocumentIdentifier, PermissionLevel,
-    SystemClock, Timestamp,
+    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveToken, Clock, CredentialStore, DeletionAnswer,
+    DocumentIdentifier, PermissionLevel, SystemClock, Timestamp,
 };
 
 pub use archive_reader::{ArchiveReader, HttpArchiveReader, OriginalAnswer, PageAnswer, ThumbnailAnswer};
@@ -129,6 +129,14 @@ impl From<rusqlite::Error> for ReplicaFault {
             detail: error.to_string(),
         }
     }
+}
+
+/// Why a deletion has no answer of its route.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeletionFailure {
+    /// The copy follows no archive, because this start found no token for it.
+    NotConnected,
+    Archive(ArchiveCondition),
 }
 
 impl From<ReplicaFault> for RepresentationRefusal {
@@ -368,6 +376,22 @@ impl Replica {
             let answer = self.followed_archive()?.download_thumbnail(document, destination)?;
             Ok(answer == ThumbnailAnswer::Received)
         })
+    }
+
+    /// Asks the archive to delete a document, on the calling thread. Once the archive holds it no
+    /// longer, the copy reads the journal at once, and the journal's removal takes the document
+    /// out of the copy.
+    pub fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, DeletionFailure> {
+        let followed = self.followed.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let answer = followed
+            .ok_or(DeletionFailure::NotConnected)?
+            .delete_document(document)
+            .map_err(DeletionFailure::Archive)?;
+        match answer {
+            DeletionAnswer::Deleted | DeletionAnswer::AlreadyGone => self.wake(WakeReason::PersonRequested),
+            DeletionAnswer::StillIngesting | DeletionAnswer::NotPermitted | DeletionAnswer::NotOffered => {}
+        }
+        Ok(answer)
     }
 
     /// The bytes the downloaded originals hold, and the most they may hold.

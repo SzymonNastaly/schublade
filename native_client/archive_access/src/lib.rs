@@ -10,6 +10,7 @@ mod archive_identifiers;
 mod archive_token;
 mod clock;
 mod credential_storage;
+mod document_deletion;
 mod document_submission;
 
 pub use archive_address::{ArchiveAddress, ArchiveAddressRefusal};
@@ -26,6 +27,7 @@ pub use credential_storage::{
     CredentialStorageFailure, CredentialStore, FixedCredentialStore, RememberingCredentialStore,
     TOKEN_ENVIRONMENT_VARIABLE,
 };
+pub use document_deletion::{DeletionAnswer, delete_document};
 pub use document_submission::{
     DerivedRepresentations, MAXIMUM_DOCUMENT_BYTES, MAXIMUM_TEXT_BYTES, MAXIMUM_THUMBNAIL_BYTES, PreparedSubmission,
     SubmissionAnswer, SubmissionPreparationFailure, SubmissionRoute, compose_document_text, is_readable_text_layer,

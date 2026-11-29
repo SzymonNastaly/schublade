@@ -166,7 +166,7 @@ public enum CollectorWording {
 		}
 		let watching = "Watching \(DocumentFormatting.countText(UInt64(status.folders.count), singular: "folder")) "
 			+ "for new files."
-		guard case .configured(_, _, .connected, _, _) = connection else {
+		guard case .configured(_, _, .connected, _, _, _) = connection else {
 			return watching
 		}
 		let collected = status.progress.documentsAwaitingSubmission == 0
@@ -178,7 +178,7 @@ public enum CollectorWording {
 		_ connection: ArchiveConnection,
 		context: ApplicationWordingContext
 	) -> String {
-		guard case let .configured(_, host, condition, _, _) = connection else {
+		guard case let .configured(_, host, condition, _, _, _) = connection else {
 			return "Not connected to an archive yet."
 		}
 		return switch condition {

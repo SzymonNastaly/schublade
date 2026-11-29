@@ -12,7 +12,8 @@ struct LifecyclePresentationTests {
 				host: "archive.example.org",
 				condition: .connected,
 				permission: .readAndCollect,
-				restricted: false
+				restricted: false,
+				deletes: false
 			)
 			: .notConfigured
 		let folderStatuses = (0 ..< folders).map { index in

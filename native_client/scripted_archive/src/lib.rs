@@ -8,8 +8,8 @@ use std::io::Write;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use archive_access::{
-    ArchiveAuthorization, ArchiveCondition, ContentDigest, DerivedRepresentations, DocumentIdentifier, DownloadFailure,
-    PermissionLevel, Timestamp, compose_document_text,
+    ArchiveAuthorization, ArchiveCondition, ContentDigest, DeletionAnswer, DerivedRepresentations, DocumentIdentifier,
+    DownloadFailure, PermissionLevel, Timestamp, compose_document_text,
 };
 use archive_replica::replica_records::{
     ArchiveRecords, CategoryIdentifier, CategoryRecord, DocumentCondition, DocumentRecord, FailureReason,
@@ -169,6 +169,27 @@ impl Archive {
 
     /// Gives the record's entry the next number, as every trigger of the server does inside the
     /// statement that fired it.
+    /// Removes the document and passes its content to another document that holds the same bytes,
+    /// as the Worker's `deleteDocument` does. Its journal entry stays as the record of the deletion.
+    fn remove_document(&mut self, document: &DocumentIdentifier) {
+        if let Some(removed) = self.documents.remove(document) {
+            self.empty_failure_reasons.remove(document);
+            if let Some(digest) = removed.original {
+                let replacement = self
+                    .documents
+                    .values()
+                    .find(|other| other.original == Some(digest))
+                    .map(|other| other.identifier.clone());
+                let state = match replacement {
+                    Some(other) => LookupAnswer::Present(other),
+                    None => LookupAnswer::Deleted,
+                };
+                self.contents.insert(digest, state);
+            }
+            self.journal(JournaledRecord::Document(document.clone()));
+        }
+    }
+
     fn journal(&mut self, record: JournaledRecord) {
         self.entries.retain(|_, journaled| *journaled != record);
         self.last_sequence_number += 1;
@@ -576,25 +597,10 @@ impl ScriptedArchive {
         self.archive().original_downloads
     }
 
-    /// Deletes the document. Its journal entry stays as the record of the deletion.
-    pub fn delete_document(&self, document: &DocumentIdentifier) {
-        let mut archive = self.archive();
-        if let Some(removed) = archive.documents.remove(document) {
-            archive.empty_failure_reasons.remove(document);
-            if let Some(digest) = removed.original {
-                let replacement = archive
-                    .documents
-                    .values()
-                    .find(|other| other.original == Some(digest))
-                    .map(|other| other.identifier.clone());
-                let state = match replacement {
-                    Some(other) => LookupAnswer::Present(other),
-                    None => LookupAnswer::Deleted,
-                };
-                archive.contents.insert(digest, state);
-            }
-            archive.journal(JournaledRecord::Document(document.clone()));
-        }
+    /// The owner deletes the document in the web interface, whatever the token may do. Its
+    /// journal entry stays as the record of the deletion.
+    pub fn delete_as_owner(&self, document: &DocumentIdentifier) {
+        self.archive().remove_document(document);
     }
 
     /// The archive holds this content in this document.
@@ -894,6 +900,26 @@ impl ArchiveReader for ScriptedArchive {
         };
         destination.write_all(thumbnail).map_err(DownloadFailure::Destination)?;
         Ok(ThumbnailAnswer::Received)
+    }
+
+    /// As the Worker answers: only an unrestricted token of the level `administer` deletes, and a
+    /// document in ingestion waits until it has finished.
+    fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition> {
+        let mut archive = self.archive();
+        if let Some(condition) = archive.conditions.pop_front() {
+            return Err(condition);
+        }
+        if archive.permission_level < PermissionLevel::Administer || archive.scope.is_restricted() {
+            return Ok(DeletionAnswer::NotPermitted);
+        }
+        match archive.documents.get(document).map(|record| &record.condition) {
+            None => Ok(DeletionAnswer::AlreadyGone),
+            Some(DocumentCondition::Arriving(_)) => Ok(DeletionAnswer::StillIngesting),
+            Some(DocumentCondition::Archived | DocumentCondition::Failed(_)) => {
+                archive.remove_document(document);
+                Ok(DeletionAnswer::Deleted)
+            }
+        }
     }
 }
 

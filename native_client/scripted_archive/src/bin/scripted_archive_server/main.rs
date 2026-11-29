@@ -16,8 +16,8 @@ mod document_seeding;
 mod paced_reception;
 
 use client_protocol::{
-    look_up, serve_authorization, serve_changes, serve_document_original, serve_document_status, serve_document_text,
-    serve_document_thumbnail,
+    delete_document, look_up, serve_authorization, serve_changes, serve_document_original, serve_document_status,
+    serve_document_text, serve_document_thumbnail,
 };
 use document_reception::{receive_document, reception_route};
 use document_seeding::{restrict_to_category, seed_corpus, seed_document_endpoint};
@@ -166,6 +166,9 @@ fn route_request(server: &mut ScriptedServer, request: &ArchiveRequest<'_>, body
         (Method::Post, LOOKUP_PATH) => look_up(archive, &body),
         (Method::Put, path) if let Some((route, digest)) = reception_route(path) => {
             receive_document(archive, route, digest, request, query, &body)
+        }
+        (Method::Delete, path) if let Some(identifier) = path.strip_prefix(DOCUMENT_PATH_PREFIX) => {
+            delete_document(archive, identifier)
         }
         (Method::Get, path) if let Some(rest) = path.strip_prefix(DOCUMENT_PATH_PREFIX) => {
             if let Some(id) = rest.strip_suffix("/text") {

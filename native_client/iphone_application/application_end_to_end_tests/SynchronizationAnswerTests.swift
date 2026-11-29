@@ -27,7 +27,8 @@ final class SynchronizationAnswerTests: XCTestCase {
 				host: "archive.example.org",
 				condition: .connected,
 				permission: .readOnly,
-				restricted: false
+				restricted: false,
+				deletes: false
 			),
 			copy: .complete(synchronizedAt: synchronizedAt),
 			contentRevision: 1,

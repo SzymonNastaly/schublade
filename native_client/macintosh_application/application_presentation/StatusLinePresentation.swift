@@ -33,7 +33,7 @@ public extension StatusLinePresentation {
 	/// connection says more.
 	private static func readsCollectorOnly(_ statuses: ApplicationStatuses) -> Bool {
 		guard statuses.libraryFault == nil, statuses.collectorFault == nil, let library = statuses.library,
-		      case let .configured(_, _, condition, permission, _) = library.archive,
+		      case let .configured(_, _, condition, permission, _, _) = library.archive,
 		      permission == .collectOnly
 		else {
 			return false

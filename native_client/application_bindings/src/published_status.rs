@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::published_uploads::{FolderRules, publish_folder_rules};
 
-use archive_access::{ArchiveCondition, Timestamp};
+use archive_access::{ArchiveCondition, PermissionLevel, Timestamp};
 use archive_replica::{ReplicaStatus, SynchronizationState};
 
 /// A record, so that the foreign language gets a distinct type and not an integer.
@@ -72,6 +72,8 @@ pub enum ArchiveConnection {
         condition: ConnectionCondition,
         permission: ArchivePermission,
         restricted: bool,
+        /// Whether the copy's token may delete a document: the level administer, unrestricted.
+        deletes: bool,
     },
 }
 
@@ -290,7 +292,8 @@ pub(crate) fn derive_archive_connection(
 ) -> ArchiveConnection {
     let replica_entry = replica.archive.as_ref().map(|mirrored| {
         let condition = replica_connection_condition(&replica.synchronization);
-        (mirrored.origin.clone(), mirrored.restricted, condition)
+        let deletes = mirrored.permission_level >= PermissionLevel::Administer && !mirrored.restricted;
+        (mirrored.origin.clone(), mirrored.restricted, deletes, condition)
     });
     let collector_entry = collector.and_then(|(origin, connection)| {
         let condition = collector_connection_condition(connection)?;
@@ -300,12 +303,13 @@ pub(crate) fn derive_archive_connection(
 
     match (replica_entry, collector_entry) {
         (None, None) => ArchiveConnection::NotConfigured,
-        (Some((origin, restricted, condition)), None) => ArchiveConnection::Configured {
+        (Some((origin, restricted, deletes, condition)), None) => ArchiveConnection::Configured {
             host: origin_host(&origin),
             origin,
             condition,
             permission: ArchivePermission::ReadOnly,
             restricted,
+            deletes,
         },
         (None, Some((origin, condition))) => ArchiveConnection::Configured {
             host: origin_host(&origin),
@@ -313,8 +317,9 @@ pub(crate) fn derive_archive_connection(
             condition,
             permission: ArchivePermission::CollectOnly,
             restricted: false,
+            deletes: false,
         },
-        (Some((origin, restricted, replica_condition)), Some((_, collector_condition))) => {
+        (Some((origin, restricted, deletes, replica_condition)), Some((_, collector_condition))) => {
             ArchiveConnection::Configured {
                 host: origin_host(&origin),
                 origin,
@@ -325,6 +330,7 @@ pub(crate) fn derive_archive_connection(
                     ArchivePermission::ReadAndCollect
                 },
                 restricted,
+                deletes,
             }
         }
     }
@@ -908,6 +914,7 @@ mod tests {
                 condition: ConnectionCondition::Connected,
                 permission: ArchivePermission::CollectOnly,
                 restricted: false,
+                deletes: false,
             }
         );
 
@@ -936,7 +943,26 @@ mod tests {
                 condition: ConnectionCondition::ArchiveOutdated,
                 permission: ArchivePermission::ReadAndCollect,
                 restricted: false,
+                deletes: false,
             }
         );
+
+        let deletes = |permission_level, restricted| {
+            let replica = ReplicaStatus {
+                archive: Some(MirroredArchive {
+                    permission_level,
+                    restricted,
+                    ..outdated_replica.archive.clone().unwrap()
+                }),
+                ..outdated_replica.clone()
+            };
+            match derive_archive_connection(&replica, None) {
+                ArchiveConnection::Configured { deletes, .. } => deletes,
+                ArchiveConnection::NotConfigured => panic!("a mirrored archive is configured"),
+            }
+        };
+        assert!(deletes(PermissionLevel::Administer, false));
+        assert!(!deletes(PermissionLevel::Administer, true));
+        assert!(!deletes(PermissionLevel::Modify, false));
     }
 }

@@ -168,6 +168,15 @@ impl ArchiveExchange {
         }
     }
 
+    pub fn delete(&self, path: &str) -> Result<ArchiveResponse, ArchiveCondition> {
+        let sent = self
+            .agent
+            .delete(format!("{}{path}", self.origin))
+            .header("Authorization", &self.authorization_header)
+            .call();
+        response_of(sent, MAXIMUM_ANSWER_BYTES)
+    }
+
     pub fn post_json(&self, path: &str, body: &[u8]) -> Result<ArchiveResponse, ArchiveCondition> {
         let sent = self
             .agent

@@ -1,4 +1,5 @@
-//! The seam to the archive for reading. `ArchiveReader` answers in domain terms, and the JSON of
+//! The seam to the archive for reading, and for the one change a person makes through the copy,
+//! the deletion of a document. `ArchiveReader` answers in domain terms, and the JSON of
 //! `GET /api/v1/changes` never leaves this module.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -6,7 +7,7 @@ use std::io::Write;
 
 use archive_access::{
     ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveDownload, ArchiveExchange, ArchiveToken,
-    ContentDigest, DocumentIdentifier, DownloadFailure, Timestamp, read_authorization,
+    ContentDigest, DeletionAnswer, DocumentIdentifier, DownloadFailure, Timestamp, read_authorization,
 };
 
 use crate::replica_records::{
@@ -41,8 +42,8 @@ pub enum ThumbnailAnswer {
     Absent,
 }
 
-/// What a copy reads from its archive. `HttpArchiveReader` speaks the routes, and the scripted
-/// archive answers them in a scenario.
+/// What a copy reads from its archive, and the deletion a person asks of it. `HttpArchiveReader`
+/// speaks the routes, and the scripted archive answers them in a scenario.
 pub trait ArchiveReader: Send + Sync {
     /// `GET /api/v1/authorization`.
     fn read_authorization(&self) -> Result<ArchiveAuthorization, ArchiveCondition>;
@@ -67,6 +68,9 @@ pub trait ArchiveReader: Send + Sync {
         document: &DocumentIdentifier,
         destination: &mut dyn Write,
     ) -> Result<ThumbnailAnswer, DownloadFailure>;
+
+    /// `DELETE /api/v1/documents/{id}`. The journal then names the document as removed.
+    fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition>;
 }
 
 /// A page covers 250 journal entries today, by the server's choice, and the records their
@@ -155,6 +159,10 @@ impl ArchiveReader for HttpArchiveReader {
                 _ => Err(DownloadFailure::Archive(response.protocol_violation())),
             },
         }
+    }
+
+    fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition> {
+        archive_access::delete_document(&self.exchange, document)
     }
 }
 

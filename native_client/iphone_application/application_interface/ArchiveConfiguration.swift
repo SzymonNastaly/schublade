@@ -11,7 +11,7 @@ struct ArchiveConfiguration {
 extension ArchiveConnection {
 	/// Nil while no archive is connected.
 	var configuration: ArchiveConfiguration? {
-		guard case let .configured(origin, host, condition, _, restricted) = self else {
+		guard case let .configured(origin, host, condition, _, restricted, _) = self else {
 			return nil
 		}
 		return ArchiveConfiguration(origin: origin, host: host, condition: condition, restricted: restricted)

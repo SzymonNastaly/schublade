@@ -186,7 +186,7 @@ Each of the following stays in the browser, and the window has Open in Browser w
 - **Uploading by hand.** A person puts the file into a collected folder. A drop on the window needs a path the collector's settled behaviour does not have, because a person's upload brings a deleted document back and a collector's never does.
 - **Filters by date range and amount.** The list is grouped by month, the order can be changed, and the search finds amounts.
 
-Deferred to a later version: the unread dot with Mark All as Read, notifications for new documents, search of the archive by meaning (`POST /api/v1/searches`), thumbnails of images bounded on the server, "keep every original on this Mac", editing, deleting, retrying, uploads by hand, taxonomy maintenance, and a sign-in through the browser.
+Deferred to a later version: the unread dot with Mark All as Read, notifications for new documents, search of the archive by meaning (`POST /api/v1/searches`), thumbnails of images bounded on the server, "keep every original on this Mac", editing, retrying, uploads by hand, taxonomy maintenance, and a sign-in through the browser.
 
 ### Names
 
@@ -395,6 +395,7 @@ native_client/
 - `ArchiveExchange`, the authorized exchange over `ureq`. It adds the `Authorization` header, bounds the answer, and turns 401, 403, 500, 503, a timeout, and a failed connection into an `ArchiveCondition`, so no route repeats that.
 - `ArchiveCondition`, which gains `RouteUnknown` for a 403 without `application/problem+json`. Such an answer means the path fell through to `requireAccess` and the archive is older than the route. `parse_retry_after`.
 - `read_authorization`, the one request of `GET /api/v1/authorization`, which answers an `ArchiveAuthorization` with the journal's identifier, the token's description, its `PermissionLevel`, whether it is restricted, and the scope digest. It replaces `HttpArchiveClient::verify_credential`, the lookup of the all-zero digest.
+- `delete_document`, the one request of `DELETE /api/v1/documents/{id}`, which answers a `DeletionAnswer`: deleted, already gone (404), still ingesting (409), not permitted (403 with a problem document, for a token below `administer` or a restricted one), or not offered (405, or 403 without one, from an archive older than deletion). `Replica::delete_document` sends it through the followed `ArchiveReader` and wakes the synchronization on a deletion, so the journal's removal takes the document out of the copy at once.
 
 `archive_replica` is shaped like `collection_core`, so a contributor who knows one knows the other.
 

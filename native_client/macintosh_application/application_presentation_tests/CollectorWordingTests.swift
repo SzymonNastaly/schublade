@@ -18,7 +18,8 @@ struct CollectorWordingTests {
 		host: "archive.example.org",
 		condition: .connected,
 		permission: .readAndCollect,
-		restricted: false
+		restricted: false,
+		deletes: false
 	)
 
 	private static func fixedContext() -> ApplicationWordingContext {
@@ -157,7 +158,8 @@ struct CollectorWordingTests {
 			host: "archive.example.org",
 			condition: .suspended(reason: .credentialRefused),
 			permission: .readAndCollect,
-			restricted: false
+			restricted: false,
+			deletes: false
 		)
 		let resting = { (status: CollectorStatus, connection: ArchiveConnection?) in
 			CollectorWording.restingSentence(status, connection: connection)
@@ -180,7 +182,8 @@ struct CollectorWordingTests {
 				host: "archive.example.org",
 				condition: condition,
 				permission: .collectOnly,
-				restricted: false
+				restricted: false,
+				deletes: false
 			)
 		}
 		#expect(CollectorWording.connectionSentence(

@@ -1,7 +1,7 @@
 //! The routes of `notes/client_protocol.md`, each answered from the `ScriptedArchive` as the Worker
 //! answers it.
 
-use archive_access::{ArchiveCondition, ContentDigest, DocumentIdentifier, PermissionLevel, Timestamp};
+use archive_access::{ArchiveCondition, ContentDigest, DeletionAnswer, DocumentIdentifier, PermissionLevel, Timestamp};
 use archive_replica::replica_records::{
     CategoryIdentifier, DocumentRecord, FieldValue, JournalCursor, JournalPage, PersonAssignment, RemovedRecord,
     SenderIdentifier, TagIdentifier,
@@ -264,6 +264,31 @@ pub fn serve_document_status(archive: &ScriptedArchive, identifier: &str) -> Ans
     match archive.read_document_status(&document) {
         Ok(Some(status)) => document_status_answer(200, &document, &status),
         Ok(None) => Answer::problem(404, "No document has the identifier"),
+        Err(condition) => Answer::from_condition(condition),
+    }
+}
+
+pub fn delete_document(archive: &ScriptedArchive, identifier: &str) -> Answer {
+    let Some(document) = DocumentIdentifier::parse(identifier) else {
+        return Answer::problem(404, "No document has the identifier");
+    };
+    match archive.delete_document(&document) {
+        Ok(DeletionAnswer::Deleted) => Answer {
+            status: 204,
+            content_type: None,
+            headers: Vec::new(),
+            body: Body::Empty,
+        },
+        Ok(DeletionAnswer::AlreadyGone) => Answer::problem(404, "No document has the identifier"),
+        Ok(DeletionAnswer::StillIngesting) => Answer::problem(
+            409,
+            "The archive is still ingesting this document. Delete it once it has finished.",
+        ),
+        Ok(DeletionAnswer::NotPermitted) => Answer::problem(
+            403,
+            "Deleting a document needs an unrestricted API token that permits administering the archive",
+        ),
+        Ok(DeletionAnswer::NotOffered) => Answer::problem(405, "This archive does not delete documents"),
         Err(condition) => Answer::from_condition(condition),
     }
 }

@@ -64,7 +64,7 @@ public struct StatusLinePresentation: Equatable, Sendable {
 				allowsTokenReplacement: false,
 				allowsSynchronize: false
 			)
-		case let .configured(_, _, condition, _, _):
+		case let .configured(_, _, condition, _, _, _):
 			return resolveConfigured(
 				condition: condition,
 				copy: library.copy,

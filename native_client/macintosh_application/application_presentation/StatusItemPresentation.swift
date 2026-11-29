@@ -132,7 +132,7 @@ public struct StatusItemPresentation: Equatable, Sendable {
 		switch library.archive {
 		case .notConfigured:
 			return .archiveNotConnected
-		case let .configured(_, _, condition, _, _):
+		case let .configured(_, _, condition, _, _, _):
 			switch condition {
 			case .unreachable, .deferred, .checking:
 				return .archiveUnreachable

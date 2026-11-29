@@ -57,7 +57,7 @@ public final class ArchiveSettingsViewController: NSViewController {
 	public func render(_ statuses: ApplicationStatuses?, context: ApplicationWordingContext) {
 		loadViewIfNeeded()
 		switch statuses?.library?.archive {
-		case let .configured(origin, host, _, permission, restricted):
+		case let .configured(origin, host, _, permission, restricted, _):
 			self.origin = URL(string: origin)
 			hostLabel.stringValue = host
 			permissionLabel.stringValue = Self.sentence(permission, restricted: restricted)

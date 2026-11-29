@@ -145,7 +145,8 @@ final class RendererFixtures {
 				host: "archive.example.org",
 				condition: condition,
 				permission: collector == nil ? .readOnly : .readAndCollect,
-				restricted: false
+				restricted: false,
+				deletes: true
 			),
 			copy: copy ?? .complete(synchronizedAt: context.library.now),
 			contentRevision: 12,

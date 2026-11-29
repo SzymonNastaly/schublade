@@ -165,7 +165,7 @@ fn the_difference_of_two_listings_applied_to_the_first_gives_the_second() {
             "document 2"
         ]
     );
-    copy.archive.delete_document(&document_identifier(1));
+    copy.archive.delete_as_owner(&document_identifier(1));
     copy.archive
         .put_document(letter(2, "Mietvertrag mit Nachtrag", "2026-08-03"));
     copy.archive
@@ -231,7 +231,7 @@ fn the_difference_of_two_listings_applied_to_the_first_gives_the_second() {
                     }
                     (4..=5, Some(number)) => {
                         held.retain(|held| *held != number);
-                        copy.archive.delete_document(&document_identifier(number));
+                        copy.archive.delete_as_owner(&document_identifier(number));
                     }
                     // An arriving document settles, a letter moves to another month, or only
                     // its title changes.

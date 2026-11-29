@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use archive_access::{
-    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveToken, DocumentIdentifier, DownloadFailure,
-    FixedCredentialStore, ManualClock, PermissionLevel, Timestamp,
+    ArchiveAddress, ArchiveAuthorization, ArchiveCondition, ArchiveToken, DeletionAnswer, DocumentIdentifier,
+    DownloadFailure, FixedCredentialStore, ManualClock, PermissionLevel, Timestamp,
 };
 use archive_replica::replica_records::{
     ArchiveRecords, CalendarDate, CategoryIdentifier, CategoryRecord, DocumentCondition, DocumentRecord,
@@ -207,7 +207,7 @@ impl Script {
                 self.archive.put_document(retagged);
             }
             (6..=7, Some(document)) => {
-                self.archive.delete_document(&document);
+                self.archive.delete_as_owner(&document);
                 self.documents.retain(|held| *held != document);
             }
             (8, Some(_)) => {
@@ -303,6 +303,10 @@ impl ArchiveReader for RecordingReader {
         destination: &mut dyn Write,
     ) -> Result<ThumbnailAnswer, DownloadFailure> {
         self.archive.download_thumbnail(document, destination)
+    }
+
+    fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition> {
+        self.archive.delete_document(document)
     }
 }
 
@@ -789,6 +793,10 @@ impl ArchiveReader for BlockingFirstConnectionReader {
     ) -> Result<ThumbnailAnswer, DownloadFailure> {
         self.archive.download_thumbnail(document, destination)
     }
+
+    fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition> {
+        self.archive.delete_document(document)
+    }
 }
 
 #[test]
@@ -1008,6 +1016,10 @@ impl ArchiveReader for RepeatingCursorReader {
         _destination: &mut dyn Write,
     ) -> Result<ThumbnailAnswer, DownloadFailure> {
         Ok(ThumbnailAnswer::Absent)
+    }
+
+    fn delete_document(&self, _document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition> {
+        Ok(DeletionAnswer::AlreadyGone)
     }
 }
 

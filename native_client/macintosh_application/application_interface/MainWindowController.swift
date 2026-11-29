@@ -238,7 +238,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
 	func beginTokenReplacement() {
 		guard case let .running(statuses) = latestSituation,
-		      case let .configured(origin, _, _, _, _)? = statuses.library?.archive
+		      case let .configured(origin, _, _, _, _, _)? = statuses.library?.archive
 		else {
 			return
 		}
@@ -346,7 +346,7 @@ private extension MainWindowController {
 	}
 
 	static func libraryReadable(_ archive: ArchiveConnection) -> Bool {
-		guard case let .configured(_, _, _, permission, _) = archive else {
+		guard case let .configured(_, _, _, permission, _, _) = archive else {
 			return false
 		}
 		return permission != .collectOnly

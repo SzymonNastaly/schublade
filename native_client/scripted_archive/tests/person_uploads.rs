@@ -7,9 +7,9 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use archive_access::{
-    ArchiveAddress, ArchiveDownload, ArchiveExchange, ArchiveToken, ContentDigest, DerivedRepresentations,
-    SubmissionAnswer, SubmissionRoute, compose_document_text, prepare_submission, read_submission_answer,
-    send_document,
+    ArchiveAddress, ArchiveDownload, ArchiveExchange, ArchiveToken, ContentDigest, DeletionAnswer,
+    DerivedRepresentations, DocumentIdentifier, SubmissionAnswer, SubmissionRoute, compose_document_text,
+    delete_document, prepare_submission, read_submission_answer, send_document,
 };
 use sha2::{Digest, Sha256};
 
@@ -79,6 +79,24 @@ impl ScriptedArchiveServer {
             content_type.as_deref(),
             &answer.into_body().read_to_vec().unwrap(),
         )
+    }
+
+    /// A person's upload that the archive has finished ingesting.
+    fn archived_upload(&self, original: &[u8]) -> DocumentIdentifier {
+        let SubmissionAnswer::Archived { document, .. } =
+            self.submit(original, &DerivedRepresentations::default(), TOKEN)
+        else {
+            panic!("the scripted archive archives a PDF");
+        };
+        let seeded = ureq::post(format!("{}/scripted/documents", self.address.origin()))
+            .header("Content-Type", "application/json")
+            .send(format!(
+                r#"{{"identifier":"{}","status":"archived"}}"#,
+                document.as_str()
+            ))
+            .unwrap();
+        assert_eq!(seeded.status().as_u16(), 200);
+        document
     }
 }
 
@@ -204,4 +222,40 @@ fn a_document_reaches_the_reception_with_its_text_and_thumbnail_once_on_either_r
         .status()
     };
     assert_eq!((send(), send()), (202, 200));
+}
+
+#[test]
+fn an_administering_token_deletes_a_finished_document_and_the_journal_names_its_removal() {
+    let server = ScriptedArchiveServer::start(&["--permission", "administer"]);
+    let exchange = server.exchange();
+    let SubmissionAnswer::Archived { document: arriving, .. } = server.submit(
+        b"%PDF-1.4\nA letter still being read\n%%EOF\n",
+        &DerivedRepresentations::default(),
+        TOKEN,
+    ) else {
+        panic!("the scripted archive archives a PDF");
+    };
+    let document = server.archived_upload(b"%PDF-1.4\nA letter to throw away\n%%EOF\n");
+
+    assert_eq!(
+        delete_document(&exchange, &arriving),
+        Ok(DeletionAnswer::StillIngesting)
+    );
+    assert_eq!(delete_document(&exchange, &document), Ok(DeletionAnswer::Deleted));
+    assert_eq!(delete_document(&exchange, &document), Ok(DeletionAnswer::AlreadyGone));
+    let changes: serde_json::Value = serde_json::from_str(exchange.get("/api/v1/changes").unwrap().body()).unwrap();
+    let entries: Vec<(&str, &str)> = changes["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (entry["id"].as_str().unwrap(), entry["change"].as_str().unwrap()))
+        .collect();
+    assert_eq!(entries, [(arriving.as_str(), "upsert"), (document.as_str(), "removal")]);
+
+    let reading = ScriptedArchiveServer::start(&[]);
+    let kept = reading.archived_upload(b"%PDF-1.4\nA letter a reading token sees\n%%EOF\n");
+    assert_eq!(
+        delete_document(&reading.exchange(), &kept),
+        Ok(DeletionAnswer::NotPermitted)
+    );
 }

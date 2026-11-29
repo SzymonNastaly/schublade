@@ -34,7 +34,8 @@ struct StatusItemPresentationTests {
 					host: "archive.example.org",
 					condition: condition,
 					permission: .readAndCollect,
-					restricted: false
+					restricted: false,
+					deletes: false
 				),
 				copy: .complete(synchronizedAt: Date(timeIntervalSince1970: 1_790_000_000)),
 				contentRevision: 1,

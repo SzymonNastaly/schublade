@@ -45,7 +45,7 @@ public enum WindowContent: Equatable, Sendable {
 		switch library.archive {
 		case .notConfigured:
 			return .connectionForm(.welcome)
-		case let .configured(origin, _, condition, permission, _):
+		case let .configured(origin, _, condition, permission, _, _):
 			let reason = tokenReplacementReason(condition: condition, permission: permission)
 			if let replacingOrigin = navigation.replacingTokenOrigin {
 				return .connectionForm(.replaceToken(origin: replacingOrigin, reason: reason, cancellable: true))
@@ -165,7 +165,7 @@ public enum WindowContent: Equatable, Sendable {
 		switch destination {
 		case .library:
 			guard let library = statuses.library,
-			      case let .configured(_, host, condition, permission, _) = library.archive
+			      case let .configured(_, host, condition, permission, _, _) = library.archive
 			else {
 				return .documents
 			}
