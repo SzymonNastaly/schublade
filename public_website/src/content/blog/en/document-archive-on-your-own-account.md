@@ -40,7 +40,7 @@ Anything that is not a person in a browser uses a token, and each token gets the
 
 Settings issues both and starts with `ingest`. Reading is never the default.
 
-An AI assistant connected over MCP gets four read-only tools. On the consent page you choose whether it sees the whole archive or only some categories, senders, and tags, and Settings lets you disconnect it later.
+An AI assistant connected over MCP gets four read-only tools. On the consent page you choose whether it sees the whole archive or only some categories, senders, and tags, and Settings lets you disconnect it later. Whatever the assistant reads goes to its provider, so [connecting Claude to your household documents](/blog/connect-claude-to-your-household-documents/) explains how to keep that part small.
 
 Email works only from addresses you allow, and only when Cloudflare's own check of the message reports `dmarc=pass` for the sender's domain. Before Schublade prints a message to PDF, it removes scripts, frames, and refresh tags from the markup.
 

@@ -61,7 +61,7 @@ It suits people who would rather not hand their bank statements and medical lett
 
 It does not suit a team that needs separate permissions per person inside one archive. It also does not suit someone who wants an app to install and forget. Somebody in the household has to deploy it and keep the Cloudflare account in order.
 
-You can also connect an AI assistant such as Claude. Add your archive's `/mcp` address as a connector, and a consent page lets you allow the whole archive or only chosen categories, senders, and tags. The assistant gets four read-only tools to search, list, and read documents.
+You can also connect an AI assistant such as Claude. Add your archive's `/mcp` address as a connector, and a consent page lets you allow the whole archive or only chosen categories, senders, and tags. The assistant gets four read-only tools to search, list, and read documents. [How to connect Claude to your household documents](/blog/connect-claude-to-your-household-documents/) walks through the setup.
 
 ## What it costs
 

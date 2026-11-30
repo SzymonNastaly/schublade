@@ -40,7 +40,7 @@ Alles, was kein Mensch im Browser ist, braucht ein Token, und jedes Token darf n
 
 Unter Settings stellst du beide aus, und voreingestellt ist `ingest`. Lesen ist nie die Voreinstellung.
 
-Ein KI-Assistent, den du über MCP anbindest, bekommt vier Werkzeuge, die nur lesen. Auf der Zustimmungsseite entscheidest du, ob er das ganze Archiv sieht oder nur einige Kategorien, Absender und Schlagwörter. Unter Settings trennst du ihn später wieder.
+Ein KI-Assistent, den du über MCP anbindest, bekommt vier Werkzeuge, die nur lesen. Auf der Zustimmungsseite entscheidest du, ob er das ganze Archiv sieht oder nur einige Kategorien, Absender und Schlagwörter. Unter Settings trennst du ihn später wieder. Was der Assistent liest, geht an seinen Anbieter. Wie du diesen Teil klein hältst, steht in [Claude mit deinen Dokumenten verbinden](/de/blog/claude-mit-deinen-dokumenten-verbinden/).
 
 E-Mails kommen nur von Adressen an, die du freigibst, und nur wenn Cloudflares eigene Prüfung für die Domain des Absenders `dmarc=pass` meldet. Bevor Schublade eine Mail als PDF druckt, entfernt es Skripte, Frames und Weiterleitungen aus dem HTML.
 

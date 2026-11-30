@@ -61,7 +61,7 @@ Es passt zu dir, wenn du Kontoauszüge und Arztbriefe nicht bei einem fremden Do
 
 Es passt nicht zu einem Team, das innerhalb eines Archivs getrennte Rechte pro Person braucht. Es passt auch nicht, wenn du eine App installieren und dann vergessen willst. Jemand im Haushalt muss Schublade einrichten und das Cloudflare-Konto pflegen.
 
-Du kannst auch einen KI-Assistenten wie Claude anbinden. Trag die `/mcp`-Adresse deines Archivs als Connector ein. Auf einer Zustimmungsseite gibst du das ganze Archiv frei oder nur ausgewählte Kategorien, Absender und Schlagwörter. Der Assistent bekommt vier Werkzeuge, mit denen er Dokumente sucht, auflistet und liest, aber nichts ändert.
+Du kannst auch einen KI-Assistenten wie Claude anbinden. Trag die `/mcp`-Adresse deines Archivs als Connector ein. Auf einer Zustimmungsseite gibst du das ganze Archiv frei oder nur ausgewählte Kategorien, Absender und Schlagwörter. Der Assistent bekommt vier Werkzeuge, mit denen er Dokumente sucht, auflistet und liest, aber nichts ändert. Wie das Schritt für Schritt geht, steht in [Claude mit deinen Dokumenten verbinden, ohne alles freizugeben](/de/blog/claude-mit-deinen-dokumenten-verbinden/).
 
 ## Was es kostet
 
