@@ -1,4 +1,5 @@
 import { AuthorizationError, getOAuthApi } from "@cloudflare/workers-oauth-provider"
+import { auditActorFromCaller, recordAuditEvent } from "../archive/audit_events"
 import { queryArchiveFacets } from "../archive/document_listing"
 import { permits } from "../authorization/caller_authorization"
 import { connectDatabase } from "../database/client"
@@ -26,7 +27,12 @@ async function showConsent(environment: ModelContextEnvironment, oauth: OAuthHel
 	return new Response(renderConsentPage({ consent, handle, facets }), { headers })
 }
 
-async function decideConsent(environment: ModelContextEnvironment, oauth: OAuthHelpers, request: Request) {
+async function decideConsent(
+	environment: ModelContextEnvironment,
+	oauth: OAuthHelpers,
+	request: Request,
+	caller: Caller,
+) {
 	let form: FormData
 	try {
 		form = await request.formData()
@@ -54,11 +60,18 @@ async function decideConsent(environment: ModelContextEnvironment, oauth: OAuthH
 		props: { authorizationGrantId: grantId },
 	})
 	// Recorded last: a token without this row is refused, whereas a row without a token would list a dead client.
-	await recordAuthorizationGrant(connectDatabase(environment.DATABASE), {
+	const database = connectDatabase(environment.DATABASE)
+	await recordAuthorizationGrant(database, {
 		id: grantId,
 		clientId,
 		clientName,
 		authorizationScope,
+	})
+	await recordAuditEvent(database, {
+		...auditActorFromCaller(caller),
+		action: "authorization_grant_approved",
+		targetIdentifier: grantId,
+		detail: clientName,
 	})
 	approved.headers.set("Location", redirectTo)
 	return new Response(null, { status: 302, headers: approved.headers })
@@ -80,7 +93,7 @@ export async function serveGrantConsent(
 	const oauth = getOAuthApi(authorizationServerOptions(new URL(request.url).origin), environment)
 	try {
 		return await (request.method === "POST"
-			? decideConsent(environment, oauth, request)
+			? decideConsent(environment, oauth, request, caller)
 			: showConsent(environment, oauth, request))
 	} catch (error) {
 		if (!(error instanceof AuthorizationError)) throw error

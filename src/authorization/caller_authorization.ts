@@ -72,6 +72,7 @@ const operationLevels = {
 	administerApiTokens: "administer",
 	administerAuthorizationGrants: "administer",
 	administerReleaseMonitoring: "administer",
+	readAuditEvents: "administer",
 	indexSearch: "administer",
 } as const satisfies Record<string, PermissionLevel>
 
@@ -83,8 +84,9 @@ type ArchiveOperation = keyof typeof operationLevels
  * context without it, so the caller is read from the untyped context, and a call without one
  * is refused.
  */
-export function authorizeOperation(context: unknown, operation: ArchiveOperation): void {
+export function authorizeOperation(context: unknown, operation: ArchiveOperation): Caller {
 	const caller = (context as { caller?: Caller } | undefined)?.caller
 	const level = operationLevels[operation]
 	if (caller === undefined || !permits(caller, level)) throw new Error(`This action requires the ${level} permission`)
+	return caller
 }

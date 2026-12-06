@@ -1,4 +1,5 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider"
+import { connectDatabase } from "../database/client"
 import { serveArchiveTools } from "./archive_tools"
 import { AUTHORIZATION_GRANT_LIFETIME_SECONDS } from "./authorization_grants"
 import {
@@ -7,6 +8,7 @@ import {
 	MODEL_CONTEXT_PROTOCOL_PATH,
 	TOKEN_PATH,
 } from "./authorization_server_paths"
+import { readClientRegistrationWindow } from "./client_registration_window"
 import type { OAuthProviderOptions } from "@cloudflare/workers-oauth-provider"
 
 export type ModelContextEnvironment = Pick<Env, "DATABASE" | "DOCUMENT_STORAGE" | "OAUTH_KV" | "SEARCH_INDEX">
@@ -47,12 +49,24 @@ export function authorizationServerOptions(origin: string): OAuthProviderOptions
 // The provider keeps no request state, so each origin's provider serves every request of the isolate.
 const providersByOrigin = new Map<string, OAuthProvider<ModelContextEnvironment>>()
 
-export function serveAuthorizationServer(
+export async function serveAuthorizationServer(
 	request: Request,
 	environment: ModelContextEnvironment,
 	context: ExecutionContext,
 ): Promise<Response> {
-	const { origin } = new URL(request.url)
+	const { origin, pathname } = new URL(request.url)
+	if (pathname === CLIENT_REGISTRATION_PATH && request.method === "POST") {
+		const window = await readClientRegistrationWindow(connectDatabase(environment.DATABASE))
+		if (!window.open) {
+			return Response.json(
+				{
+					error: "access_denied",
+					error_description: "Client registration is closed. Open the registration window in Settings first.",
+				},
+				{ status: 403 },
+			)
+		}
+	}
 	let provider = providersByOrigin.get(origin)
 	if (provider === undefined) {
 		provider = new OAuthProvider(authorizationServerOptions(origin))

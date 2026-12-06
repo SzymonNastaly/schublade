@@ -21,11 +21,15 @@ const compiled = <TBuilder extends object>(builder: TBuilder): TBuilder =>
 	})
 vi.spyOn(reactStart, "createServerFn").mockImplementation((...parameters) => compiled(createServerFn(...parameters)))
 const {
+	closeClientRegistrationWindowRecord,
 	issueApiTokenRecord,
+	listAuditEventRecords,
 	listAuthorizedClientRecords,
 	listTrashedDocumentRecords,
+	openClientRegistrationWindowRecord,
 	permanentlyDeleteTrashedDocumentRecord,
 	restoreTrashedDocumentRecord,
+	retrieveClientRegistrationWindow,
 	retrieveDocument,
 	retrieveDocumentStatuses,
 	retrieveFailedDocumentCount,
@@ -109,6 +113,25 @@ test("each server function of the failed documents and the document page refuses
 			{ kind: "member_session" },
 			{ grantId: recordId },
 		],
+		retrieveClientRegistrationWindow: [
+			retrieveClientRegistrationWindow,
+			token("modify"),
+			{ kind: "member_session" },
+			undefined,
+		],
+		openClientRegistrationWindowRecord: [
+			openClientRegistrationWindowRecord,
+			token("modify"),
+			{ kind: "member_session" },
+			undefined,
+		],
+		closeClientRegistrationWindowRecord: [
+			closeClientRegistrationWindowRecord,
+			token("modify"),
+			{ kind: "member_session" },
+			undefined,
+		],
+		listAuditEventRecords: [listAuditEventRecords, token("modify"), { kind: "member_session" }, undefined],
 		submitReleaseMonitoring: [submitReleaseMonitoring, token("modify"), { kind: "member_session" }, { enabled: false }],
 	} as const
 
@@ -156,6 +179,25 @@ test("each server function of the failed documents and the document page refuses
 		submitTaxonomyDeletion: { below: "This action requires the administer permission", at: undefined },
 		listAuthorizedClientRecords: { below: "This action requires the administer permission", at: [] },
 		revokeAuthorizedClientRecord: { below: "This action requires the administer permission", at: undefined },
+		retrieveClientRegistrationWindow: {
+			below: "This action requires the administer permission",
+			at: { open: false, openUntil: null },
+		},
+		openClientRegistrationWindowRecord: {
+			below: "This action requires the administer permission",
+			at: { open: true, openUntil: expect.any(Date) },
+		},
+		closeClientRegistrationWindowRecord: {
+			below: "This action requires the administer permission",
+			at: { open: false, openUntil: null },
+		},
+		listAuditEventRecords: {
+			below: "This action requires the administer permission",
+			at: expect.arrayContaining([
+				expect.objectContaining({ action: "client_registration_window_closed" }),
+				expect.objectContaining({ action: "client_registration_window_opened" }),
+			]),
+		},
 		submitReleaseMonitoring: { below: "This action requires the administer permission", at: undefined },
 	})
 })

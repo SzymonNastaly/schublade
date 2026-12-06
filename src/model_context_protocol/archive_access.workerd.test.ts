@@ -6,6 +6,7 @@ import { categories, documentTags, documents, extractedFields, householdMembers,
 import { contentObjectKey } from "../ingestion/source_file"
 import { createRequestDispatcher } from "../request_dispatch"
 import { listAuthorizedClients, recordAuthorizationGrant, revokeAuthorizedClient } from "./authorization_grants"
+import { openClientRegistrationWindow } from "./client_registration_window"
 import type { SearchIndex } from "../search/document_indexing"
 
 const origin = "https://archive.test"
@@ -90,6 +91,7 @@ function base64Url(bytes: ArrayBuffer): string {
 
 /** Registers a client, approves its consent page with the given form values, and redeems the code. */
 async function authorizeClient(consentValues: Array<[string, string]>) {
+	await openClientRegistrationWindow(connectDatabase(env.DATABASE))
 	const registration = await send("/oauth/register", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -354,8 +356,36 @@ test("a client that authorizes again replaces its earlier grant, and an expired 
 	expect({ now: await ids(), later: await ids(thirtyOneDaysLater) }).toEqual({ now: [second], later: [] })
 })
 
-test("registration refuses oversized client metadata before storing anything", async () => {
+test("registration is refused with 403 and writes nothing to OAUTH_KV while the registration window is closed", async () => {
 	await prepareArchive()
+
+	const response = await send("/oauth/register", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			client_name: "Uninvited client",
+			redirect_uris: [redirectUri],
+			token_endpoint_auth_method: "none",
+		}),
+	})
+
+	expect({
+		status: response.status,
+		body: await response.json(),
+		stored: (await env.OAUTH_KV.list()).keys,
+	}).toEqual({
+		status: 403,
+		body: {
+			error: "access_denied",
+			error_description: "Client registration is closed. Open the registration window in Settings first.",
+		},
+		stored: [],
+	})
+})
+
+test("registration refuses oversized client metadata before storing anything", async () => {
+	const database = await prepareArchive()
+	await openClientRegistrationWindow(database)
 
 	const response = await send("/oauth/register", {
 		method: "POST",

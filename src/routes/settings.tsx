@@ -1,4 +1,11 @@
-import { ArrowClockwiseIcon, KeyIcon, PlugsConnectedIcon, TrashIcon } from "@phosphor-icons/react"
+import {
+	ArrowClockwiseIcon,
+	ClockCounterClockwiseIcon,
+	KeyIcon,
+	LockOpenIcon,
+	PlugsConnectedIcon,
+	TrashIcon,
+} from "@phosphor-icons/react"
 import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, useLoaderData, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
@@ -22,31 +29,39 @@ import { SwitchField } from "../interface/controls/switch_field"
 import { textLinkClasses } from "../interface/controls/text_link"
 import { formatTimestamp } from "../interface/document_formatting"
 import {
+	closeClientRegistrationWindowRecord,
 	issueApiTokenRecord,
 	listApiTokenRecords,
+	listAuditEventRecords,
 	listAuthorizedClientRecords,
 	listTrashedDocumentRecords,
+	openClientRegistrationWindowRecord,
 	permanentlyDeleteTrashedDocumentRecord,
 	restoreTrashedDocumentRecord,
+	retrieveClientRegistrationWindow,
 	revokeApiTokenRecord,
 	revokeAuthorizedClientRecord,
 	submitReleaseMonitoring,
 } from "../utilities/server_functions"
 import { MODEL_CONTEXT_PROTOCOL_PATH } from "../model_context_protocol/authorization_server_paths"
+import type { AuditEventRecord } from "../archive/audit_events"
 import type { TrashedDocument } from "../archive/document_revision"
 import type { ApiTokenListing } from "../authentication/api_tokens"
 import type { AuthorizedClientListing } from "../model_context_protocol/authorization_grants"
+import type { ClientRegistrationWindowState } from "../model_context_protocol/client_registration_window"
 import type { ReleaseStanding } from "../release_monitoring/release_monitoring"
 import type { ReactNode } from "react"
 
 export const Route = createFileRoute("/settings")({
 	loader: async () => {
-		const [tokens, authorizedClients, trashedDocuments] = await Promise.all([
+		const [tokens, authorizedClients, registrationWindow, trashedDocuments, auditEvents] = await Promise.all([
 			listApiTokenRecords(),
 			listAuthorizedClientRecords(),
+			retrieveClientRegistrationWindow(),
 			listTrashedDocumentRecords(),
+			listAuditEventRecords(),
 		])
-		return { tokens, authorizedClients, trashedDocuments }
+		return { tokens, authorizedClients, registrationWindow, trashedDocuments, auditEvents }
 	},
 	component: SettingsPage,
 })
@@ -406,15 +421,116 @@ function TrashedDocumentTable({ documents }: { documents: Array<TrashedDocument>
 	)
 }
 
+const auditActionLabels: Record<string, string> = {
+	api_token_issued: "API token issued",
+	api_token_revoked: "API token revoked",
+	authorization_grant_approved: "MCP client connected",
+	authorization_grant_revoked: "MCP client disconnected",
+	client_registration_window_opened: "MCP registration window opened",
+	client_registration_window_closed: "MCP registration window closed",
+	document_trashed: "Document moved to Trash",
+	document_restored: "Document restored from Trash",
+	document_permanently_deleted: "Document permanently deleted",
+	taxonomy_merged: "Taxonomy records merged",
+	taxonomy_deleted: "Taxonomy record deleted",
+	release_monitoring_updated: "Release check setting updated",
+}
+
+function ClientRegistrationControl({ windowState }: { windowState: ClientRegistrationWindowState }) {
+	const router = useRouter()
+	const opening = useMutation({
+		mutationFn: () => openClientRegistrationWindowRecord(),
+		onSettled: () => router.invalidate(),
+	})
+	const closing = useMutation({
+		mutationFn: () => closeClientRegistrationWindowRecord(),
+		onSettled: () => router.invalidate(),
+	})
+	if (windowState.open && windowState.openUntil !== null) {
+		return (
+			<NoticeBox
+				tone="settings"
+				title={`New client registration is open until ${formatTimestamp(windowState.openUntil)}`}
+			>
+				<span className="text-field-label">
+					Connect your assistant now. Registration closes automatically after 15 minutes, or you can close it now.
+				</span>
+				<div>
+					<ActionButton variant="secondary" size="compact" pending={closing.isPending} onClick={() => closing.mutate()}>
+						Close registration now
+					</ActionButton>
+				</div>
+				{closing.isError && <FailureMessage>{closing.error.message}</FailureMessage>}
+			</NoticeBox>
+		)
+	}
+	return (
+		<div className="flex flex-col gap-2">
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-list border border-table-border bg-menu-row p-3.5">
+				<span className="text-field-label">
+					New client registration is closed. Open a 15-minute window before connecting a new assistant.
+				</span>
+				<ActionButton
+					variant="secondary"
+					size="compact"
+					icon={LockOpenIcon}
+					pending={opening.isPending}
+					onClick={() => opening.mutate()}
+				>
+					Allow new client for 15 minutes
+				</ActionButton>
+			</div>
+			{opening.isError && <FailureMessage>{opening.error.message}</FailureMessage>}
+		</div>
+	)
+}
+
+function AuditEventTable({ events }: { events: Array<AuditEventRecord> }) {
+	if (events.length === 0) {
+		return (
+			<ListFrame>
+				<EmptyState
+					icon={<ClockCounterClockwiseIcon size={32} />}
+					title="No recorded security activity"
+					description="Token changes, connected clients, deletions, and administrative changes appear here."
+				/>
+			</ListFrame>
+		)
+	}
+	return (
+		<RecordTable headings={["Action", "Actor", "Detail", "Time"]}>
+			{events.map((event) => (
+				<tr key={event.id} className={bodyRow}>
+					<td className={primaryBodyCell}>{auditActionLabels[event.action] ?? event.action}</td>
+					<td className={`${bodyCell} wrap-anywhere`}>
+						<PhoneCaption>Actor:</PhoneCaption>
+						{event.actorIdentifier ?? event.actorKind}
+					</td>
+					<td className={`${bodyCell} wrap-anywhere`}>
+						<PhoneCaption>Detail:</PhoneCaption>
+						{event.detail ?? event.targetIdentifier ?? "—"}
+					</td>
+					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+						<PhoneCaption>Time</PhoneCaption>
+						{formatTime(event.createdAt)}
+					</td>
+					<td />
+				</tr>
+			))}
+		</RecordTable>
+	)
+}
+
 const sections = [
 	{ key: "tokens", identifier: "api-tokens", title: "API tokens" },
 	{ key: "clients", identifier: "connected-clients", title: "Connected clients" },
 	{ key: "trash", identifier: "trash", title: "Trash" },
+	{ key: "activity", identifier: "security-activity", title: "Security activity" },
 	{ key: "releases", identifier: "archive-releases", title: "Archive releases" },
 ] as const
 
 function SettingsPage() {
-	const { tokens, authorizedClients, trashedDocuments } = Route.useLoaderData()
+	const { tokens, authorizedClients, registrationWindow, trashedDocuments, auditEvents } = Route.useLoaderData()
 	const { origin } = useRouter()
 	const [phoneSection, setPhoneSection] = useState<(typeof sections)[number]["key"]>("tokens")
 	const sectionVisibility = (key: typeof phoneSection) => (key === phoneSection ? "" : "max-md:hidden")
@@ -465,6 +581,7 @@ function SettingsPage() {
 						once what it may read.
 					</p>
 					<CopyableText text={`${origin}${MODEL_CONTEXT_PROTOCOL_PATH}`} />
+					<ClientRegistrationControl windowState={registrationWindow} />
 					<AuthorizedClientTable clients={authorizedClients} />
 				</section>
 				<section id="trash" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("trash")}`}>
@@ -476,6 +593,16 @@ function SettingsPage() {
 						30 days, Schublade permanently deletes their files and records.
 					</p>
 					<TrashedDocumentTable documents={trashedDocuments} />
+				</section>
+				<section id="security-activity" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("activity")}`}>
+					<div className="max-md:hidden">
+						<SectionHeading>Security activity</SectionHeading>
+					</div>
+					<p className="max-w-[760px] text-field-label">
+						Recent token changes, connected clients, deletions, and administrative changes. Entries are removed
+						automatically after 365 days.
+					</p>
+					<AuditEventTable events={auditEvents} />
 				</section>
 				<section id="archive-releases" className={`flex flex-col gap-3 ${sectionVisibility("releases")}`}>
 					<div className="max-md:hidden">

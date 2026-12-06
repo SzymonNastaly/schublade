@@ -71,7 +71,7 @@ async function answerClientRequest(
 			case "document_status":
 				return await documentStatusResponse(database, route.documentId)
 			case "document_deletion":
-				return await serveDocumentDeletion(environment, database, route.documentId)
+				return await serveDocumentDeletion(environment, database, route.documentId, caller)
 		}
 	} catch (error) {
 		console.error(`The client request ${request.method} ${new URL(request.url).pathname} failed`, error)
