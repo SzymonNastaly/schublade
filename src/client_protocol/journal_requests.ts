@@ -22,13 +22,25 @@ type ApiTokenCaller = Extract<Caller, { kind: "api_token" }>
  * digest reads it, so no change of what a token sees can leave the digest unchanged.
  */
 function scopeDigest(scope: AuthorizationScope): Promise<string> {
-	const lists = {
+	const fields = {
 		allowedCategories: scope.allowedCategories,
 		allowedTags: scope.allowedTags,
 		deniedTags: scope.deniedTags,
 		allowedSenders: scope.allowedSenders,
-	} satisfies Record<Exclude<keyof AuthorizationScope, "level">, Array<string> | undefined>
-	const canonical = Object.values(lists).map((list) => (list === undefined ? null : [...new Set(list)].sort()))
+		allowedHouseholdMembers: scope.allowedHouseholdMembers,
+		metadataOnly: scope.metadataOnly,
+	} satisfies Record<Exclude<keyof AuthorizationScope, "level">, Array<string> | boolean | undefined>
+	const baseLists = [fields.allowedCategories, fields.allowedTags, fields.deniedTags, fields.allowedSenders].map(
+		(list) => (list === undefined ? null : [...new Set(list)].sort()),
+	)
+	const canonical: Array<unknown> =
+		fields.allowedHouseholdMembers === undefined && fields.metadataOnly !== true
+			? baseLists
+			: [
+					...baseLists,
+					fields.allowedHouseholdMembers === undefined ? null : [...new Set(fields.allowedHouseholdMembers)].sort(),
+					fields.metadataOnly === true,
+				]
 	return sha256Hexadecimal(new TextEncoder().encode(JSON.stringify(canonical)))
 }
 

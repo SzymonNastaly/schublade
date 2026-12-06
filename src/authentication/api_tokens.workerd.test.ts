@@ -54,3 +54,26 @@ test("an issued token authenticates until it is revoked and records its use at m
 		listingsAfterRevocation: [],
 	})
 })
+
+test("an expiring token authenticates before expiresAt and is refused at and after expiresAt", async () => {
+	await reset()
+	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
+	const database = connectDatabase(env.DATABASE)
+	const issuedAt = new Date("2026-11-06T10:00:00Z")
+
+	const { token, listing } = await issueApiToken(
+		database,
+		{ description: "Temporary iPad", level: "read", expiresInDays: 30 },
+		issuedAt,
+	)
+
+	expect({
+		expiresAt: listing.expiresAt,
+		beforeExpiry: await authenticateApiToken(database, `Bearer ${token}`, new Date("2026-12-06T09:59:59Z")),
+		atExpiry: await authenticateApiToken(database, `Bearer ${token}`, new Date("2026-12-06T10:00:00Z")),
+	}).toEqual({
+		expiresAt: new Date("2026-12-06T10:00:00Z"),
+		beforeExpiry: { kind: "api_token", tokenId: listing.id, scope: { level: "read" } },
+		atExpiry: undefined,
+	})
+})

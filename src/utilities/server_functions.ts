@@ -64,7 +64,7 @@ export const issueApiTokenRecord = createServerFn({ method: "POST" })
 	.validator(apiTokenIssuanceSchema)
 	.handler(({ context, data }) => {
 		authorizeOperation(context, "administerApiTokens")
-		return issueApiToken(database, { ...data, level: "administer" })
+		return issueApiToken(database, { ...data, level: data.level ?? "administer" })
 	})
 
 export const revokeApiTokenRecord = createServerFn({ method: "POST" })

@@ -14,16 +14,19 @@ const bearerPattern = /^Bearer +(\S+)$/i
 const LAST_USE_RECORDING_INTERVAL_MILLISECONDS = 60 * 60 * 1000
 
 /**
- * The levels a token holds. Settings issues app tokens, which read, add, and delete documents,
- * because the Mac and iPhone apps are what connect to an archive now. A token issued before, one
- * that only adds documents for a scanner or a script or an app token that reads and adds, keeps
- * working at its level.
+ * The levels a token holds. Settings issues app tokens for the Mac and iPhone apps, either
+ * read (reads and adds documents) or administer (reads, adds, and deletes documents). A token
+ * issued earlier at ingest continues working at its level until revoked.
  */
 type TokenLevel = Extract<PermissionLevel, "ingest" | "read" | "administer">
 
-/** What a member types to issue an app token: only its description. */
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
+
+/** What a member provides to issue an app token in Settings. */
 export const apiTokenIssuanceSchema = z.strictObject({
 	description: z.string().trim().min(1).max(200),
+	level: z.enum(["read", "administer"]).optional(),
+	expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
 })
 
 export interface ApiTokenListing {
@@ -32,6 +35,7 @@ export interface ApiTokenListing {
 	level: PermissionLevel
 	createdAt: Date
 	lastUsedAt: Date | null
+	expiresAt: Date | null
 }
 
 function encodeBase64Url(bytes: Uint8Array): string {
@@ -49,15 +53,21 @@ async function digestToken(token: string): Promise<string> {
 /** Stores only the digest, so the returned token is the one and only time the caller sees it. */
 export async function issueApiToken(
 	database: ArchiveDatabase,
-	issuance: z.infer<typeof apiTokenIssuanceSchema> & { level: TokenLevel },
+	issuance: Omit<z.infer<typeof apiTokenIssuanceSchema>, "level"> & { level: TokenLevel },
+	now: Date = new Date(),
 ): Promise<{ token: string; listing: ApiTokenListing }> {
 	const token = TOKEN_PREFIX + encodeBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_RANDOM_BYTES)))
+	const expiresAt =
+		issuance.expiresInDays === undefined || issuance.expiresInDays === null
+			? null
+			: new Date(now.getTime() + issuance.expiresInDays * MILLISECONDS_PER_DAY)
 	const [record] = await database
 		.insert(apiTokens)
 		.values({
 			description: issuance.description,
 			tokenSha256: await digestToken(token),
 			authorizationScope: { level: issuance.level },
+			expiresAt,
 		})
 		.returning()
 	if (!record) throw new Error("D1 returned no row for the issued token")
@@ -69,6 +79,7 @@ export async function issueApiToken(
 			level: record.authorizationScope.level,
 			createdAt: record.createdAt,
 			lastUsedAt: record.lastUsedAt,
+			expiresAt: record.expiresAt,
 		},
 	}
 }
@@ -81,6 +92,7 @@ export async function listApiTokens(database: ArchiveDatabase): Promise<Array<Ap
 			authorizationScope: apiTokens.authorizationScope,
 			createdAt: apiTokens.createdAt,
 			lastUsedAt: apiTokens.lastUsedAt,
+			expiresAt: apiTokens.expiresAt,
 		})
 		.from(apiTokens)
 		.orderBy(desc(apiTokens.createdAt))
@@ -105,10 +117,16 @@ export async function authenticateApiToken(
 	const token = bearerPattern.exec(authorization ?? "")?.[1]
 	if (token === undefined || !tokenPattern.test(token)) return undefined
 	const [record] = await database
-		.select({ id: apiTokens.id, authorizationScope: apiTokens.authorizationScope, lastUsedAt: apiTokens.lastUsedAt })
+		.select({
+			id: apiTokens.id,
+			authorizationScope: apiTokens.authorizationScope,
+			lastUsedAt: apiTokens.lastUsedAt,
+			expiresAt: apiTokens.expiresAt,
+		})
 		.from(apiTokens)
 		.where(eq(apiTokens.tokenSha256, await digestToken(token)))
 	if (!record) return undefined
+	if (record.expiresAt !== null && record.expiresAt <= now) return undefined
 	if (
 		record.lastUsedAt === null ||
 		now.getTime() - record.lastUsedAt.getTime() >= LAST_USE_RECORDING_INTERVAL_MILLISECONDS

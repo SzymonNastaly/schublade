@@ -37,6 +37,9 @@ export async function serveDocumentRepresentationRequest(
 ): Promise<Response> {
 	const names = undefinedParameters(request, [])
 	if (names !== undefined) return problem(400, `This request takes no parameters, not ${names}`)
+	if (scope.metadataOnly === true && representation !== "thumbnail") {
+		return problem(403, "This token is restricted to document metadata and cannot read document contents")
+	}
 	const [document] = await database
 		.select({
 			id: documents.id,

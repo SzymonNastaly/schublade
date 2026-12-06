@@ -119,7 +119,14 @@ archiveServer.tool(
 	async (criteria) => {
 		const { database, environment, authorizationScope, origin } = requestContext()
 		const results = await searchDocuments(database, environment.SEARCH_INDEX, { ...criteria, authorizationScope })
-		return jsonResult(results.map((document) => presentDocument(document, origin)))
+		return jsonResult(
+			results.map((document) =>
+				presentDocument(
+					authorizationScope.metadataOnly === true ? { ...document, matchingPassage: null } : document,
+					origin,
+				),
+			),
+		)
 	},
 )
 
@@ -158,9 +165,15 @@ archiveServer.tool(
 	async ({ documentId }) => {
 		const { database, environment, authorizationScope, origin } = requestContext()
 		const [document] = await queryDocumentListing(database, { documentIds: [documentId], authorizationScope })
-		const content = document && (await environment.DOCUMENT_STORAGE.get(contentObjectKey(documentId)))
 		// A document outside the grant gets the same answer as one that does not exist.
-		if (!document || !content) {
+		if (!document) {
+			return { isError: true, content: [{ type: "text", text: `There is no document ${documentId}` }] }
+		}
+		if (authorizationScope.metadataOnly === true) {
+			return jsonResult({ ...presentDocument(document, origin), contentRestricted: true })
+		}
+		const content = await environment.DOCUMENT_STORAGE.get(contentObjectKey(documentId))
+		if (!content) {
 			return { isError: true, content: [{ type: "text", text: `There is no document ${documentId}` }] }
 		}
 		return jsonResult({ ...presentDocument(document, origin), markdown: await content.text() })

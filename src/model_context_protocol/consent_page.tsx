@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server"
+import { HOUSEHOLD_PERSON } from "../search/search_index_item"
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider"
 import type { ArchiveFacets, FacetOption } from "../archive/document_listing"
 import type { SelectionList } from "./grant_selection"
@@ -18,11 +19,21 @@ button[value="approve"] { background: #2563eb; border-color: #2563eb; color: #ff
 form:has(input[value="everything"]:checked) .restrictions { display: none; }
 `
 
+function householdMemberOptions(facets: ArchiveFacets): Array<FacetOption> {
+	return [
+		...(facets.householdDocumentCount > 0
+			? [{ id: HOUSEHOLD_PERSON, name: "Whole household", documentCount: facets.householdDocumentCount }]
+			: []),
+		...facets.members,
+	]
+}
+
 const selectionGroups: Array<{
 	list: SelectionList
 	title: string
 	options: (facets: ArchiveFacets) => Array<FacetOption>
 }> = [
+	{ list: "allowedHouseholdMembers", title: "Only these people", options: householdMemberOptions },
 	{ list: "allowedCategories", title: "Only these categories", options: (facets) => facets.categories },
 	{ list: "allowedSenders", title: "Only these senders", options: (facets) => facets.senders },
 	{ list: "allowedTags", title: "Only documents with one of these tags", options: (facets) => facets.tags },
@@ -96,6 +107,13 @@ function ConsentPage({ consent, handle, facets }: ConsentPageProperties) {
 							<SelectionGroup key={list} list={list} title={groupTitle} options={options(facets)} />
 						))}
 					</div>
+					<fieldset>
+						<legend>Content access</legend>
+						<label>
+							<input type="checkbox" name="metadataOnly" value="true" />
+							Metadata and extracted fields only (do not share full document text)
+						</label>
+					</fieldset>
 					<div className="actions">
 						<button type="submit" name="decision" value="approve">
 							Allow

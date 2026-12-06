@@ -7,7 +7,7 @@ import { ActionButton } from "../interface/controls/action_button"
 import { CopyableText } from "../interface/controls/copyable_text"
 import { EmptyState } from "../interface/controls/empty_state"
 import { FilterTab, FilterTabs } from "../interface/controls/filter_tabs"
-import { FailureMessage, TextField } from "../interface/controls/form_fields"
+import { FailureMessage, SelectionField, TextField } from "../interface/controls/form_fields"
 import { NoticeBox } from "../interface/controls/notice_box"
 import {
 	BreadcrumbTrail,
@@ -94,11 +94,26 @@ function PhoneCaption({ children }: { children: string }) {
 	return <span className="@2xl:hidden">{children} </span>
 }
 
+const tokenPermissionOptions = [
+	{ value: "read", label: "Reads and adds documents" },
+	{ value: "administer", label: "Reads, adds, and deletes documents" },
+] as const
+
+const tokenExpirationOptions = [
+	{ value: "never", label: "Never" },
+	{ value: "30", label: "30 days" },
+	{ value: "90", label: "90 days" },
+	{ value: "365", label: "1 year" },
+] as const
+
 function TokenIssuance() {
 	const router = useRouter()
 	const [description, setDescription] = useState("")
+	const [level, setLevel] = useState<"read" | "administer">("read")
+	const [expiration, setExpiration] = useState<"never" | "30" | "90" | "365">("never")
 	const issuance = useMutation({
-		mutationFn: (issued: { description: string }) => issueApiTokenRecord({ data: issued }),
+		mutationFn: (issued: { description: string; level: "read" | "administer"; expiresInDays: number | null }) =>
+			issueApiTokenRecord({ data: issued }),
 		onSuccess: () => {
 			setDescription("")
 			void router.invalidate()
@@ -109,15 +124,33 @@ function TokenIssuance() {
 			className="flex flex-col gap-3"
 			onSubmit={(event) => {
 				event.preventDefault()
-				if (description.trim() !== "") issuance.mutate({ description: description.trim() })
+				if (description.trim() !== "") {
+					issuance.mutate({
+						description: description.trim(),
+						level,
+						expiresInDays: expiration === "never" ? null : Number(expiration),
+					})
+				}
 			}}
 		>
-			<div className="grid grid-cols-1 gap-3 rounded-list border border-table-border bg-menu-row p-3.5 md:grid-cols-[1fr_auto] md:items-end">
+			<div className="grid grid-cols-1 gap-3 rounded-list border border-table-border bg-menu-row p-3.5 md:grid-cols-[1fr_auto_auto_auto] md:items-end">
 				<TextField
 					label="Description"
 					placeholder="Schublade on Jonas's Mac"
 					value={description}
 					onChange={(event) => setDescription(event.target.value)}
+				/>
+				<SelectionField
+					label="Permission"
+					value={level}
+					options={tokenPermissionOptions}
+					onChange={(event) => setLevel(event.target.value as "read" | "administer")}
+				/>
+				<SelectionField
+					label="Expires"
+					value={expiration}
+					options={tokenExpirationOptions}
+					onChange={(event) => setExpiration(event.target.value as "never" | "30" | "90" | "365")}
 				/>
 				<ActionButton type="submit" variant="primary" icon={KeyIcon} stretchOnPhone pending={issuance.isPending}>
 					Issue app token
@@ -154,7 +187,7 @@ function TokenTable({ tokens }: { tokens: Array<ApiTokenListing> }) {
 		)
 	}
 	return (
-		<RecordTable headings={["Description", "Permission", "Issued", "Last used"]}>
+		<RecordTable headings={["Description", "Permission", "Issued", "Expires", "Last used"]}>
 			{tokens.map((token) => (
 				<tr key={token.id} className={bodyRow}>
 					<td className={primaryBodyCell}>{token.description}</td>
@@ -162,6 +195,10 @@ function TokenTable({ tokens }: { tokens: Array<ApiTokenListing> }) {
 					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
 						<PhoneCaption>Issued</PhoneCaption>
 						{formatTime(token.createdAt)}
+					</td>
+					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+						<PhoneCaption>Expires</PhoneCaption>
+						{formatTime(token.expiresAt)}
 					</td>
 					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
 						<PhoneCaption>Last used:</PhoneCaption>
@@ -396,7 +433,7 @@ function SettingsPage() {
 					</SectionPanel>
 				}
 			>
-				<PageHeading title="Settings" subtitle="Connect scanners, scripts, and assistants to your archive." />
+				<PageHeading title="Settings" subtitle="Connect your Schublade apps and assistants to your archive." />
 				<div className="md:hidden">
 					<FilterTabs label="Settings sections">
 						{sections.map(({ key, title }) => (
@@ -412,9 +449,9 @@ function SettingsPage() {
 						<SectionHeading>API tokens</SectionHeading>
 					</div>
 					<p className="max-w-[760px] text-field-label">
-						The Schublade app on a Mac or an iPhone connects with a token of its own. The token reads every document of
-						the archive, adds documents, and can delete documents, so issue one for each device and revoke it when the
-						device is gone.
+						The Schublade app on a Mac or an iPhone connects with a token of its own. Choose whether a device can only
+						read and add documents or also move documents to Trash, optionally set an expiration date, and revoke a
+						token when the device is gone.
 					</p>
 					<TokenIssuance />
 					<TokenTable tokens={tokens} />

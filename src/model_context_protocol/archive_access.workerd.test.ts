@@ -2,7 +2,7 @@ import { applyD1Migrations, createExecutionContext, env, reset } from "cloudflar
 import { eq } from "drizzle-orm"
 import { expect, inject, test } from "vitest"
 import { connectDatabase } from "../database/client"
-import { categories, documentTags, documents, extractedFields, tags } from "../database/schema"
+import { categories, documentTags, documents, extractedFields, householdMembers, tags } from "../database/schema"
 import { contentObjectKey } from "../ingestion/source_file"
 import { createRequestDispatcher } from "../request_dispatch"
 import { listAuthorizedClients, recordAuthorizationGrant, revokeAuthorizedClient } from "./authorization_grants"
@@ -391,4 +391,45 @@ test("a grant stops working when a tag it excludes no longer exists, and a docum
 		status: 403,
 		body: { error: "A tag this grant excludes no longer exists. Authorize the client again." },
 	})
+})
+
+test("a grant restricted to one household member and metadataOnly hides other members' documents and omits document text", async () => {
+	const database = await prepareArchive()
+	const jonasId = "11000000-0000-4000-8000-000000000001"
+	const claraId = "11000000-0000-4000-8000-000000000002"
+	await database.insert(householdMembers).values([
+		{ id: jonasId, displayName: "Jonas Becker", addresseeNames: [] },
+		{ id: claraId, displayName: "Clara Becker", addresseeNames: [] },
+	])
+	await database.update(documents).set({ personMemberId: jonasId }).where(eq(documents.id, invoice))
+	await database.update(documents).set({ personMemberId: claraId }).where(eq(documents.id, medicalLetter))
+	const { accessToken } = await authorizeClient([
+		["access", "selected"],
+		["allowedHouseholdMembers", jonasId],
+		["metadataOnly", "true"],
+	])
+
+	const found = await parsedText<Array<{ id: string; matchingPassage?: string }>>(accessToken, "search_documents", {
+		query: "Werkhof",
+	})
+	const reading = await parsedText<{ id: string; title: string; markdown?: string; contentRestricted?: boolean }>(
+		accessToken,
+		"read_document",
+		{ documentId: invoice },
+	)
+	const refusedReading = await toolResult(accessToken, "read_document", { documentId: medicalLetter })
+
+	expect({
+		found,
+		indexFilter: searchRequests[0]?.ai_search_options?.retrieval?.filters,
+		reading,
+		refusedReading,
+	}).toEqual({
+		found: [expect.objectContaining({ id: invoice })],
+		indexFilter: { person: { $in: [jonasId] } },
+		reading: expect.objectContaining({ id: invoice, title: "Werkhof invoice", contentRestricted: true }),
+		refusedReading: { isError: true, text: `There is no document ${medicalLetter}` },
+	})
+	expect(found[0]?.matchingPassage).toBeUndefined()
+	expect(reading.markdown).toBeUndefined()
 })

@@ -12,6 +12,7 @@ import {
 	lte,
 	ne,
 	notExists,
+	or,
 	sql,
 } from "drizzle-orm"
 import {
@@ -89,6 +90,18 @@ export async function deniedTagsAllExist(database: ArchiveDatabase, deniedTags: 
 	return (await database.$count(tags, isListed(tags.id, distinctTagIds))) === distinctTagIds.length
 }
 
+function householdMemberAdmission(allowedHouseholdMembers: Array<string> | undefined): SQL | undefined {
+	if (allowedHouseholdMembers === undefined) return undefined
+	const includesHousehold = allowedHouseholdMembers.includes(HOUSEHOLD_PERSON)
+	const memberIdentifiers = allowedHouseholdMembers.filter((identifier) => identifier !== HOUSEHOLD_PERSON)
+	if (includesHousehold && memberIdentifiers.length > 0) {
+		return or(isNull(documents.personMemberId), isListed(documents.personMemberId, memberIdentifiers))
+	}
+	if (includesHousehold) return isNull(documents.personMemberId)
+	if (memberIdentifiers.length > 0) return isListed(documents.personMemberId, memberIdentifiers)
+	return sql`0`
+}
+
 /**
  * Whether a scope admits a row of documents, as a condition for any statement that reads that
  * table under its own name. It is the one definition: the listing, the facets, the tools of /mcp,
@@ -107,6 +120,7 @@ export function scopeAdmission(database: ArchiveDatabase, scope: AuthorizationSc
 	return and(
 		eq(documents.status, "archived"),
 		isNull(documents.deletedAt),
+		householdMemberAdmission(scope.allowedHouseholdMembers),
 		scope.allowedCategories === undefined ? undefined : isListed(documents.categoryId, scope.allowedCategories),
 		scope.allowedSenders === undefined ? undefined : isListed(documents.senderId, scope.allowedSenders),
 		scope.allowedTags === undefined ? undefined : exists(linksToTags(scope.allowedTags)),

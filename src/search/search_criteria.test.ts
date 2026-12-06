@@ -61,14 +61,21 @@ test("searchIndexFilter sends person, sender, category, and date range to AI Sea
 	expect(searchIndexFilter({ tag: tagId, minimumAmount: 50 })).toBeUndefined()
 })
 
-test("searchIndexFilter limits AI Search to the senders and categories of a scope, and a chosen value takes their place", () => {
-	const authorizationScope = { level: "read" as const, allowedCategories: [categoryId], allowedSenders: [senderId] }
+test("searchIndexFilter limits AI Search to the people, senders, and categories of a scope, and a chosen value takes their place", () => {
+	const authorizationScope = {
+		level: "read" as const,
+		allowedHouseholdMembers: [memberId, "household"],
+		allowedCategories: [categoryId],
+		allowedSenders: [senderId],
+	}
 
 	expect(searchIndexFilter({ authorizationScope })).toEqual({
+		person: { $in: [memberId, "household"] },
 		sender: { $in: [senderId] },
 		category: { $in: [categoryId] },
 	})
-	expect(searchIndexFilter({ authorizationScope, category: tagId })).toEqual({
+	expect(searchIndexFilter({ authorizationScope, person: memberId, category: tagId })).toEqual({
+		person: memberId,
 		sender: { $in: [senderId] },
 		category: tagId,
 	})

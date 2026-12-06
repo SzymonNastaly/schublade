@@ -160,16 +160,32 @@ test("each server function of the failed documents and the document page refuses
 	})
 })
 
-test("Settings issues an app token, which reads, adds, and deletes documents, and nothing that only adds", async () => {
+test("Settings issues read or administer app tokens with optional expiry, and nothing that only adds", async () => {
 	await reset()
 	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
 	const member: Caller = { kind: "member_session" }
 
-	const issued = (await call(issueApiTokenRecord, member, { description: "Schublade on Jonas's Mac" })) as {
-		listing: { description: string; level: PermissionLevel }
+	const administerIssued = (await call(issueApiTokenRecord, member, { description: "Schublade on Jonas's Mac" })) as {
+		listing: { description: string; level: PermissionLevel; expiresAt: Date | null }
+	}
+	const readIssued = (await call(issueApiTokenRecord, member, {
+		description: "Schublade on Jonas's iPhone",
+		level: "read",
+		expiresInDays: 90,
+	})) as {
+		listing: { description: string; level: PermissionLevel; expiresAt: Date | null }
 	}
 	const refused = await call(issueApiTokenRecord, member, { description: "Network scanner", level: "ingest" })
 
-	expect(issued.listing).toMatchObject({ description: "Schublade on Jonas's Mac", level: "administer" })
-	expect(refused).toContain("Unrecognized key")
+	expect(administerIssued.listing).toMatchObject({
+		description: "Schublade on Jonas's Mac",
+		level: "administer",
+		expiresAt: null,
+	})
+	expect(readIssued.listing).toMatchObject({
+		description: "Schublade on Jonas's iPhone",
+		level: "read",
+	})
+	expect(readIssued.listing.expiresAt).toBeInstanceOf(Date)
+	expect(refused).toContain("Invalid option")
 })

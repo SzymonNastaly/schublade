@@ -16,16 +16,21 @@ export const authorizationScopeSchema = z.strictObject({
 	allowedTags: z.array(z.string()).optional(),
 	deniedTags: z.array(z.string()).optional(),
 	allowedSenders: z.array(z.string()).optional(),
+	allowedHouseholdMembers: z.array(z.string()).optional(),
+	metadataOnly: z.boolean().optional(),
 })
 
 export type AuthorizationScope = z.infer<typeof authorizationScopeSchema>
 
 /**
- * Whether the scope holds a list. A key this function does not know counts as a list, so a list
- * added to the schema restricts before anything else learns of it.
+ * Whether the scope holds any restriction beyond its level. A key this function does not know
+ * counts as a restriction, so a restriction added to the schema restricts before anything else
+ * learns of it.
  */
 export function isRestrictedScope(scope: AuthorizationScope): boolean {
-	return Object.entries<unknown>(scope).some(([key, list]) => key !== "level" && list !== undefined)
+	return Object.entries<unknown>(scope).some(
+		([key, value]) => key !== "level" && value !== undefined && value !== false,
+	)
 }
 
 /** The party behind a request or a message, established once at the Worker entry. */

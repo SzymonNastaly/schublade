@@ -72,6 +72,7 @@ function metadataRestriction(chosen: string | undefined, allowed: Array<string> 
 export function searchIndexFilter(
 	criteria: SearchCriteria & { authorizationScope?: AuthorizationScope },
 ): VectorizeVectorMetadataFilter | undefined {
+	const person = metadataRestriction(criteria.person, criteria.authorizationScope?.allowedHouseholdMembers)
 	const sender = metadataRestriction(criteria.sender, criteria.authorizationScope?.allowedSenders)
 	const category = metadataRestriction(criteria.category, criteria.authorizationScope?.allowedCategories)
 	const documentDateRange = {
@@ -79,7 +80,7 @@ export function searchIndexFilter(
 		...(criteria.latestDocumentDate !== undefined && { $lte: searchIndexDateTime(criteria.latestDocumentDate) }),
 	}
 	const filter: VectorizeVectorMetadataFilter = {
-		...(criteria.person !== undefined && { person: criteria.person }),
+		...(person !== undefined && { person }),
 		...(sender !== undefined && { sender }),
 		...(category !== undefined && { category }),
 		...(Object.keys(documentDateRange).length > 0 && { document_date: documentDateRange }),
