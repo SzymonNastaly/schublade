@@ -52,14 +52,14 @@ async function markRelease(): Promise<void> {
 	console.log(`  Website record: ${recorded ? "added to" : "already in"} public_website/src/archive_releases.json`)
 
 	const steps = [
-		...(origin.releaseCommits.has(tag) ? [] : [`git push origin refs/tags/${tag}`]),
+		...(origin.releaseTags.has(tag) ? [] : [`git push origin refs/tags/${tag}`]),
 		...(recorded
 			? [`git commit -m "Record the archive release ${release}" public_website/src/archive_releases.json`]
 			: []),
 		"pnpm --dir public_website run deploy",
 	]
 	console.log(
-		`\n${origin.releaseCommits.has(tag) ? `origin holds ${tag} already.` : `${tag} is not on origin.`} With the owner's go, publish it to every archive's daily check by running:\n${steps.map((step) => `  ${step}`).join("\n")}`,
+		`\n${origin.releaseTags.has(tag) ? `origin holds ${tag} already.` : `${tag} is not on origin.`} With the owner's go, publish it to every archive's daily check by running:\n${steps.map((step) => `  ${step}`).join("\n")}`,
 	)
 }
 

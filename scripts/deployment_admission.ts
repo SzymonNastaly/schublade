@@ -5,6 +5,7 @@ import type {
 	Release,
 	ReleaseNumber,
 	ReleaseTags,
+	RemoteReleaseTag,
 	StagingProof,
 	VersionRecord,
 } from "./deployment_record.ts"
@@ -20,7 +21,7 @@ export interface RepositoryState {
 
 export interface OriginState {
 	headOnOriginMain: boolean
-	releaseCommits: Map<string, CommitIdentifier>
+	releaseTags: Map<string, RemoteReleaseTag>
 }
 
 export type AdmissionFacts = { admission: "main_branch_commits" } | { admission: "releases_only"; origin: OriginState }
@@ -86,7 +87,8 @@ export function decideDeployment(input: {
 				tagsWithoutProof: repository.releaseTags.tagsWithoutProof,
 			})
 		}
-		if (facts.origin.releaseCommits.get(releaseTagName(release.number)) !== release.commit) {
+		const remoteRelease = facts.origin.releaseTags.get(releaseTagName(release.number))
+		if (remoteRelease?.tagObject !== release.tagObject || remoteRelease.commit !== release.commit) {
 			return refuse({ kind: "release_not_on_origin", release })
 		}
 	}
@@ -207,7 +209,7 @@ export function decideReleaseMarking(input: {
 		release: nextReleaseNumber([
 			...repository.releaseTags.releases.map((release) => releaseTagName(release.number)),
 			...repository.releaseTags.tagsWithoutProof,
-			...origin.releaseCommits.keys(),
+			...origin.releaseTags.keys(),
 		]),
 		commit: repository.headCommit,
 		proof: { workerName, versionIdentifier: version.versionIdentifier, deployedAt: live.deployedAt },

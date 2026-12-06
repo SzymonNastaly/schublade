@@ -69,6 +69,7 @@ export interface StagingProof {
 
 export interface Release {
 	number: ReleaseNumber
+	tagObject: CommitIdentifier
 	commit: CommitIdentifier
 	proof: StagingProof
 }
@@ -89,11 +90,12 @@ export function composeReleaseAnnotation(release: ReleaseNumber, proof: StagingP
 
 /**
  * The `--format` of `git for-each-ref 'refs/tags/archive-*'` that parseReleaseTags reads: the tag
- * name, its object type, the commit an annotated tag points at, and its trailers, each followed by
- * NUL. git ends every reference with a newline after the last NUL.
+ * name, its annotated tag object identifier, its object type, the commit an annotated tag points
+ * at, and its trailers, each followed by NUL. git ends every reference with a newline after the
+ * last NUL.
  */
 export const RELEASE_TAG_LISTING_FORMAT =
-	"%(refname:strip=2)%00%(objecttype)%00%(*objectname)%00%(contents:trailers:only,unfold)%00"
+	"%(refname:strip=2)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(contents:trailers:only,unfold)%00"
 
 export interface ReleaseTags {
 	/** Ascending by number. */
@@ -107,7 +109,7 @@ export function parseReleaseTags(listing: string): ReleaseTags {
 	const releases: Array<Release> = []
 	const tagsWithoutProof: Array<string> = []
 	for (const entry of listing.split("\0\n").filter((text) => text.length > 0)) {
-		const [name = "", objectType, taggedCommit = "", trailers = ""] = entry.split("\0")
+		const [name = "", tagObjectName = "", objectType, taggedCommit = "", trailers = ""] = entry.split("\0")
 		const number = parseReleaseTagName(name)
 		if (number === undefined) continue
 		const proof = new Map([...trailers.matchAll(proofTrailerPattern)].map((match) => [match[1], match[2]]))
@@ -123,6 +125,7 @@ export function parseReleaseTags(listing: string): ReleaseTags {
 		}
 		releases.push({
 			number,
+			tagObject: parseCommitIdentifier(tagObjectName),
 			commit: parseCommitIdentifier(taggedCommit),
 			proof: { workerName, versionIdentifier, deployedAt },
 		})
@@ -142,7 +145,13 @@ export function nextReleaseNumber(tagNames: Array<string>): ReleaseNumber {
 	return (Math.max(0, ...numbers) + 1) as ReleaseNumber
 }
 
-export function parseRemoteReleaseCommits(listing: string): Map<string, CommitIdentifier> {
+export interface RemoteReleaseTag {
+	/** Present only for annotated tags on origin, so lightweight tags never satisfy release admission. */
+	tagObject: CommitIdentifier | undefined
+	commit: CommitIdentifier
+}
+
+export function parseRemoteReleaseTags(listing: string): Map<string, RemoteReleaseTag> {
 	const direct = new Map<string, CommitIdentifier>()
 	const peeled = new Map<string, CommitIdentifier>()
 	for (const line of listing.split("\n").filter((text) => text.length > 0)) {
@@ -151,5 +160,15 @@ export function parseRemoteReleaseCommits(listing: string): Map<string, CommitId
 		if (name.endsWith("^{}")) peeled.set(name.slice(0, -3), parseCommitIdentifier(objectName))
 		else direct.set(name, parseCommitIdentifier(objectName))
 	}
-	return new Map([...direct, ...peeled])
+	const tags = new Map<string, RemoteReleaseTag>()
+	for (const [name, directObject] of direct) {
+		const peeledCommit = peeled.get(name)
+		tags.set(
+			name,
+			peeledCommit === undefined
+				? { tagObject: undefined, commit: directObject }
+				: { tagObject: directObject, commit: peeledCommit },
+		)
+	}
+	return tags
 }

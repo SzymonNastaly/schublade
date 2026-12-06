@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 synchronize=(rsync -a --rsync-path=/opt/homebrew/bin/rsync)
 
 # Copies what git would track, so credentials stay here and the Mac keeps its own build output.
-if ! "${synchronize[@]}" --delete --exclude .git --filter=':- .gitignore' ./ mac:schublade/; then
+if ! "${synchronize[@]}" --delete --exclude .git --exclude '.dev.vars*' --filter=':- .gitignore' ./ mac:schublade/; then
 	echo "Error: could not copy to the Mac. It must be awake and reachable as \`ssh mac\`." >&2
 	exit 1
 fi

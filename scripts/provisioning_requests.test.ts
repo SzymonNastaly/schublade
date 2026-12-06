@@ -1,8 +1,12 @@
 import { expect, test } from "vitest"
 import {
 	accessProtectedHostnames,
+	effectiveAccessSessionDuration,
 	mailRecordsBlockingEmailRouting,
+	mergeManagedRateLimitingRules,
+	mergedAccessApplicationPolicies,
 	modelContextProtocolDestinations,
+	publicRouteRateLimitingRules,
 	routesAddressToWorker,
 	tokenIngestionDestinations,
 	zoneNameCandidates,
@@ -97,5 +101,32 @@ test("modelContextProtocolDestinations lists every path a client reaches without
 		"staging.example.org/oauth/token",
 		"staging.example.org/oauth/register",
 		"staging.example.org/.well-known/oauth-*",
+	])
+})
+
+test("provisioning preserves shorter Access session durations, extra policies, and operator rate-limiting rules", () => {
+	expect({
+		shorterPreserved: effectiveAccessSessionDuration("4h"),
+		longerTightened: effectiveAccessSessionDuration("720h"),
+		unsetUsesDefault: effectiveAccessSessionDuration(undefined),
+		mergedPolicies: mergedAccessApplicationPolicies(["extra-policy", "managed-policy"], "managed-policy"),
+	}).toEqual({
+		shorterPreserved: "4h",
+		longerTightened: "24h",
+		unsetUsesDefault: "24h",
+		mergedPolicies: ["managed-policy", "extra-policy"],
+	})
+	const desired = publicRouteRateLimitingRules("schublade", "archive.example.org")
+	const merged = mergeManagedRateLimitingRules(
+		[
+			{ description: "operator custom rule", expression: "true" },
+			{ description: "schublade schublade: old managed rule", expression: "false" },
+		],
+		"schublade schublade: ",
+		desired,
+	)
+	expect(merged.map((rule) => rule.description)).toEqual([
+		"operator custom rule",
+		"schublade schublade: rate limit public client and oauth endpoints",
 	])
 })

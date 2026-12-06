@@ -6,8 +6,12 @@ import type { Release, ReleaseNumber } from "./deployment_record"
 
 const headCommit = parseCommitIdentifier("0cb2110c5a1f4e3d2b1a09f8e7d6c5b4a3928170")
 const earlierCommit = parseCommitIdentifier("59f413c0a1b2c3d4e5f60718293a4b5c6d7e8f90")
+const releaseTagObject = parseCommitIdentifier("1111111111111111111111111111111111111111")
+const earlierTagObject = parseCommitIdentifier("2222222222222222222222222222222222222222")
+const forgedTagObject = parseCommitIdentifier("3333333333333333333333333333333333333333")
 const releaseOfHead: Release = {
 	number: 13 as ReleaseNumber,
+	tagObject: releaseTagObject,
 	commit: headCommit,
 	proof: {
 		workerName: "schublade-staging",
@@ -15,7 +19,12 @@ const releaseOfHead: Release = {
 		deployedAt: "2026-11-28T09:14:02Z",
 	},
 }
-const earlierRelease: Release = { ...releaseOfHead, number: 12 as ReleaseNumber, commit: earlierCommit }
+const earlierRelease: Release = {
+	...releaseOfHead,
+	number: 12 as ReleaseNumber,
+	tagObject: earlierTagObject,
+	commit: earlierCommit,
+}
 
 const cleanCheckout: RepositoryState = {
 	headCommit,
@@ -52,10 +61,12 @@ test("main_branch_commits admits a commit of the local main branch and records i
 	})
 })
 
-test("releases_only admits only a release whose tag origin holds on its main branch", () => {
-	const onOrigin = (releaseCommits: Map<string, typeof headCommit>): AdmissionFacts => ({
+test("releases_only admits only a release whose annotated tag object origin holds on its main branch", () => {
+	const onOrigin = (
+		releaseTags: Map<string, { tagObject: typeof headCommit | undefined; commit: typeof headCommit }>,
+	): AdmissionFacts => ({
 		admission: "releases_only",
-		origin: { headOnOriginMain: true, releaseCommits },
+		origin: { headOnOriginMain: true, releaseTags },
 	})
 	const handTagged = {
 		...cleanCheckout,
@@ -63,7 +74,7 @@ test("releases_only admits only a release whose tag origin holds on its main bra
 		releaseTags: { releases: [earlierRelease], tagsWithoutProof: ["archive-13"] },
 	}
 	expect(
-		decide({ admission: "releases_only", origin: { headOnOriginMain: false, releaseCommits: new Map() } }, handTagged),
+		decide({ admission: "releases_only", origin: { headOnOriginMain: false, releaseTags: new Map() } }, handTagged),
 	).toEqual({
 		kind: "refused",
 		refusal: { kind: "commit_not_on_main_branch", commit: headCommit, branch: "origin/main" },
@@ -78,11 +89,25 @@ test("releases_only admits only a release whose tag origin holds on its main bra
 		},
 	})
 	const released = { ...handTagged, releaseTags: { releases: [earlierRelease, releaseOfHead], tagsWithoutProof: [] } }
-	expect(decide(onOrigin(new Map([["archive-12", earlierCommit]])), released)).toEqual({
+	expect(
+		decide(onOrigin(new Map([["archive-12", { tagObject: earlierTagObject, commit: earlierCommit }]])), released),
+	).toEqual({
 		kind: "refused",
 		refusal: { kind: "release_not_on_origin", release: releaseOfHead },
 	})
-	expect(decide(onOrigin(new Map([["archive-13", headCommit]])), released)).toEqual({
+	expect(decide(onOrigin(new Map([["archive-13", { tagObject: undefined, commit: headCommit }]])), released)).toEqual({
+		kind: "refused",
+		refusal: { kind: "release_not_on_origin", release: releaseOfHead },
+	})
+	expect(
+		decide(onOrigin(new Map([["archive-13", { tagObject: forgedTagObject, commit: headCommit }]])), released),
+	).toEqual({
+		kind: "refused",
+		refusal: { kind: "release_not_on_origin", release: releaseOfHead },
+	})
+	expect(
+		decide(onOrigin(new Map([["archive-13", { tagObject: releaseTagObject, commit: headCommit }]])), released),
+	).toEqual({
 		kind: "admitted",
 		plan: { workerName: "schublade-staging", record: { commit: headCommit, release: 13 }, replaces: absent },
 	})
@@ -115,7 +140,10 @@ test("a live version that HEAD does not contain is refused, and an unrecorded on
 })
 
 test("decideReleaseMarking marks HEAD only while staging serves exactly HEAD", () => {
-	const origin = { headOnOriginMain: true, releaseCommits: new Map([["archive-12", earlierCommit]]) }
+	const origin = {
+		headOnOriginMain: true,
+		releaseTags: new Map([["archive-12", { tagObject: earlierTagObject, commit: earlierCommit }]]),
+	}
 	const servingHead: LiveDeployment = {
 		kind: "serving",
 		deployedAt: "2026-11-28T09:14:02Z",

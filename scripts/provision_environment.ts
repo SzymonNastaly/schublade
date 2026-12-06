@@ -38,12 +38,17 @@ import {
 import { describeVersionRecord } from "./deployment_record.ts"
 import { askProvisioningQuestions } from "./provisioning_questionnaire.ts"
 import {
-	ACCESS_SESSION_DURATION,
+	AI_GATEWAY_RATE_LIMIT_INTERVAL_SECONDS,
+	AI_GATEWAY_RATE_LIMIT_REQUESTS,
 	accessApplicationBody,
 	accessProtectedHostnames,
 	bypassPolicyBody,
+	effectiveAccessSessionDuration,
 	mailRecordsBlockingEmailRouting,
+	mergeManagedRateLimitingRules,
+	mergedAccessApplicationPolicies,
 	modelContextProtocolDestinations,
+	publicRouteRateLimitingRules,
 	routesAddressToWorker,
 	tokenIngestionDestinations,
 	zoneNameCandidates,
@@ -253,29 +258,41 @@ async function ensureKeyValueNamespace(title: string): Promise<StepReport & { na
 	return { outcome: "created", namespaceIdentifier: created.id }
 }
 
+const aiGatewaySchema = z.object({
+	id: z.string(),
+	collect_logs: z.boolean().optional(),
+	rate_limiting_interval: z.number().nullable().optional(),
+	rate_limiting_limit: z.number().nullable().optional(),
+})
+
 async function ensureGateway(gatewayIdentifier: string): Promise<StepReport> {
-	if (
-		await findCloudflareResource(z.object({ id: z.string() }), ["ai-gateway", "gateways", "get", gatewayIdentifier])
-	) {
-		return { outcome: "already present" }
-	}
-	await runCloudflare([
-		"ai-gateway",
-		"gateways",
-		"create",
-		"--id",
-		gatewayIdentifier,
+	const existing = await findCloudflareResource(aiGatewaySchema, ["ai-gateway", "gateways", "get", gatewayIdentifier])
+	const securityFlags = [
 		"--authentication",
-		"--collect-logs",
+		"--collect-logs=false",
 		"--cache-invalidate-on-update",
 		"--cache-ttl",
 		"0",
 		"--rate-limiting-interval",
-		"0",
+		String(AI_GATEWAY_RATE_LIMIT_INTERVAL_SECONDS),
 		"--rate-limiting-limit",
-		"0",
-	])
-	return { outcome: "created" }
+		String(AI_GATEWAY_RATE_LIMIT_REQUESTS),
+		"--rate-limiting-technique",
+		"sliding",
+	]
+	if (existing === undefined) {
+		await runCloudflare(["ai-gateway", "gateways", "create", "--id", gatewayIdentifier, ...securityFlags])
+		return { outcome: "created" }
+	}
+	const hasLoggingDisabled = existing.collect_logs === false
+	const hasRateLimit =
+		typeof existing.rate_limiting_limit === "number" &&
+		existing.rate_limiting_limit > 0 &&
+		typeof existing.rate_limiting_interval === "number" &&
+		existing.rate_limiting_interval > 0
+	if (hasLoggingDisabled && hasRateLimit) return { outcome: "already present" }
+	await runCloudflare(["ai-gateway", "gateways", "update", gatewayIdentifier, ...securityFlags])
+	return { outcome: "updated", detail: "disabled log collection and set rate limits" }
 }
 
 const searchInstanceSchema = z.object({
@@ -407,14 +424,11 @@ async function ensureAccessPolicy(
 	policyName: string,
 	emails: Array<string>,
 ): Promise<StepReport & { policyIdentifier: string }> {
-	const body = JSON.stringify({
-		name: policyName,
-		decision: "allow",
-		include: emails.map((email) => ({ email: { email } })),
-	})
+	const include = emails.map((email) => ({ email: { email } }))
 	const policies = await listCloudflareResources(accessPolicySchema, ["zero-trust", "access", "policies", "list"])
 	const existing = policies.find((policy) => policy.name === policyName)
 	if (existing === undefined) {
+		const body = JSON.stringify({ name: policyName, decision: "allow", include })
 		const created = await queryCloudflare(accessPolicySchema, [
 			"zero-trust",
 			"access",
@@ -427,13 +441,19 @@ async function ensureAccessPolicy(
 	}
 	const matches =
 		existing.decision === "allow" &&
-		existing.exclude.length === 0 &&
-		existing.require.length === 0 &&
 		containSameElements(
 			existing.include.map((rule) => rule.email?.email),
 			emails,
 		)
 	if (matches) return { outcome: "already present", detail: emails.join(", "), policyIdentifier: existing.id }
+	// Preserve any operator-added exclude or require rules (such as MFA, WebAuthn, or device posture).
+	const body = JSON.stringify({
+		name: policyName,
+		decision: "allow",
+		include,
+		...(existing.exclude.length > 0 && { exclude: existing.exclude }),
+		...(existing.require.length > 0 && { require: existing.require }),
+	})
 	await runCloudflare(["zero-trust", "access", "policies", "update", existing.id, "--body", body])
 	return { outcome: "updated", detail: emails.join(", "), policyIdentifier: existing.id }
 }
@@ -453,13 +473,10 @@ async function ensureBypassPolicy(policyName: string): Promise<StepReport & { po
 		])
 		return { outcome: "created", detail: "bypass for everyone", policyIdentifier: created.id }
 	}
-	const matches =
-		existing.decision === "bypass" &&
-		existing.exclude.length === 0 &&
-		existing.require.length === 0 &&
-		existing.include.length === 1 &&
-		existing.include[0]?.everyone !== undefined
-	if (matches) return { outcome: "already present", detail: "bypass for everyone", policyIdentifier: existing.id }
+	// Keep any existing bypass policy, including one narrowed by the operator with IP, country, or posture rules.
+	if (existing.decision === "bypass" && existing.include.length > 0) {
+		return { outcome: "already present", detail: "bypass policy preserved", policyIdentifier: existing.id }
+	}
 	await runCloudflare(["zero-trust", "access", "policies", "update", existing.id, "--body", body])
 	return { outcome: "updated", detail: "bypass for everyone", policyIdentifier: existing.id }
 }
@@ -496,7 +513,10 @@ async function ensureAccessApplication(
 	const existing = applications.find((application) => application.name === applicationName)
 	const currentUris = existing?.destinations.flatMap((destination) => destination.uri ?? []) ?? []
 	const destinationUris = keepCurrentDestinations ? [...new Set([...requestedUris, ...currentUris])] : requestedUris
-	const request = accessApplicationBody(applicationName, destinationUris, policyIdentifier)
+	const existingPolicyIdentifiers = existing?.policies.map((policy) => policy.id) ?? []
+	const policyIdentifiers = mergedAccessApplicationPolicies(existingPolicyIdentifiers, policyIdentifier)
+	const sessionDuration = effectiveAccessSessionDuration(existing?.session_duration)
+	const request = accessApplicationBody(applicationName, destinationUris, policyIdentifiers, sessionDuration)
 	const { destinations } = request
 	const body = JSON.stringify(request)
 	if (existing === undefined) {
@@ -512,12 +532,9 @@ async function ensureAccessApplication(
 	}
 	const matches =
 		existing.type === "self_hosted" &&
-		existing.session_duration === ACCESS_SESSION_DURATION &&
+		existing.session_duration === sessionDuration &&
 		containSameElements(existing.destinations, destinations) &&
-		containSameElements(
-			existing.policies.map((policy) => policy.id),
-			[policyIdentifier],
-		)
+		containSameElements(existingPolicyIdentifiers, policyIdentifiers)
 	if (matches) return { outcome: "already present", detail: destinationUris.join(", "), audience: existing.aud }
 	const updated = await queryCloudflare(accessApplicationSchema, [
 		"zero-trust",
@@ -580,6 +597,48 @@ async function ensureEmailRouting(
 	}
 	await runCloudflare(["email-routing", "enable", "--zone", zone.zoneIdentifier])
 	return { outcome: "enabled" }
+}
+
+const zoneRulesetSchema = z.object({
+	id: z.string(),
+	rules: z.array(z.record(z.string(), z.unknown()).and(z.object({ description: z.string().optional() }))).default([]),
+})
+
+async function ensureZoneRateLimiting(
+	zoneIdentifier: string,
+	hostname: string,
+	workerName: string,
+): Promise<StepReport> {
+	const desiredRules = publicRouteRateLimitingRules(workerName, hostname)
+	const managedPrefix = `schublade ${workerName}: `
+	const existing = await findCloudflareResource(zoneRulesetSchema, [
+		"rulesets",
+		"entrypoint",
+		"get",
+		"http_ratelimit",
+		"--zone",
+		zoneIdentifier,
+	])
+	const mergedRules = mergeManagedRateLimitingRules(existing?.rules ?? [], managedPrefix, desiredRules)
+	const existingManaged = (existing?.rules ?? []).filter((rule) => (rule.description ?? "").startsWith(managedPrefix))
+	if (existing !== undefined && containSameElements(existingManaged, desiredRules)) {
+		return { outcome: "already present", detail: "public route rate limit" }
+	}
+	await runCloudflare([
+		"rulesets",
+		"entrypoint",
+		"update",
+		"http_ratelimit",
+		"--zone",
+		zoneIdentifier,
+		"--body",
+		JSON.stringify({
+			...(existing !== undefined && { id: existing.id }),
+			name: "default",
+			rules: mergedRules,
+		}),
+	])
+	return { outcome: existing === undefined ? "created" : "updated", detail: "public route rate limit" }
 }
 
 const emailRoutingRuleSchema = z.object({
@@ -797,11 +856,19 @@ async function main(): Promise<void> {
 		`Inspect the policy under Zero Trust, Access, Policies, ${RERUN}.`,
 		() => ensureAccessPolicy(policyName, accessEmails),
 	)
-	if (customHostname !== undefined) {
+	const customHostnameZone =
+		customHostname === undefined
+			? undefined
+			: await performStep(
+					`Zone of ${customHostname}`,
+					`Add the zone to the Cloudflare account and wait until it is active, ${RERUN}.`,
+					() => findZone(customHostname),
+				)
+	if (customHostname !== undefined && customHostnameZone !== undefined) {
 		await performStep(
-			`Zone of ${customHostname}`,
-			`Add the zone to the Cloudflare account and wait until it is active, ${RERUN}.`,
-			() => findZone(customHostname),
+			`Rate limiting on ${customHostname}`,
+			`Grant the Cloudflare token Zone WAF edit permission or configure an http_ratelimit rule for /api/v1, /mcp, /oauth/token, and /oauth/register on ${customHostnameZone.zoneName}, ${RERUN}.`,
+			() => ensureZoneRateLimiting(customHostnameZone.zoneIdentifier, customHostname, workerName),
 		)
 	}
 	// Access covers a hostname before any deployment serves the Worker on it.
@@ -889,7 +956,7 @@ async function main(): Promise<void> {
 	console.log(`\nSchublade runs at https://${primaryHostname} behind Cloudflare Access.`)
 	console.log(`Sign in as ${accessEmails.join(" or ")}. Ship later code changes with \`pnpm run deploy\`.`)
 	console.log(
-		`Scanners, Shortcuts, the native application, and collectors use the routes under https://${primaryHostname}${CLIENT_PATH_PREFIX} with an API token.`,
+		`The native Schublade applications use the routes under https://${primaryHostname}${CLIENT_PATH_PREFIX} with an API token.`,
 	)
 	console.log(`MCP clients connect to https://${primaryHostname}${MODEL_CONTEXT_PROTOCOL_PATH}.`)
 	if (ingestionEmailAddress !== undefined) {

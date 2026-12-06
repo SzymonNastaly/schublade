@@ -17,7 +17,7 @@ import {
 	describeVersionRecord,
 	parseCommitIdentifier,
 	parseReleaseTags,
-	parseRemoteReleaseCommits,
+	parseRemoteReleaseTags,
 	parseVersionRecord,
 } from "./deployment_record.ts"
 import type {
@@ -81,7 +81,7 @@ export async function readOriginState(): Promise<OriginState> {
 	await git(["fetch", "--quiet", "origin", "main"])
 	return {
 		headOnOriginMain: await gitAnswers(["merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main"]),
-		releaseCommits: parseRemoteReleaseCommits(await git(["ls-remote", "--tags", "origin", "refs/tags/archive-*"])),
+		releaseTags: parseRemoteReleaseTags(await git(["ls-remote", "--tags", "origin", "refs/tags/archive-*"])),
 	}
 }
 
