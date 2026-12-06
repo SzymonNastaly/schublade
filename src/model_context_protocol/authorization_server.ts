@@ -61,7 +61,7 @@ export async function serveAuthorizationServer(
 			return Response.json(
 				{
 					error: "access_denied",
-					error_description: "Client registration is closed. Open the registration window in Settings first.",
+					error_description: `Client registration is closed. Open ${origin}/settings#connected-clients and select Connect a new client to allow registration for 15 minutes.`,
 				},
 				{ status: 403 },
 			)

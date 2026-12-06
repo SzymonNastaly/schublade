@@ -248,7 +248,7 @@ function AuthorizedClientTable({ clients }: { clients: Array<AuthorizedClientLis
 				<EmptyState
 					icon={<PlugsConnectedIcon size={32} />}
 					title="No connected clients"
-					description="Add the address above to Claude or another client, and Schublade asks what it may read."
+					description="Select Connect a new client above to pair Claude or another assistant, and Schublade asks what it may read."
 				/>
 			</ListFrame>
 		)
@@ -436,7 +436,13 @@ const auditActionLabels: Record<string, string> = {
 	release_monitoring_updated: "Release check setting updated",
 }
 
-function ClientRegistrationControl({ windowState }: { windowState: ClientRegistrationWindowState }) {
+function ClientRegistrationControl({
+	windowState,
+	endpointUrl,
+}: {
+	windowState: ClientRegistrationWindowState
+	endpointUrl: string
+}) {
 	const router = useRouter()
 	const opening = useMutation({
 		mutationFn: () => openClientRegistrationWindowRecord(),
@@ -448,13 +454,12 @@ function ClientRegistrationControl({ windowState }: { windowState: ClientRegistr
 	})
 	if (windowState.open && windowState.openUntil !== null) {
 		return (
-			<NoticeBox
-				tone="settings"
-				title={`New client registration is open until ${formatTimestamp(windowState.openUntil)}`}
-			>
+			<NoticeBox tone="settings" title={`Registration is open until ${formatTimestamp(windowState.openUntil)}`}>
 				<span className="text-field-label">
-					Connect your assistant now. Registration closes automatically after 15 minutes, or you can close it now.
+					Add this address to Claude or another MCP client. Schublade will ask what it may read, and registration closes
+					automatically after 15 minutes.
 				</span>
+				<CopyableText text={endpointUrl} />
 				<div>
 					<ActionButton variant="secondary" size="compact" pending={closing.isPending} onClick={() => closing.mutate()}>
 						Close registration now
@@ -468,16 +473,17 @@ function ClientRegistrationControl({ windowState }: { windowState: ClientRegistr
 		<div className="flex flex-col gap-2">
 			<div className="flex flex-wrap items-center justify-between gap-3 rounded-list border border-table-border bg-menu-row p-3.5">
 				<span className="text-field-label">
-					New client registration is closed. Open a 15-minute window before connecting a new assistant.
+					New client registration is closed by default. Open a 15-minute window to get the server address and connect an
+					assistant.
 				</span>
 				<ActionButton
-					variant="secondary"
+					variant="primary"
 					size="compact"
 					icon={LockOpenIcon}
 					pending={opening.isPending}
 					onClick={() => opening.mutate()}
 				>
-					Allow new client for 15 minutes
+					Connect a new client
 				</ActionButton>
 			</div>
 			{opening.isError && <FailureMessage>{opening.error.message}</FailureMessage>}
@@ -577,11 +583,13 @@ function SettingsPage() {
 						<SectionHeading>Connected clients</SectionHeading>
 					</div>
 					<p className="max-w-[760px] text-field-label">
-						Claude and other Model Context Protocol clients read the archive through this address. Each client asks you
-						once what it may read.
+						Claude and other Model Context Protocol clients read the archive through a one-time pairing step. Each
+						client asks you once what it may read.
 					</p>
-					<CopyableText text={`${origin}${MODEL_CONTEXT_PROTOCOL_PATH}`} />
-					<ClientRegistrationControl windowState={registrationWindow} />
+					<ClientRegistrationControl
+						windowState={registrationWindow}
+						endpointUrl={`${origin}${MODEL_CONTEXT_PROTOCOL_PATH}`}
+					/>
 					<AuthorizedClientTable clients={authorizedClients} />
 				</section>
 				<section id="trash" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("trash")}`}>

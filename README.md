@@ -15,7 +15,7 @@ Schublade is German for "drawer". It is software, not a service: there is no Sch
 - **Finds by meaning.** Search combines keywords with meaning and works across languages. Filter by sender, category, or tag.
 - **Takes documents from anywhere.** Upload in the browser, scan with the iPhone, share from any app, let the Mac collect your Downloads or scanner folder, or forward an email.
 - **Keeps each file once.** Send the same file twice, by any route, and you get the document that already holds it.
-- **Works with your AI assistant.** Connect Claude or another MCP client, and choose whether it reads the whole archive or only some categories, senders, or tags.
+- **Works with your AI assistant.** Connect Claude or another MCP client, and choose whether it reads the whole archive, only selected people, categories, senders, or tags, or metadata only without full text.
 - **Belongs to one household.** Everyone you allow signs in through Cloudflare Access and sees the same documents.
 
 ## Apps
@@ -74,7 +74,7 @@ Run `pnpm run provision -- --email-address documents@example.com` to archive mai
 
 ## Connect an AI client
 
-Add `https://<your archive>/mcp` as a connector in Claude or another MCP client. A consent page asks which part of the archive the client may read. The client can search, list, and read documents, and change nothing. Disconnect it under **Settings**.
+Under **Settings → Connected clients**, select **Connect a new client** to open a 15-minute registration window and copy your `https://<your archive>/mcp` address into Claude or another MCP client. A consent page asks which documents it may read and whether to share full text or metadata only. The client is read-only and can be disconnected under **Settings**.
 
 ## Contributing
 
@@ -92,6 +92,6 @@ Local development uses your Cloudflare login, because the AI models and search r
 pnpm exec cf ai-search create schublade-development --custom-metadata '[{"field_name":"person","data_type":"text"},{"field_name":"sender","data_type":"text"},{"field_name":"category","data_type":"text"},{"field_name":"document_date","data_type":"datetime"}]'
 ```
 
-[AGENTS.md](AGENTS.md) explains how everything fits together and the rules for contributors and coding agents. [notes/client_protocol.md](notes/client_protocol.md) describes the routes that apps, scanners, and scripts use with an API token.
+[AGENTS.md](AGENTS.md) explains how everything fits together and the rules for contributors and coding agents. [notes/client_protocol.md](notes/client_protocol.md) describes the API-token routes used by the Schublade apps.
 
 Schublade is licensed under the [AGPL-3.0](LICENSE). Paperless-ngx inspired it, and Fayaz Ahmed's [Coworkers](https://github.com/fayazara/coworkers) informed its runtime choices.

@@ -377,7 +377,7 @@ test("registration is refused with 403 and writes nothing to OAUTH_KV while the 
 		status: 403,
 		body: {
 			error: "access_denied",
-			error_description: "Client registration is closed. Open the registration window in Settings first.",
+			error_description: `Client registration is closed. Open ${origin}/settings#connected-clients and select Connect a new client to allow registration for 15 minutes.`,
 		},
 		stored: [],
 	})
