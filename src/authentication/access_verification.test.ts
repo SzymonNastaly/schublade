@@ -9,12 +9,12 @@ const environment = { ACCESS_TEAM_DOMAIN: TEAM_DOMAIN, ACCESS_AUD: AUDIENCE }
 const { privateKey, publicKey } = await generateKeyPair("RS256")
 const keySet = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "RS256" }] })
 const serveArchive = requireAccess(
-	() => new Response("archive page"),
+	(_request, caller) => new Response(`archive page:${caller.memberEmail ?? ""}`),
 	() => keySet,
 )
 
-function signAssertion(claims: { audience: string; expiresAt: string | number }) {
-	return new SignJWT({ email: "member@example.com" })
+function signAssertion(claims: { audience: string; expiresAt: string | number; payload?: Record<string, unknown> }) {
+	return new SignJWT(claims.payload ?? { email: "member@example.com" })
 		.setProtectedHeader({ alg: "RS256", kid: "test-key" })
 		.setIssuer(`https://${TEAM_DOMAIN}`)
 		.setAudience(claims.audience)
@@ -33,11 +33,23 @@ async function outcome(response: Response) {
 }
 
 describe("requireAccess", () => {
-	test("serves the request when the assertion is valid", async () => {
+	test("serves the request when the assertion is valid and forwards the member email", async () => {
 		const assertion = await signAssertion({ audience: AUDIENCE, expiresAt: "5 minutes" })
 		expect(await outcome(await serveArchive(requestWith(assertion), environment))).toEqual({
 			status: 200,
-			body: "archive page",
+			body: "archive page:member@example.com",
+		})
+	})
+
+	test("rejects a non-human service token assertion that carries common_name without email", async () => {
+		const assertion = await signAssertion({
+			audience: AUDIENCE,
+			expiresAt: "5 minutes",
+			payload: { common_name: "service-token-client-id" },
+		})
+		expect(await outcome(await serveArchive(requestWith(assertion), environment))).toEqual({
+			status: 403,
+			body: "Access denied: service_token_unaccepted",
 		})
 	})
 

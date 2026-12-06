@@ -2,8 +2,8 @@ import { z } from "zod"
 
 /**
  * Ordered by how much of the household's papers a level exposes, and each level grants every
- * permission of the levels before it. `ingest` adds documents and reads nothing, so a token made
- * for a scanner never reads the archive. `read` reads the archive and adds to it.
+ * permission of the levels before it. `ingest` adds documents and reads nothing. `read` reads
+ * the archive and adds to it.
  */
 const permissionLevels = ["ingest", "read", "modify", "administer"] as const
 
@@ -31,7 +31,7 @@ export function isRestrictedScope(scope: AuthorizationScope): boolean {
 /** The party behind a request or a message, established once at the Worker entry. */
 export type Caller =
 	/** A household member signed in through Cloudflare Access. */
-	| { kind: "member_session" }
+	| { kind: "member_session"; memberEmail?: string }
 	| { kind: "api_token"; tokenId: string; scope: AuthorizationScope }
 	/** A client that a household member authorized through the consent page of /mcp. */
 	| { kind: "oauth_grant"; scope: AuthorizationScope }
@@ -67,6 +67,7 @@ const operationLevels = {
 	administerApiTokens: "administer",
 	administerAuthorizationGrants: "administer",
 	administerReleaseMonitoring: "administer",
+	indexSearch: "administer",
 } as const satisfies Record<string, PermissionLevel>
 
 type ArchiveOperation = keyof typeof operationLevels

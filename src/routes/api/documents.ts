@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { env } from "cloudflare:workers"
 import { z } from "zod"
+import { authorizeOperation } from "../../authorization/caller_authorization"
 import { database } from "../../database/client"
 import { searchCriteriaSchema } from "../../search/search_criteria"
 import { searchDocuments } from "../../search/document_search"
@@ -10,7 +11,8 @@ export const Route = createFileRoute("/api/documents")({
 		handlers: {
 			// Without parameters, GET lists every document. `query` searches, and the other
 			// parameters of searchCriteriaSchema filter. An empty parameter is ignored.
-			GET: async ({ request }) => {
+			GET: async ({ request, context }) => {
+				authorizeOperation(context, "readArchive")
 				const parameters = [...new URL(request.url).searchParams].filter(([, value]) => value !== "")
 				const criteria = searchCriteriaSchema.safeParse(Object.fromEntries(parameters))
 				if (!criteria.success) return Response.json({ error: z.prettifyError(criteria.error) }, { status: 400 })

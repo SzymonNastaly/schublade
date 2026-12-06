@@ -259,3 +259,50 @@ test("the archive changes socket needs an Access assertion", async () => {
 	admitted.webSocket?.accept()
 	admitted.webSocket?.close()
 })
+
+test("an unconfigured production Worker refuses public protocol routes and applies baseline security headers", async () => {
+	const { environment, token } = await prepareArchive()
+	const unconfigured = { ...environment, ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "" }
+	const registration = await dispatch(
+		new Request("https://archive.test/oauth/register", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				client_name: "Anonymous",
+				redirect_uris: ["https://client.example/callback"],
+			}),
+		}),
+		unconfigured,
+	)
+	const clientAuthorization = await dispatch(
+		new Request("https://archive.test/api/v1/authorization", { headers: { Authorization: `Bearer ${token}` } }),
+		unconfigured,
+	)
+	const storedClients = await env.OAUTH_KV.list()
+
+	expect({
+		registration: await outcome(registration),
+		clientAuthorization: await outcome(clientAuthorization),
+		storedClientKeys: storedClients.keys,
+		headers: {
+			nosniff: registration.headers.get("X-Content-Type-Options"),
+			frameOptions: registration.headers.get("X-Frame-Options"),
+			referrerPolicy: registration.headers.get("Referrer-Policy"),
+			hsts: registration.headers.get("Strict-Transport-Security"),
+			cacheControl: registration.headers.get("Cache-Control"),
+			cspHasFrameAncestors: registration.headers.get("Content-Security-Policy")?.includes("frame-ancestors 'none'"),
+		},
+	}).toEqual({
+		registration: { status: 403, body: "Access denied: access_unconfigured" },
+		clientAuthorization: { status: 403, body: "Access denied: access_unconfigured" },
+		storedClientKeys: [],
+		headers: {
+			nosniff: "nosniff",
+			frameOptions: "DENY",
+			referrerPolicy: "no-referrer",
+			hsts: "max-age=31536000; includeSubDomains",
+			cacheControl: "private, no-store",
+			cspHasFrameAncestors: true,
+		},
+	})
+})

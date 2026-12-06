@@ -13,17 +13,26 @@ import type { ModelContextEnvironment } from "./authorization_server"
 const plainText = (text: string, status: number) =>
 	new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } })
 
+const CONSENT_CONTENT_SECURITY_POLICY =
+	"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
 async function showConsent(environment: ModelContextEnvironment, oauth: OAuthHelpers, request: Request) {
 	const authorizationRequest = await oauth.parseAuthRequest(request)
 	const consent = await oauth.describeConsent(authorizationRequest)
 	const facets = await queryArchiveFacets(connectDatabase(environment.DATABASE))
 	const { handle, headers } = await oauth.beginConsent(authorizationRequest)
 	headers.set("Content-Type", "text/html; charset=utf-8")
+	headers.set("Content-Security-Policy", CONSENT_CONTENT_SECURITY_POLICY)
 	return new Response(renderConsentPage({ consent, handle, facets }), { headers })
 }
 
 async function decideConsent(environment: ModelContextEnvironment, oauth: OAuthHelpers, request: Request) {
-	const form = await request.formData()
+	let form: FormData
+	try {
+		form = await request.formData()
+	} catch {
+		return plainText("Send the consent decision as form data.", 400)
+	}
 	const handle = String(form.get("handle"))
 	if (form.get("decision") !== "approve") {
 		const { headers } = await oauth.denyConsent(request, handle)
@@ -62,6 +71,12 @@ export async function serveGrantConsent(
 	caller: Caller,
 ): Promise<Response> {
 	if (!permits(caller, "administer")) return plainText("Authorizing a client requires the administer permission", 403)
+	if (request.method !== "GET" && request.method !== "POST") {
+		return new Response("Send this request with GET or POST", {
+			status: 405,
+			headers: { Allow: "GET, POST", "Content-Type": "text/plain; charset=utf-8" },
+		})
+	}
 	const oauth = getOAuthApi(authorizationServerOptions(new URL(request.url).origin), environment)
 	try {
 		return await (request.method === "POST"
