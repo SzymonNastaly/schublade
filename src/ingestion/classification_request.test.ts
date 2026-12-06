@@ -28,7 +28,11 @@ test("the description request offers the recorded categories, then the standard 
 		"Official Identification",
 		"Other",
 	])
-	expect(request.messages[0]?.content).toContain("return it exactly: Stadtwerke Talbrück GmbH")
+	expect(request.messages[0]?.content).not.toContain("Stadtwerke Talbrück GmbH")
+	expect(request.messages[0]?.content).not.toContain("Utility Bill")
+	expect(request.messages[1]?.content).toContain("<archive_taxonomy>")
+	expect(request.messages[1]?.content).toContain('"Stadtwerke Talbrück GmbH"')
+	expect(request.messages[1]?.content).toContain('"Utility Bill"')
 })
 
 test("the person assignment request chooses among the members and the household, and maps the choice to a member", () => {
@@ -74,14 +78,15 @@ test("every request places the email that delivered a document before the docume
 	expect([
 		buildFieldExtractionRequest("@cf/cloudflare/clairic-flash", mailContext).state,
 		buildPersonAssignmentRequest("@cf/cloudflare/clef-flash", mailContext)?.request.state,
-		buildDescriptionRequest(mailContext).messages[1]?.content,
+		buildDescriptionRequest(mailContext).messages[1]?.content.split("\n\n<archive_taxonomy>")[0],
 	]).toEqual([expectedState, expectedState, expectedState])
 })
 
 test("Clairic reads the beginning of a long document, and the description its first page with text", () => {
 	const markdown = `## Page 1\n\n## Page 2\n\nRechnung Nr. 4471 ${"x".repeat(100_000)}\n\n## Page 3\n\nAGB`
 	const { state } = buildFieldExtractionRequest("@cf/cloudflare/clairic-flash", { ...context, markdown })
-	const description = buildDescriptionRequest({ ...context, markdown }).messages[1]?.content ?? ""
+	const description =
+		buildDescriptionRequest({ ...context, markdown }).messages[1]?.content.split("\n\n<archive_taxonomy>")[0] ?? ""
 	expect({
 		extraction: { length: state.length, start: state.slice(0, 9) },
 		description: { length: description.length, start: description.slice(0, 17) },

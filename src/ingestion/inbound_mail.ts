@@ -109,7 +109,7 @@ function authenticatesSender(
 	if (fromAddress === undefined || normalizeAddress(fromAddress) !== normalizeAddress(envelopeSender)) return false
 	const evaluatedDomain = /\bheader\.from\s*=\s*([^\s;]+)/i.exec(dmarcResult)?.[1]
 	return (
-		evaluatedDomain === undefined || evaluatedDomain.toLowerCase() === normalizeAddress(fromAddress).split("@").pop()
+		evaluatedDomain !== undefined && evaluatedDomain.toLowerCase() === normalizeAddress(fromAddress).split("@").pop()
 	)
 }
 
@@ -174,16 +174,18 @@ function isSignatureGraphic(disposition: string | null, content: Uint8Array): bo
 	)
 }
 
-/** Stores a message without a usable attachment as a document whose workflow renders its body into a PDF. */
+/**
+ * Stores a message without a usable attachment as a document whose workflow renders its body into
+ * a PDF. The D1 row is claimed before writing R2 so a concurrent duplicate cannot overwrite it.
+ */
 async function storeMessageForRendering(
 	environment: MailEnvironment,
 	documentId: string,
 	raw: Uint8Array<ArrayBuffer>,
 	subject: string,
-): Promise<void> {
+): Promise<boolean> {
 	const storageObjectKey = `documents/${documentId}/original.eml`
-	await environment.DOCUMENT_STORAGE.put(storageObjectKey, raw, { httpMetadata: { contentType: MAIL_MEDIA_TYPE } })
-	await connectDatabase(environment.DATABASE)
+	const inserted = await connectDatabase(environment.DATABASE)
 		.insert(documents)
 		.values({
 			id: documentId,
@@ -194,6 +196,10 @@ async function storeMessageForRendering(
 			status: "awaiting_rendering",
 		})
 		.onConflictDoNothing()
+		.returning({ id: documents.id })
+	if (inserted.length === 0) return false
+	await environment.DOCUMENT_STORAGE.put(storageObjectKey, raw, { httpMetadata: { contentType: MAIL_MEDIA_TYPE } })
+	return true
 }
 
 /**
@@ -249,7 +255,13 @@ export async function receiveInboundMail(message: InboundMessage, environment: M
 				file: new File([content], attachment.filename ?? `attachment-${index + 1}`),
 			})),
 	)
-	const messageDocumentId = await deriveDocumentIdentifier(messageIdentifier, "message")
+	const bodyContentDigest = await sha256Hexadecimal(
+		new TextEncoder().encode(`${mailContext.subject}\n${email.html ?? ""}\n${email.text ?? ""}`),
+	)
+	const messageDocumentId = await deriveDocumentIdentifier(
+		messageIdentifier,
+		`message ${senderAddress} ${bodyContentDigest}`,
+	)
 	const database = connectDatabase(environment.DATABASE)
 	const recordedIdentifiers = new Set(
 		(
@@ -270,16 +282,25 @@ export async function receiveInboundMail(message: InboundMessage, environment: M
 	}
 	const awaitsRendering = outcomes.every((outcome) => outcome.kind === "rejected")
 	if (awaitsRendering && !recordedIdentifiers.has(messageDocumentId)) {
-		await storeMessageForRendering(environment, messageDocumentId, raw, mailContext.subject)
+		const stored = await storeMessageForRendering(environment, messageDocumentId, raw, mailContext.subject)
 		// A refused start records the document as failed, where a member can retry it. The message is
 		// stored, so the delivery succeeded.
-		await startDocumentIngestion(environment, {
-			id: messageDocumentId,
-			params: { documentId: messageDocumentId },
-		}).catch((error: unknown) => console.warn(`The rendering of message ${messageDocumentId} did not start`, error))
+		if (stored) {
+			await startDocumentIngestion(environment, {
+				id: messageDocumentId,
+				params: { documentId: messageDocumentId },
+			}).catch((error: unknown) => console.warn(`The rendering of message ${messageDocumentId} did not start`, error))
+		}
 	}
 	console.log(
-		`Inbound mail ${messageIdentifier} from ${senderAddress}`,
-		JSON.stringify({ outcomes, awaitingRendering: awaitsRendering ? messageDocumentId : null }),
+		"Inbound mail processed",
+		JSON.stringify({
+			outcomes: outcomes.map((outcome) =>
+				outcome.kind === "rejected" || outcome.kind === "failed"
+					? { kind: outcome.kind, reason: outcome.reason }
+					: { kind: outcome.kind, documentId: outcome.documentId },
+			),
+			awaitingRendering: awaitsRendering ? messageDocumentId : null,
+		}),
 	)
 }

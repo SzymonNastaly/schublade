@@ -3,6 +3,8 @@
 // far below the thumbnail limit.
 export const MAXIMUM_TEXT_BYTES = 2_000_000
 export const MAXIMUM_THUMBNAIL_BYTES = 200_000
+// Fits well within the 32-bit unsigned page_count decoded by native client replicas.
+export const MAXIMUM_PAGE_COUNT = 100_000
 
 /**
  * The byte counts of one reception body: the Markdown text, then the JPEG thumbnail, then the
@@ -52,6 +54,13 @@ export function parseReceptionHeaders(
 			status: 400,
 			detail:
 				"Schublade-Text-Byte-Count and Schublade-Thumbnail-Byte-Count must be decimal numbers, and Schublade-Page-Count a decimal number of at least 1",
+		}
+	}
+	if (pageCount !== undefined && pageCount > MAXIMUM_PAGE_COUNT) {
+		return {
+			kind: "refused",
+			status: 400,
+			detail: `Schublade-Page-Count must be at most ${MAXIMUM_PAGE_COUNT}`,
 		}
 	}
 	const contentLength = decimalHeader(headers, "Content-Length")

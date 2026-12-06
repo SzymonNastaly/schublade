@@ -9,6 +9,7 @@ import {
 	normalizeClassification,
 	personAssignmentResponseSchema,
 } from "../ingestion/document_classification"
+import { normalizeTaxonomyName } from "../ingestion/taxonomy_resolution"
 import type { ClassificationContext } from "../ingestion/classification_request"
 import type { DocumentClassification } from "../ingestion/document_classification"
 
@@ -49,18 +50,26 @@ export async function classifyDocument(
 		}
 		return { memberId, inputTokens: response.usage.input_tokens }
 	}
+	const descriptionRequest = buildDescriptionRequest(context)
+	const offeredCategories = new Map(
+		descriptionRequest.response_format.json_schema.schema.properties.category.enum.map((name) => [
+			normalizeTaxonomyName(name),
+			name,
+		]),
+	)
 	const [description, fieldExtraction, person] = await Promise.all([
-		run(models.description, buildDescriptionRequest(context)).then((response) =>
-			descriptionResponseSchema.parse(response),
-		),
+		run(models.description, descriptionRequest).then((response) => descriptionResponseSchema.parse(response)),
 		run(models.classification, buildFieldExtractionRequest(models.classification, context)).then((response) =>
 			fieldExtractionResponseSchema.parse(response),
 		),
 		assignPerson(),
 	])
+	const rawDescription = description.choices[0].message.content
+	// Enforce the offered category set locally so a model ignoring JSON-schema enum constraints cannot invent categories.
+	const validatedCategory = offeredCategories.get(normalizeTaxonomyName(rawDescription.category)) ?? "Other"
 	return {
 		classification: normalizeClassification(
-			description.choices[0].message.content,
+			{ ...rawDescription, category: validatedCategory },
 			fieldExtraction.answers,
 			person.memberId,
 		),

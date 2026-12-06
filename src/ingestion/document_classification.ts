@@ -242,9 +242,11 @@ function normalizeExtractedFields(answers: FieldExtractionAnswers): Array<Extrac
 	return extractedFields
 }
 
+const MAXIMUM_TAXONOMY_LABEL_CHARACTERS = 160
+
 /** A name without a letter or digit cannot identify a sender, category, or tag. */
 function normalizeTaxonomyLabel(value: string): string | null {
-	const text = normalizeText(value)
+	const text = normalizeText(value)?.slice(0, MAXIMUM_TAXONOMY_LABEL_CHARACTERS).trim() ?? null
 	return text === null || normalizeTaxonomyName(text) === "" ? null : text
 }
 

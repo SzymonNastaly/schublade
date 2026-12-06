@@ -48,15 +48,44 @@ function decodedContentIdentifier(reference: string): string {
 	}
 }
 
-/** Inline images have no address a browser can load, so each cid: reference becomes a data: URI. */
+// Only inert raster image types are inlined as data: URIs; SVG can carry active markup.
+const INLINE_IMAGE_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"])
+const MAXIMUM_INLINE_IMAGE_EMBEDDINGS = 200
+const MAXIMUM_EXPANDED_HTML_CHARACTERS = 10_000_000
+
+/**
+ * Inline images have no address a browser can load, so each cid: reference becomes a data: URI
+ * up to a bounded count and aggregate HTML length so repeated references cannot exhaust isolate memory.
+ */
 function embedInlineImages(html: string, attachments: ReadonlyArray<Attachment>): string {
+	const imagesByContentIdentifier = new Map<string, { mimeType: string; content: string }>()
+	for (const attachment of attachments) {
+		const mimeType = attachment.mimeType.trim().toLowerCase()
+		const contentIdentifier = attachment.contentId?.replace(/^<|>$/g, "")
+		if (
+			contentIdentifier !== undefined &&
+			INLINE_IMAGE_MEDIA_TYPES.has(mimeType) &&
+			!imagesByContentIdentifier.has(contentIdentifier)
+		) {
+			imagesByContentIdentifier.set(contentIdentifier, { mimeType, content: String(attachment.content) })
+		}
+	}
+	if (imagesByContentIdentifier.size === 0) return html
+	let embeddedCount = 0
+	let expandedLength = html.length
 	return html.replace(/cid:([^"'\s)>]+)/gi, (reference, contentIdentifier: string) => {
-		const image = attachments.find(
-			(attachment) =>
-				attachment.mimeType.startsWith("image/") &&
-				attachment.contentId?.replace(/^<|>$/g, "") === decodedContentIdentifier(contentIdentifier),
-		)
-		return image === undefined ? reference : `data:${image.mimeType};base64,${String(image.content)}`
+		const image = imagesByContentIdentifier.get(decodedContentIdentifier(contentIdentifier))
+		if (image === undefined) return reference
+		const replacementLength = 13 + image.mimeType.length + image.content.length
+		if (
+			embeddedCount >= MAXIMUM_INLINE_IMAGE_EMBEDDINGS ||
+			expandedLength + replacementLength - reference.length > MAXIMUM_EXPANDED_HTML_CHARACTERS
+		) {
+			return reference
+		}
+		embeddedCount += 1
+		expandedLength += replacementLength - reference.length
+		return `data:${image.mimeType};base64,${image.content}`
 	})
 }
 

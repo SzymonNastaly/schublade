@@ -4,7 +4,7 @@ import { problem } from "../client_protocol/problem_details"
 import { connectDatabase } from "../database/client"
 import { documents } from "../database/schema"
 import { lookupContents } from "./content_identity"
-import { retryDocumentIngestion } from "./document_ingestion"
+import { recordIngestionStartFailure, startDocumentIngestion } from "./document_ingestion"
 import { holdsUsableText } from "./document_text"
 import { MAXIMUM_DOCUMENT_BYTES, archiveContent } from "./document_upload"
 import { parseReceptionHeaders } from "./reception_headers"
@@ -129,20 +129,32 @@ async function retryWithSubmittedText(
 	reader.releaseLock()
 	if (prefix.kind === "refused") return problem(prefix.status, prefix.detail)
 	if (!holdsUsableText(new TextDecoder().decode(prefix.text))) return undefined
+	// Claim the failed document atomically before touching R2 so a losing concurrent repair cannot
+	// overwrite a winning retry's or an archived document's derived representations.
+	const reclaimed = await database
+		.update(documents)
+		.set({
+			status: "processing",
+			failureReason: null,
+			...(layout.pageCount !== undefined && { pageCount: layout.pageCount }),
+		})
+		.where(and(eq(documents.id, documentId), eq(documents.status, "failed")))
+		.returning({ id: documents.id })
+	if (reclaimed.length === 0) return undefined
 	const markdown = { httpMetadata: { contentType: "text/markdown; charset=utf-8" } }
-	await Promise.all([
-		environment.DOCUMENT_STORAGE.put(submittedTextObjectKey(documentId), prefix.text, markdown),
-		prefix.thumbnail.byteLength > 0 &&
-			environment.DOCUMENT_STORAGE.put(submittedThumbnailObjectKey(documentId), prefix.thumbnail, {
-				httpMetadata: { contentType: "image/jpeg" },
-			}),
-		layout.pageCount !== undefined &&
-			database
-				.update(documents)
-				.set({ pageCount: layout.pageCount })
-				.where(and(eq(documents.id, documentId), eq(documents.status, "failed"))),
-	])
-	await retryDocumentIngestion(environment, documentId)
+	try {
+		await Promise.all([
+			environment.DOCUMENT_STORAGE.put(submittedTextObjectKey(documentId), prefix.text, markdown),
+			prefix.thumbnail.byteLength > 0 &&
+				environment.DOCUMENT_STORAGE.put(submittedThumbnailObjectKey(documentId), prefix.thumbnail, {
+					httpMetadata: { contentType: "image/jpeg" },
+				}),
+		])
+	} catch (error) {
+		await recordIngestionStartFailure(environment, documentId)
+		throw error
+	}
+	await startDocumentIngestion(environment, { id: crypto.randomUUID(), params: { documentId } })
 	return documentStatusResponse(database, documentId, 202)
 }
 

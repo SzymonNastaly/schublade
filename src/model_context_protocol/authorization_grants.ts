@@ -39,7 +39,9 @@ export async function recordAuthorizationGrant(
 export async function readStandingGrant(
 	database: ArchiveDatabase,
 	grantId: string,
+	now: Date = new Date(),
 ): Promise<{ authorizationScope: AuthorizationScope; deniedTagsAllExist: boolean } | undefined> {
+	const cutoff = new Date(now.getTime() - AUTHORIZATION_GRANT_LIFETIME_SECONDS * 1000)
 	const [grant] = await database
 		.select({
 			authorizationScope: authorizationGrants.authorizationScope,
@@ -48,7 +50,13 @@ export async function readStandingGrant(
 			).mapWith(Boolean),
 		})
 		.from(authorizationGrants)
-		.where(and(eq(authorizationGrants.id, grantId), isNull(authorizationGrants.revokedAt)))
+		.where(
+			and(
+				eq(authorizationGrants.id, grantId),
+				isNull(authorizationGrants.revokedAt),
+				gt(authorizationGrants.createdAt, cutoff),
+			),
+		)
 	return grant
 }
 

@@ -357,6 +357,13 @@ test("receiveInboundMail trusts only the one mx.cloudflare.net result inside the
 				senderHeaders: [SENDER_RECEIVED, passingResults, memberFrom],
 			}),
 		),
+		passWithoutHeaderFrom: await deliver(
+			environment,
+			composeMessage({
+				...paymentRequest,
+				cloudflareResults: ["mx.cloudflare.net; dmarc=pass"],
+			}),
+		),
 		twoInsideBlock: await deliver(
 			environment,
 			composeMessage({ ...paymentRequest, cloudflareResults: [PASSING_AUTHENTICATION, PASSING_AUTHENTICATION] }),
@@ -373,6 +380,7 @@ test("receiveInboundMail trusts only the one mx.cloudflare.net result inside the
 	}).toEqual({
 		forgedBelowBlock: ["This sender may not deliver documents to this archive"],
 		forgedPassBelowFailure: ["This sender may not deliver documents to this archive"],
+		passWithoutHeaderFrom: ["This sender may not deliver documents to this archive"],
 		twoInsideBlock: ["This sender may not deliver documents to this archive"],
 		withoutSenderReceived: ["This sender may not deliver documents to this archive"],
 		resultsAboveReceived: ["This sender may not deliver documents to this archive"],
@@ -524,21 +532,24 @@ test("receiveInboundMail reports an attachment the archive already holds and pri
 
 	log.mockRestore()
 	const documentId = upload.kind === "accepted" ? upload.documentId : undefined
-	const outcomeLine = logged.find((line) =>
-		line.startsWith(`Inbound mail <invoice-4471@example.com> from ${MEMBER_ADDRESS} `),
-	)
+	const outcomeLine = logged.find((line) => line.startsWith("Inbound mail processed "))
 	expect({
 		rejections,
 		documentIdentifiers: (await storedDocuments()).map((document) => document.id),
 		workflowInstances: workflowInstances.length,
 		outcomes: JSON.parse(outcomeLine?.slice(outcomeLine.indexOf("{")) ?? "null"),
+		logsContainPii: logged.some(
+			(line) =>
+				line.includes(MEMBER_ADDRESS) || line.includes("<invoice-4471@example.com>") || line.includes("Rechnung.pdf"),
+		),
 	}).toEqual({
 		rejections: [],
 		documentIdentifiers: [documentId],
 		workflowInstances: 1,
 		outcomes: {
-			outcomes: [{ kind: "already_archived", fileName: "Rechnung.pdf", documentId }],
+			outcomes: [{ kind: "already_archived", documentId }],
 			awaitingRendering: null,
 		},
+		logsContainPii: false,
 	})
 })

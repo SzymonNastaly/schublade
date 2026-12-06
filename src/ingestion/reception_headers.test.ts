@@ -18,6 +18,7 @@ test("parseReceptionHeaders reads the counts of a body, or the refusal its heade
 		queryParameter: parse({ "Content-Length": "10" }, "text=1&text=2"),
 		signedCount: parse({ "Content-Length": "10", "Schublade-Text-Byte-Count": "-1" }),
 		noPage: parse({ "Content-Length": "10", "Schublade-Page-Count": "0" }),
+		tooManyPages: parse({ "Content-Length": "10", "Schublade-Page-Count": "4294967296" }),
 		noContentLength: parse({}),
 		noOriginal: parse({ "Content-Length": "4180", "Schublade-Text-Byte-Count": "4180" }),
 		textTooLarge: parse({ "Content-Length": "2000011", "Schublade-Text-Byte-Count": "2000001" }),
@@ -44,6 +45,11 @@ test("parseReceptionHeaders reads the counts of a body, or the refusal its heade
 			status: 400,
 			detail:
 				"Schublade-Text-Byte-Count and Schublade-Thumbnail-Byte-Count must be decimal numbers, and Schublade-Page-Count a decimal number of at least 1",
+		},
+		tooManyPages: {
+			kind: "refused",
+			status: 400,
+			detail: "Schublade-Page-Count must be at most 100000",
 		},
 		noContentLength: { kind: "refused", status: 411, detail: "Send the body with a Content-Length" },
 		noOriginal: {

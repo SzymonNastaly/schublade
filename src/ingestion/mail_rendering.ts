@@ -8,11 +8,12 @@ const ACTIVE_MARKUP = "script, noscript, iframe, frame, frameset, object, embed,
 
 const MAXIMUM_REWRITE_PASSES = 16
 
-// Images and styles still load, so a receipt looks as it was sent, and a server that never answers
-// ends in the best page available. The print, the text, and the picture all open the page this way.
+// External HTTP(S) fetches are rejected so untrusted forwarded HTML cannot trigger tracking
+// requests, stateful GET links, or slow-server stalls; inline data: URIs and styles still render.
 const MAIL_PAGE_OPTIONS = {
 	setJavaScriptEnabled: false,
 	allowResourceTypes: ["document", "stylesheet", "image", "font"],
+	rejectRequestPattern: ["^https?://"],
 	gotoOptions: { waitUntil: "networkidle0", timeout: 30_000 },
 	bestAttempt: true,
 	cacheTTL: 0,

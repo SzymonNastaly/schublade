@@ -75,3 +75,43 @@ test("mailContextOf bounds the body that travels in the workflow payload", async
 		bodyText: 4000,
 	})
 })
+
+test("composePrintableMail skips SVG inline attachments and caps repeated cid image expansion", async () => {
+	const repeatedReferences = Array.from({ length: 250 }, () => '<img src="cid:logo@paperlark.example">').join("")
+	const email = await parse([
+		...header,
+		'Content-Type: multipart/related; boundary="part"',
+		"",
+		"--part",
+		"Content-Type: text/html; charset=utf-8",
+		"",
+		`${repeatedReferences}<img src="cid:vector@paperlark.example">`,
+		"--part",
+		"Content-Type: image/png",
+		"Content-ID: <logo@paperlark.example>",
+		"Content-Transfer-Encoding: base64",
+		"",
+		"iVBORw0KGgo=",
+		"--part",
+		"Content-Type: image/svg+xml",
+		"Content-ID: <vector@paperlark.example>",
+		"Content-Transfer-Encoding: base64",
+		"",
+		"PHN2Zz48L3N2Zz4=",
+		"--part--",
+		"",
+	])
+
+	const page = composePrintableMail(email) ?? ""
+	const embeddedCount = page.match(/data:image\/png;base64,iVBORw0KGgo=/g)?.length ?? 0
+
+	expect({
+		embeddedCount,
+		svgEmbedded: page.includes("data:image/svg+xml"),
+		remainingUnexpanded: page.includes('src="cid:logo@paperlark.example"'),
+	}).toEqual({
+		embeddedCount: 200,
+		svgEmbedded: false,
+		remainingUnexpanded: true,
+	})
+})
