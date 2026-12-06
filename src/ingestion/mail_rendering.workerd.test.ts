@@ -39,7 +39,7 @@ test("printMail rejects external HTTP and HTTPS requests in Browser Run options"
 				capturedOptions = options
 				return Promise.resolve(new Response(scannedInvoice))
 			},
-		} as unknown as Pick<BrowserRun, "quickAction">,
+		},
 		'<p>Receipt</p><img src="https://tracker.example/pixel.png">',
 	)
 

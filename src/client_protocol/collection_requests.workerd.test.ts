@@ -1,5 +1,5 @@
 import { applyD1Migrations, createExecutionContext, env, reset } from "cloudflare:test"
-import { eq } from "drizzle-orm"
+import { eq, isNull } from "drizzle-orm"
 import { expect, inject, test } from "vitest"
 import downloadsInvoice from "../../test_fixtures/collection_corpus/Downloads/Invoice-PLK-2026-004817.pdf"
 import scannedInvoice from "../../test_fixtures/documents/electricity_invoice_scanned.pdf"
@@ -152,7 +152,10 @@ test("PUT /api/v1/collected_documents/{sha256} refuses the content of a deleted 
 	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, upload.documentId)
 
 	const refused = await collect("PUT", `/api/v1/collected_documents/${SCANNED_INVOICE_SHA256}`, scannedInvoice)
-	const documentsAfterRefusal = await database.select({ id: documents.id }).from(documents)
+	const documentsAfterRefusal = await database
+		.select({ id: documents.id })
+		.from(documents)
+		.where(isNull(documents.deletedAt))
 	const revived = await acceptDocumentUpload(environment, new File([scannedInvoice], "scan.pdf"))
 
 	expect({ refused: await answer(refused), documentsAfterRefusal, revived: revived.kind }).toEqual({

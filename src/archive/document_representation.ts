@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { z } from "zod"
 import { connectDatabase } from "../database/client"
 import { documents } from "../database/schema"
@@ -98,7 +98,7 @@ export async function serveDocumentRepresentation(
 	const [document] = await connectDatabase(environment.DATABASE)
 		.select({ id: documents.id, storageObjectKey: documents.storageObjectKey, mimeType: documents.mimeType })
 		.from(documents)
-		.where(eq(documents.id, documentId))
+		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
 	const stored = document && (await readStoredRepresentation(environment.DOCUMENT_STORAGE, document, representation))
 	if (!stored) return notFound()
 	const headers = representationHeaders(representation === "thumbnail" ? THUMBNAIL_CACHE_CONTROL : ALWAYS_REVALIDATE)

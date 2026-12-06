@@ -68,6 +68,7 @@ async function prepareArchive() {
 		mimeType: "application/pdf",
 		byteSize: 1024,
 		status: "archived" as const,
+		indexedAt: new Date("2026-10-01T08:00:00Z"),
 	})
 	await database
 		.insert(documents)

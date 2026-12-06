@@ -6,7 +6,15 @@ import { categories, contents, documentTags, documents, extractedFields, senders
 import { contentObjectKey } from "../ingestion/source_file"
 import { indexDocument, indexMissingDocuments } from "../search/document_indexing"
 import { createInMemorySearchIndex } from "../search/in_memory_search_index"
-import { deleteDocument, documentRevisionSchema, reviseDocument } from "./document_revision"
+import {
+	deleteDocument,
+	documentRevisionSchema,
+	listTrashedDocuments,
+	permanentlyDeleteDocument,
+	purgeExpiredTrashedDocuments,
+	restoreTrashedDocument,
+	reviseDocument,
+} from "./document_revision"
 
 const receiptId = "6e2b9d41-3c7a-4f58-9b10-8a5d2e7c4f96"
 const marketId = "1f8c3a5e-7d2b-4e69-a041-9b6d3c8e2f75"
@@ -124,18 +132,55 @@ test("a revision naming a new sender and tag creates those records and re-indexe
 	})
 })
 
-test("deleteDocument removes every R2 object and the rows of a document", async () => {
-	const { database } = await prepareReceipt()
+test("deleteDocument moves a document to trash, restoreTrashedDocument brings it back, and purgeExpiredTrashedDocuments permanently removes it", async () => {
+	const { database, searchIndex } = await prepareReceipt()
+	const deletedAt = new Date("2026-06-01T00:00:00Z")
 
-	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId, deletedAt)
+	const trashed = await listTrashedDocuments(database)
+	const restored = await restoreTrashedDocument({ database, storage: env.DOCUMENT_STORAGE, searchIndex }, receiptId)
+	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId, deletedAt)
+	const purgedBeforeExpiry = await purgeExpiredTrashedDocuments(
+		{ database, storage: env.DOCUMENT_STORAGE },
+		new Date("2026-06-15T00:00:00Z"),
+	)
+	const purgedAfterExpiry = await purgeExpiredTrashedDocuments(
+		{ database, storage: env.DOCUMENT_STORAGE },
+		new Date("2026-07-02T00:00:00Z"),
+	)
 
 	expect({
+		trashedIds: trashed.map((item) => item.id),
+		restored,
+		purgedBeforeExpiry,
+		purgedAfterExpiry,
 		objects: (await env.DOCUMENT_STORAGE.list({ prefix: `documents/${receiptId}/` })).objects.length,
 		documents: await database.select({ id: documents.id }).from(documents),
 		fields: await database.select({ id: extractedFields.id }).from(extractedFields),
 		links: await database.select().from(documentTags),
 		tags: await database.select({ id: tags.id }).from(tags),
-	}).toEqual({ objects: 0, documents: [], fields: [], links: [], tags: [{ id: groceriesTagId }] })
+	}).toEqual({
+		trashedIds: [receiptId],
+		restored: "restored",
+		purgedBeforeExpiry: 0,
+		purgedAfterExpiry: 1,
+		objects: 0,
+		documents: [],
+		fields: [],
+		links: [],
+		tags: [{ id: groceriesTagId }],
+	})
+})
+
+test("permanentlyDeleteDocument removes every R2 object and the rows of a document immediately", async () => {
+	const { database } = await prepareReceipt()
+
+	await permanentlyDeleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId)
+
+	expect({
+		objects: (await env.DOCUMENT_STORAGE.list({ prefix: `documents/${receiptId}/` })).objects.length,
+		documents: await database.select({ id: documents.id }).from(documents),
+	}).toEqual({ objects: 0, documents: [] })
 })
 
 test("deleting the holder of bytes that another document shares passes the content to it, and deleting the last one marks it deleted", async () => {
@@ -165,17 +210,21 @@ test("deleting the holder of bytes that another document shares passes the conte
 })
 
 // deleteDocument takes no search index, so a timeout of AI Search cannot fail a deletion.
-test("deleteDocument leaves the AI Search item, and the backfill removes it", async () => {
+test("deleteDocument queues AI Search removal in D1, and the backfill removes the item", async () => {
 	const { database, items, searchIndex } = await prepareReceipt()
 
 	await deleteDocument({ database, storage: env.DOCUMENT_STORAGE }, receiptId)
-	const documentsAfterDeletion = await database.select({ id: documents.id }).from(documents)
+	const trashedAfterDeletion = await listTrashedDocuments(database)
 	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, {
 		removeItemsOfDeletedDocuments: true,
 	})
 
-	expect({ documentsAfterDeletion, report, itemsAfterBackfill: [...items.keys()] }).toEqual({
-		documentsAfterDeletion: [],
+	expect({
+		trashedIds: trashedAfterDeletion.map((item) => item.id),
+		report,
+		itemsAfterBackfill: [...items.keys()],
+	}).toEqual({
+		trashedIds: [receiptId],
 		report: { indexedDocumentIds: [], removedDocumentIds: [receiptId], failedDocuments: [], remainingDocumentCount: 0 },
 		itemsAfterBackfill: [],
 	})

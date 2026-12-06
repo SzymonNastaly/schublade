@@ -1,5 +1,5 @@
 import { applyD1Migrations, env, reset } from "cloudflare:test"
-import { eq } from "drizzle-orm"
+import { eq, isNull } from "drizzle-orm"
 import { expect, inject, test } from "vitest"
 import cloudStorageInvoice from "../../test_fixtures/collection_corpus/Cloud Storage/Rechnungen/Invoice-PLK-2026-004817.pdf"
 import desktopInvoice from "../../test_fixtures/collection_corpus/Desktop/Invoice-PLK-2026-004817.pdf"
@@ -77,7 +77,9 @@ test("a content whose document was deleted stays known and is archived again by 
 		afterDeletion,
 		second,
 		afterSecondUpload: await contentRows(),
-		storedDocuments: (await database.select({ id: documents.id }).from(documents)).map((document) => document.id),
+		storedDocuments: (
+			await database.select({ id: documents.id }).from(documents).where(isNull(documents.deletedAt))
+		).map((document) => document.id),
 	}).toEqual({
 		afterDeletion: [{ sha256: SCANNED_INVOICE_SHA256, documentId: null }],
 		second: { kind: "accepted", fileName: "scan.pdf", documentId: second.documentId },

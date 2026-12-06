@@ -1,4 +1,19 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, isNull, lte, ne, notExists, sql } from "drizzle-orm"
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	exists,
+	gte,
+	inArray,
+	isNotNull,
+	isNull,
+	lte,
+	ne,
+	notExists,
+	sql,
+} from "drizzle-orm"
 import {
 	categories,
 	documentTags,
@@ -45,6 +60,8 @@ export interface ListedDocument {
 export type ListingCriteria = Omit<SearchCriteria, "query"> & {
 	documentIds?: Array<string>
 	authorizationScope?: AuthorizationScope
+	/** When true, admits only documents with a recorded indexedAt revision (prevents stale passage joins). */
+	requireIndexed?: boolean
 }
 
 /** One bound parameter however long the list is, because D1 allows 100 per query. */
@@ -89,6 +106,7 @@ export function scopeAdmission(database: ArchiveDatabase, scope: AuthorizationSc
 			.where(and(eq(documentTags.documentId, documents.id), isListed(documentTags.tagId, tagIds)))
 	return and(
 		eq(documents.status, "archived"),
+		isNull(documents.deletedAt),
 		scope.allowedCategories === undefined ? undefined : isListed(documents.categoryId, scope.allowedCategories),
 		scope.allowedSenders === undefined ? undefined : isListed(documents.senderId, scope.allowedSenders),
 		scope.allowedTags === undefined ? undefined : exists(linksToTags(scope.allowedTags)),
@@ -104,6 +122,8 @@ function listingConditions(database: ArchiveDatabase, criteria: ListingCriteria)
 		criteria.maximumAmount === undefined ? undefined : lte(extractedFields.valueNumber, criteria.maximumAmount),
 	]
 	return [
+		isNull(documents.deletedAt),
+		criteria.requireIndexed === true ? isNotNull(documents.indexedAt) : undefined,
 		scopeAdmission(database, criteria.authorizationScope),
 		criteria.documentIds === undefined ? undefined : inArray(documents.id, criteria.documentIds),
 		// Classification assigns the person as it archives a document. An unclassified document
@@ -296,7 +316,7 @@ export async function queryDocumentStatuses(
 			failureReason: documents.failureReason,
 		})
 		.from(documents)
-		.where(inArray(documents.id, documentIds))
+		.where(and(inArray(documents.id, documentIds), isNull(documents.deletedAt)))
 }
 
 export interface FacetOption {
@@ -321,7 +341,11 @@ export async function queryArchiveFacets(
 	database: ArchiveDatabase,
 	authorizationScope?: AuthorizationScope,
 ): Promise<ArchiveFacets> {
-	const isArchived = and(eq(documents.status, "archived"), scopeAdmission(database, authorizationScope))
+	const isArchived = and(
+		eq(documents.status, "archived"),
+		isNull(documents.deletedAt),
+		scopeAdmission(database, authorizationScope),
+	)
 	const documentCount = count(documents.id)
 	const [memberRows, [household], senderRows, categoryRows, tagRows] = await database.batch([
 		database

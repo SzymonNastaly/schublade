@@ -6,14 +6,14 @@
 import { CLIENT_PATH_PREFIX } from "../src/client_protocol/client_paths.ts"
 import { ACCESS_BYPASS_DESTINATIONS } from "../src/model_context_protocol/authorization_server_paths.ts"
 
-export const ACCESS_SESSION_DURATION = "24h"
+const ACCESS_SESSION_DURATION = "24h"
 export const AI_GATEWAY_RATE_LIMIT_INTERVAL_SECONDS = 60
 export const AI_GATEWAY_RATE_LIMIT_REQUESTS = 120
 
 const durationUnitSeconds: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400 }
 
 /** Parses a Go-style duration string such as "24h", "30m", or "1h30m" into seconds. */
-export function parseDurationSeconds(duration: string | undefined): number | undefined {
+function parseDurationSeconds(duration: string | undefined): number | undefined {
 	if (duration === undefined || duration === "") return undefined
 	const matches = [...duration.matchAll(/(\d+)([smhd])/g)]
 	if (matches.length === 0 || matches.map((match) => match[0]).join("") !== duration) return undefined

@@ -48,6 +48,7 @@ export async function searchDocuments(
 	const candidates = await queryDocumentListing(database, {
 		...filters,
 		documentIds: passages.map((passage) => passage.documentId),
+		requireIndexed: true,
 	})
 	const candidatesById = new Map(candidates.map((document) => [document.id, document]))
 	return passages

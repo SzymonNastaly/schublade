@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq, isNull } from "drizzle-orm"
 import { documents } from "../database/schema"
 import type { ArchiveDatabase } from "../database/client"
 import type { DocumentFailureReason } from "../ingestion/document_lifecycle"
@@ -9,7 +9,7 @@ export interface FailedDocument {
 	failureReason: DocumentFailureReason
 }
 
-const failedStatus = eq(documents.status, "failed")
+const failedStatus = and(eq(documents.status, "failed"), isNull(documents.deletedAt))
 
 /** The documents whose ingestion failed, newest first. */
 export async function listFailedDocuments(database: ArchiveDatabase): Promise<Array<FailedDocument>> {

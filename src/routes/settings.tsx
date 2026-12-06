@@ -1,7 +1,8 @@
-import { KeyIcon, PlugsConnectedIcon, TrashIcon } from "@phosphor-icons/react"
+import { ArrowClockwiseIcon, KeyIcon, PlugsConnectedIcon, TrashIcon } from "@phosphor-icons/react"
 import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, useLoaderData, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
+import { ActionConfirmation } from "../interface/action_confirmation"
 import { ActionButton } from "../interface/controls/action_button"
 import { CopyableText } from "../interface/controls/copyable_text"
 import { EmptyState } from "../interface/controls/empty_state"
@@ -24,11 +25,15 @@ import {
 	issueApiTokenRecord,
 	listApiTokenRecords,
 	listAuthorizedClientRecords,
+	listTrashedDocumentRecords,
+	permanentlyDeleteTrashedDocumentRecord,
+	restoreTrashedDocumentRecord,
 	revokeApiTokenRecord,
 	revokeAuthorizedClientRecord,
 	submitReleaseMonitoring,
 } from "../utilities/server_functions"
 import { MODEL_CONTEXT_PROTOCOL_PATH } from "../model_context_protocol/authorization_server_paths"
+import type { TrashedDocument } from "../archive/document_revision"
 import type { ApiTokenListing } from "../authentication/api_tokens"
 import type { AuthorizedClientListing } from "../model_context_protocol/authorization_grants"
 import type { ReleaseStanding } from "../release_monitoring/release_monitoring"
@@ -36,8 +41,12 @@ import type { ReactNode } from "react"
 
 export const Route = createFileRoute("/settings")({
 	loader: async () => {
-		const [tokens, authorizedClients] = await Promise.all([listApiTokenRecords(), listAuthorizedClientRecords()])
-		return { tokens, authorizedClients }
+		const [tokens, authorizedClients, trashedDocuments] = await Promise.all([
+			listApiTokenRecords(),
+			listAuthorizedClientRecords(),
+			listTrashedDocumentRecords(),
+		])
+		return { tokens, authorizedClients, trashedDocuments }
 	},
 	component: SettingsPage,
 })
@@ -297,14 +306,78 @@ function ReleaseMonitoringSettings() {
 	)
 }
 
+function TrashedDocumentTable({ documents }: { documents: Array<TrashedDocument> }) {
+	const router = useRouter()
+	const restoration = useMutation({
+		mutationFn: (documentId: string) => restoreTrashedDocumentRecord({ data: { documentId } }),
+		onSettled: () => router.invalidate(),
+	})
+	if (documents.length === 0) {
+		return (
+			<ListFrame>
+				<EmptyState
+					icon={<TrashIcon size={32} />}
+					title="Trash is empty"
+					description="Deleted documents wait here for 30 days before Schublade removes their stored files permanently."
+				/>
+			</ListFrame>
+		)
+	}
+	return (
+		<RecordTable headings={["Document", "Deleted", "Permanent deletion"]}>
+			{documents.map((document) => (
+				<tr key={document.id} className={bodyRow}>
+					<td className={primaryBodyCell}>{document.title ?? "Untitled document"}</td>
+					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+						<PhoneCaption>Deleted</PhoneCaption>
+						{formatTime(document.deletedAt)}
+					</td>
+					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+						<PhoneCaption>Permanent deletion</PhoneCaption>
+						{formatTime(document.purgeAt)}
+					</td>
+					<td className={actionCell}>
+						<div className="flex flex-wrap gap-2 @2xl:justify-end">
+							<ActionButton
+								variant="secondary"
+								size="compact"
+								icon={ArrowClockwiseIcon}
+								pending={restoration.isPending && restoration.variables === document.id}
+								onClick={() => restoration.mutate(document.id)}
+							>
+								Restore
+							</ActionButton>
+							<ActionConfirmation
+								section="settings"
+								title="Delete permanently?"
+								description={`Schublade permanently deletes the original file, extracted text, and all records of “${document.title ?? "Untitled document"}”. You cannot undo this.`}
+								confirmationLabel="Delete permanently"
+								confirmationVariant="destructive"
+								action={() => permanentlyDeleteTrashedDocumentRecord({ data: { documentId: document.id } })}
+								onCompleted={() => router.invalidate()}
+								trigger={(open) => (
+									<ActionButton variant="secondaryDestructive" size="compact" icon={TrashIcon} onClick={open}>
+										Delete permanently
+									</ActionButton>
+								)}
+							/>
+						</div>
+					</td>
+				</tr>
+			))}
+		</RecordTable>
+	)
+}
+
 const sections = [
 	{ key: "tokens", identifier: "api-tokens", title: "API tokens" },
 	{ key: "clients", identifier: "connected-clients", title: "Connected clients" },
+	{ key: "trash", identifier: "trash", title: "Trash" },
 	{ key: "releases", identifier: "archive-releases", title: "Archive releases" },
 ] as const
 
 function SettingsPage() {
-	const { tokens, authorizedClients } = Route.useLoaderData()
+	const { tokens, authorizedClients, trashedDocuments } = Route.useLoaderData()
 	const { origin } = useRouter()
 	const [phoneSection, setPhoneSection] = useState<(typeof sections)[number]["key"]>("tokens")
 	const sectionVisibility = (key: typeof phoneSection) => (key === phoneSection ? "" : "max-md:hidden")
@@ -356,6 +429,16 @@ function SettingsPage() {
 					</p>
 					<CopyableText text={`${origin}${MODEL_CONTEXT_PROTOCOL_PATH}`} />
 					<AuthorizedClientTable clients={authorizedClients} />
+				</section>
+				<section id="trash" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("trash")}`}>
+					<div className="max-md:hidden">
+						<SectionHeading>Trash</SectionHeading>
+					</div>
+					<p className="max-w-[760px] text-field-label">
+						Deleted documents stay here for 30 days so you can recover them if a document was deleted by mistake. After
+						30 days, Schublade permanently deletes their files and records.
+					</p>
+					<TrashedDocumentTable documents={trashedDocuments} />
 				</section>
 				<section id="archive-releases" className={`flex flex-col gap-3 ${sectionVisibility("releases")}`}>
 					<div className="max-md:hidden">

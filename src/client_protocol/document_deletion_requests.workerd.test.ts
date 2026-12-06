@@ -1,5 +1,5 @@
 import { applyD1Migrations, createExecutionContext, env, reset } from "cloudflare:test"
-import { eq } from "drizzle-orm"
+import { eq, isNull } from "drizzle-orm"
 import { expect, inject, test, vi } from "vitest"
 import { connectToArchiveChanges } from "../archive/archive_changes"
 import { issueApiToken } from "../authentication/api_tokens"
@@ -100,7 +100,9 @@ test("an app token deletes a settled document, which the status route and the jo
 		status,
 		journal: page.changes.filter(({ id }) => id === archivedDocument),
 		storedObjects: (await env.DOCUMENT_STORAGE.list({ prefix: `documents/${archivedDocument}/` })).objects.length,
-		remainingDocuments: (await database.select({ id: documents.id }).from(documents)).map(({ id }) => id),
+		remainingDocuments: (
+			await database.select({ id: documents.id }).from(documents).where(isNull(documents.deletedAt))
+		).map(({ id }) => id),
 	}).toEqual({
 		belowLevel: { status: 403, detail: "The API token does not permit deleting documents" },
 		restrictedScope: {
@@ -115,7 +117,7 @@ test("an app token deletes a settled document, which the status route and the jo
 		deletion: { status: 204, body: "" },
 		status: { status: 404, detail: `No document has the identifier ${archivedDocument}` },
 		journal: [{ record: "document", id: archivedDocument, change: "removal" }],
-		storedObjects: 0,
+		storedObjects: 1,
 		remainingDocuments: [ingestingDocument],
 	})
 	await vi.waitFor(() => expect(browser.messages).toEqual(["archive_changed"]))

@@ -9,7 +9,6 @@ import { connectDatabase } from "../database/client"
 import {
 	categories,
 	documentTags,
-	documents,
 	extractedFields,
 	householdMembers,
 	journaledTables,
@@ -63,36 +62,37 @@ async function prepareArchive() {
 		{ ...taxAlias, normalizedName: "steuer" },
 		{ ...taxYear, normalizedName: "tax 2026" },
 	])
-	const archived = { mimeType: "application/pdf", byteSize: 1024, status: "archived" } as const
-	await database.insert(documents).values([
-		{
-			...archived,
-			id: policyId,
-			title: "Allianz Liability Policy",
-			documentDate: "2026-03-01",
-			senderId: insurer.id,
-			categoryId: insurance.id,
-			personMemberId: jonas.id,
-			storageObjectKey: `documents/${policyId}/original.pdf`,
-		},
-		{
-			...archived,
-			id: statementId,
-			title: "Allianz Premium Statement 2026",
-			documentDate: "2026-10-15",
-			senderId: insurer.id,
-			categoryId: insurance.id,
-			storageObjectKey: `documents/${statementId}/original.pdf`,
-		},
-		{
-			...archived,
-			id: receiptId,
-			title: "Frischemarkt Receipt",
-			documentDate: "2026-10-31",
-			senderId: market.id,
-			categoryId: receipts.id,
-			storageObjectKey: `documents/${receiptId}/original.pdf`,
-		},
+	const insertDocument = env.DATABASE.prepare(
+		"INSERT INTO documents (id, title, document_date, sender_id, category_id, person_member_id, storage_object_key, mime_type, byte_size, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'application/pdf', 1024, 'archived')",
+	)
+	await env.DATABASE.batch([
+		insertDocument.bind(
+			policyId,
+			"Allianz Liability Policy",
+			"2026-03-01",
+			insurer.id,
+			insurance.id,
+			jonas.id,
+			`documents/${policyId}/original.pdf`,
+		),
+		insertDocument.bind(
+			statementId,
+			"Allianz Premium Statement 2026",
+			"2026-10-15",
+			insurer.id,
+			insurance.id,
+			null,
+			`documents/${statementId}/original.pdf`,
+		),
+		insertDocument.bind(
+			receiptId,
+			"Frischemarkt Receipt",
+			"2026-10-31",
+			market.id,
+			receipts.id,
+			null,
+			`documents/${receiptId}/original.pdf`,
+		),
 	])
 	await database.insert(documentTags).values([
 		{ documentId: policyId, tagId: taxAlias.id },

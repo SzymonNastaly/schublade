@@ -2,7 +2,14 @@ import { createServerFn } from "@tanstack/react-start"
 import { env } from "cloudflare:workers"
 import { z } from "zod"
 import { queryArchiveFacets, queryDocumentListing, queryDocumentStatuses } from "../archive/document_listing"
-import { deleteDocument, documentRevisionSchema, reviseDocument } from "../archive/document_revision"
+import {
+	deleteDocument,
+	documentRevisionSchema,
+	listTrashedDocuments,
+	permanentlyDeleteDocument,
+	restoreTrashedDocument,
+	reviseDocument,
+} from "../archive/document_revision"
 import { countFailedDocuments, listFailedDocuments } from "../archive/failed_documents"
 import {
 	deleteTaxonomyRecord,
@@ -115,6 +122,25 @@ export const submitDocumentDeletion = createServerFn({ method: "POST" })
 	.handler(async ({ context, data }) => {
 		authorizeOperation(context, "deleteDocument")
 		await deleteDocument(archiveEnvironment(), data.documentId)
+	})
+
+export const listTrashedDocumentRecords = createServerFn({ method: "GET" }).handler(({ context }) => {
+	authorizeOperation(context, "deleteDocument")
+	return listTrashedDocuments(database)
+})
+
+export const restoreTrashedDocumentRecord = createServerFn({ method: "POST" })
+	.validator(z.strictObject({ documentId: z.uuid() }))
+	.handler(async ({ context, data }) => {
+		authorizeOperation(context, "deleteDocument")
+		await restoreTrashedDocument(archiveEnvironment(), data.documentId)
+	})
+
+export const permanentlyDeleteTrashedDocumentRecord = createServerFn({ method: "POST" })
+	.validator(z.strictObject({ documentId: z.uuid() }))
+	.handler(async ({ context, data }) => {
+		authorizeOperation(context, "deleteDocument")
+		await permanentlyDeleteDocument(archiveEnvironment(), data.documentId)
 	})
 
 export const submitDocumentIngestionRetry = createServerFn({ method: "POST" })

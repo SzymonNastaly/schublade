@@ -112,6 +112,10 @@ export const documents = sqliteTable(
 		// The updated_at of the revision that AI Search holds, null until the index step uploads
 		// the document. A document whose updated_at is later awaits a new upload.
 		indexedAt: integer("indexed_at", { mode: "timestamp" }),
+		// The AI Search item identifier returned by upload, so deletion needs no full index scan.
+		searchIndexItemId: text("search_index_item_id"),
+		// Non-null while a deleted document waits in trash before permanent removal.
+		deletedAt: integer("deleted_at", { mode: "timestamp" }),
 	},
 	(table) => [
 		uniqueIndex("documents_storage_object_key_index").on(table.storageObjectKey),
@@ -121,6 +125,7 @@ export const documents = sqliteTable(
 		index("documents_person_member_id_index").on(table.personMemberId),
 		index("documents_status_index").on(table.status),
 		index("documents_original_sha256_index").on(table.originalSha256),
+		index("documents_deleted_at_index").on(table.deletedAt),
 	],
 )
 
@@ -175,6 +180,7 @@ export const apiTokens = sqliteTable(
 		description: text("description").notNull(),
 		tokenSha256: text("token_sha256").notNull(),
 		authorizationScope: text("authorization_scope_json", { mode: "json" }).$type<AuthorizationScope>().notNull(),
+		expiresAt: integer("expires_at", { mode: "timestamp" }),
 		lastUsedAt: integer("last_used_at", { mode: "timestamp" }),
 		createdAt: creationTime(),
 	},
@@ -255,6 +261,50 @@ export const releaseMonitoring = sqliteTable(
 )
 
 /**
+ * Documents removed from the archive whose AI Search item still awaits deletion. Storing the
+ * deletion outbox in D1 keeps search cleanup working even when AI Search exceeds its listing cap.
+ */
+export const pendingSearchDeletions = sqliteTable("pending_search_deletions", {
+	documentId: text("document_id").primaryKey(),
+	itemId: text("item_id"),
+	deletedAt: integer("deleted_at", { mode: "timestamp" })
+		.notNull()
+		.default(sql`(unixepoch())`),
+})
+
+const auditActorKinds = ["member_session", "api_token", "system"] as const
+
+export type AuditActorKind = (typeof auditActorKinds)[number]
+
+/** High-signal security and administrative events shown in Settings and pruned on schedule. */
+export const auditEvents = sqliteTable(
+	"audit_events",
+	{
+		id: identifier(),
+		actorKind: text("actor_kind", { enum: auditActorKinds }).notNull(),
+		actorIdentifier: text("actor_identifier"),
+		action: text("action").notNull(),
+		targetIdentifier: text("target_identifier"),
+		detail: text("detail"),
+		createdAt: creationTime(),
+	},
+	(table) => [index("audit_events_created_at_index").on(table.createdAt)],
+)
+
+/**
+ * The one row holds when unauthenticated OAuth dynamic client registration is open. Without a row
+ * or after open_until passes, POST /oauth/register is refused without writing OAUTH_KV.
+ */
+export const clientRegistrationWindow = sqliteTable(
+	"client_registration_window",
+	{
+		singleRow: integer("single_row").primaryKey(),
+		openUntil: integer("open_until", { mode: "timestamp" }),
+	},
+	(table) => [check("client_registration_window_single_row_check", sql`${table.singleRow} = 1`)],
+)
+
+/**
  * The tables whose rows a client copies, each with the kind of record a row belongs to. A tag link
  * and an extracted field belong to their document. `change_journal.workerd.test.ts` fails when a
  * table of the database is in neither this list nor the next one, or when a journaled table lacks
@@ -272,7 +322,7 @@ export const journaledTables = {
 
 /**
  * The tables no client copies: what the archive keeps about contents, credentials, the journal
- * itself, and the release check.
+ * itself, the release check, search deletion work, audit events, and client registration windows.
  */
 export const tablesNotReplicated = [
 	"contents",
@@ -281,6 +331,9 @@ export const tablesNotReplicated = [
 	"change_journal",
 	"change_journal_identity",
 	"release_monitoring",
+	"pending_search_deletions",
+	"audit_events",
+	"client_registration_window",
 ] as const
 
 // Insert schemas parse input that crosses a boundary. Each omits the identifier and the
@@ -314,7 +367,14 @@ export const documentInsertSchema = createInsertSchema(documents, {
 	byteSize: (schema) => schema.int().nonnegative(),
 	originalSha256: (schema) => schema.regex(sha256Pattern),
 	pageCount: (schema) => schema.int().positive(),
-}).omit({ ...managedColumns, updatedAt: true, indexedAt: true, recognitionQuarterTurns: true })
+}).omit({
+	...managedColumns,
+	updatedAt: true,
+	indexedAt: true,
+	searchIndexItemId: true,
+	deletedAt: true,
+	recognitionQuarterTurns: true,
+})
 
 export const contentInsertSchema = createInsertSchema(contents, {
 	sha256: (schema) => schema.regex(sha256Pattern),
@@ -334,3 +394,11 @@ export const apiTokenInsertSchema = createInsertSchema(apiTokens, {
 export const authorizationGrantInsertSchema = createInsertSchema(authorizationGrants, {
 	authorizationScope: authorizationScopeSchema,
 }).omit({ ...managedColumns, revokedAt: true })
+
+export const pendingSearchDeletionInsertSchema = createInsertSchema(pendingSearchDeletions).omit({ deletedAt: true })
+
+export const auditEventInsertSchema = createInsertSchema(auditEvents, {
+	action: (schema) => schema.trim().min(1),
+}).omit(managedColumns)
+
+export const clientRegistrationWindowInsertSchema = createInsertSchema(clientRegistrationWindow)

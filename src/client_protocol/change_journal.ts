@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm"
 import { scopeAdmission } from "../archive/document_listing"
 import { isRestrictedScope } from "../authorization/caller_authorization"
 import {
@@ -167,7 +167,9 @@ export async function readJournalPage(
 	entryLimit = JOURNAL_PAGE_SIZE,
 ): Promise<JournalPageOutcome> {
 	// A scope without lists reads documents in ingestion too, which a client shows as arriving.
-	const admission = scopeAdmission(database, isRestrictedScope(scope) ? scope : undefined)
+	// Soft-deleted documents in trash are never admitted, so clients receive a removal for them.
+	const scopeFilter = scopeAdmission(database, isRestrictedScope(scope) ? scope : undefined)
+	const admission = and(isNull(documents.deletedAt), scopeFilter)
 	const page = database.$with("page").as(
 		database
 			.select()
@@ -196,7 +198,7 @@ export async function readJournalPage(
 	// that refer to a record are read through a named index, for the reason the cross join has.
 	const identifiersToSend = (kind: JournaledRecordKind, referenced: SQL, referringDocuments: SQL): SQL => {
 		const admittedSomewhere =
-			admission === undefined ? sql`` : sql` AND EXISTS (SELECT 1 FROM ${referringDocuments} AND ${admission})`
+			scopeFilter === undefined ? sql`` : sql` AND EXISTS (SELECT 1 FROM ${referringDocuments} AND ${admission})`
 		return sql`(${referenced} UNION SELECT ${page.recordIdentifier} FROM ${page} WHERE ${page.recordKind} = ${kind}${admittedSomewhere})`
 	}
 

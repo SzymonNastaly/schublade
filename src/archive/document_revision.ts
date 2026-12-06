@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm"
 import { z } from "zod"
 import {
 	categories,
@@ -6,6 +6,7 @@ import {
 	documentTags,
 	documents,
 	extractedFields,
+	pendingSearchDeletions,
 	senders,
 	succeedingModificationTime,
 	tags,
@@ -77,7 +78,7 @@ async function requireArchivedDocument(database: ArchiveDatabase, documentId: st
 	const [document] = await database
 		.select({ status: documents.status })
 		.from(documents)
-		.where(eq(documents.id, documentId))
+		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
 	if (!document) throw new Error(`Document ${documentId} does not exist`)
 	if (document.status !== "archived") throw new Error(`Document ${documentId} is not archived, so it cannot be revised`)
 }
@@ -187,36 +188,194 @@ export async function reviseDocument(
 /** The refusal of deleteDocument while a workflow still moves the document. */
 export class DocumentIngestionInProgress extends Error {}
 
+/** Deleted documents wait in trash for 30 days before scheduled cleanup permanently purges them. */
+const TRASH_RETENTION_DAYS = 30
+const TRASH_RETENTION_MILLISECONDS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000
+const MAXIMUM_PURGES_PER_RUN = 50
+
+export interface TrashedDocument {
+	id: string
+	title: string | null
+	documentDate: string | null
+	deletedAt: Date
+	purgeAt: Date
+}
+
+function nextActiveContentHolder(documentId: string) {
+	return sql`(SELECT ${documents.id} FROM ${documents} WHERE ${documents.originalSha256} = ${contents.sha256} AND ${documents.id} <> ${documentId} AND ${documents.deletedAt} IS NULL ORDER BY ${documents.createdAt}, ${documents.id} LIMIT 1)`
+}
+
 /**
- * Deletes a settled document: its R2 objects and its D1 rows, whose tags and fields cascade. A
- * content it held passes to another document with the same bytes, or else stays known as
- * deleted. D1 is the record, so its AI Search item matches no search once the row is gone, and
- * the backfill removes the item. An identifier without a row still has its R2 objects removed
- * and answers absent.
+ * Moves a settled document into the 30-day trash quarantine. Its R2 objects stay intact for
+ * recovery while D1, search, and client sync immediately hide it, its content claim passes to any
+ * remaining active copy (or marks the digest deleted for collectors), and its AI Search item is
+ * queued for deletion in pending_search_deletions.
  */
 export async function deleteDocument(
+	{ database }: Pick<ArchiveEnvironment, "database" | "storage">,
+	documentId: string,
+	now: Date = new Date(),
+): Promise<"deleted" | "absent"> {
+	const [document] = await database
+		.select({
+			status: documents.status,
+			deletedAt: documents.deletedAt,
+			searchIndexItemId: documents.searchIndexItemId,
+		})
+		.from(documents)
+		.where(eq(documents.id, documentId))
+	if (!document || document.deletedAt !== null) return "absent"
+	if (!isSettledStatus(document.status)) {
+		throw new DocumentIngestionInProgress(`Document ${documentId} is still being ingested, so it cannot be deleted yet`)
+	}
+	await database.batch([
+		database
+			.update(contents)
+			.set({ documentId: nextActiveContentHolder(documentId) })
+			.where(eq(contents.documentId, documentId)),
+		database
+			.update(documents)
+			.set({ deletedAt: now, indexedAt: null, updatedAt: succeedingModificationTime() })
+			.where(and(eq(documents.id, documentId), isNull(documents.deletedAt))),
+		database
+			.insert(pendingSearchDeletions)
+			.values({ documentId, itemId: document.searchIndexItemId, deletedAt: now })
+			.onConflictDoUpdate({
+				target: pendingSearchDeletions.documentId,
+				set: {
+					itemId: sql`coalesce(${document.searchIndexItemId}, ${pendingSearchDeletions.itemId})`,
+					deletedAt: now,
+				},
+			}),
+	])
+	return "deleted"
+}
+
+export async function listTrashedDocuments(database: ArchiveDatabase): Promise<Array<TrashedDocument>> {
+	const rows = await database
+		.select({
+			id: documents.id,
+			title: documents.title,
+			documentDate: documents.documentDate,
+			deletedAt: documents.deletedAt,
+		})
+		.from(documents)
+		.where(isNotNull(documents.deletedAt))
+		.orderBy(desc(documents.deletedAt))
+	return rows.flatMap((row) =>
+		row.deletedAt === null
+			? []
+			: [
+					{
+						id: row.id,
+						title: row.title,
+						documentDate: row.documentDate,
+						deletedAt: row.deletedAt,
+						purgeAt: new Date(row.deletedAt.getTime() + TRASH_RETENTION_MILLISECONDS),
+					},
+				],
+	)
+}
+
+/** Restores a trashed document back into the active archive and triggers immediate re-indexing if archived. */
+export async function restoreTrashedDocument(
+	{ database, storage, searchIndex }: ArchiveEnvironment,
+	documentId: string,
+): Promise<"restored" | "absent"> {
+	const [document] = await database
+		.select({
+			status: documents.status,
+			originalSha256: documents.originalSha256,
+			deletedAt: documents.deletedAt,
+		})
+		.from(documents)
+		.where(and(eq(documents.id, documentId), isNotNull(documents.deletedAt)))
+	if (!document) return "absent"
+	const statements: Array<BatchItem<"sqlite">> = [
+		database
+			.update(documents)
+			.set({ deletedAt: null, indexedAt: null, updatedAt: succeedingModificationTime() })
+			.where(and(eq(documents.id, documentId), isNotNull(documents.deletedAt))),
+		database.delete(pendingSearchDeletions).where(eq(pendingSearchDeletions.documentId, documentId)),
+		...(document.originalSha256 === null
+			? []
+			: [
+					database
+						.update(contents)
+						.set({ documentId })
+						.where(and(eq(contents.sha256, document.originalSha256), isNull(contents.documentId))),
+				]),
+	]
+	const [firstStatement, ...laterStatements] = statements
+	if (firstStatement) await database.batch([firstStatement, ...laterStatements])
+	if (document.status === "archived") {
+		try {
+			await indexDocument(database, storage, searchIndex, documentId)
+		} catch (error) {
+			console.error(
+				`Restored document ${documentId} awaits the backfill: ${error instanceof Error ? error.message : String(error)}`,
+			)
+		}
+	}
+	return "restored"
+}
+
+/**
+ * Permanently removes a document's R2 objects and D1 row (cascading tags and fields).
+ * Used for explicit permanent deletion from trash and scheduled 30-day trash expiration.
+ */
+export async function permanentlyDeleteDocument(
 	{ database, storage }: Pick<ArchiveEnvironment, "database" | "storage">,
 	documentId: string,
 ): Promise<"deleted" | "absent"> {
 	const [document] = await database
-		.select({ status: documents.status })
+		.select({ status: documents.status, searchIndexItemId: documents.searchIndexItemId })
 		.from(documents)
 		.where(eq(documents.id, documentId))
 	if (document && !isSettledStatus(document.status)) {
 		throw new DocumentIngestionInProgress(`Document ${documentId} is still being ingested, so it cannot be deleted yet`)
 	}
-	const { objects } = await storage.list({ prefix: documentObjectPrefix(documentId) })
-	if (objects.length > 0) await storage.delete(objects.map((object) => object.key))
-	// Archives older than content identity can hold the same bytes in several documents, so a
-	// content passes to the oldest other one before it counts as deleted.
+	const prefix = documentObjectPrefix(documentId)
+	let cursor: string | undefined
+	for (;;) {
+		const listed = await storage.list({ prefix, cursor })
+		if (listed.objects.length > 0) await storage.delete(listed.objects.map((object) => object.key))
+		if (!listed.truncated) break
+		cursor = listed.cursor
+	}
 	await database.batch([
 		database
 			.update(contents)
-			.set({
-				documentId: sql`(SELECT ${documents.id} FROM ${documents} WHERE ${documents.originalSha256} = ${contents.sha256} AND ${documents.id} <> ${documentId} ORDER BY ${documents.createdAt}, ${documents.id} LIMIT 1)`,
-			})
+			.set({ documentId: nextActiveContentHolder(documentId) })
 			.where(eq(contents.documentId, documentId)),
+		...(document
+			? [
+					database
+						.insert(pendingSearchDeletions)
+						.values({ documentId, itemId: document.searchIndexItemId })
+						.onConflictDoNothing(),
+				]
+			: []),
 		database.delete(documents).where(eq(documents.id, documentId)),
 	])
 	return document ? "deleted" : "absent"
+}
+
+/** Permanently purges documents that have remained in trash beyond TRASH_RETENTION_DAYS. */
+export async function purgeExpiredTrashedDocuments(
+	environment: Pick<ArchiveEnvironment, "database" | "storage">,
+	now: Date = new Date(),
+): Promise<number> {
+	const cutoff = new Date(now.getTime() - TRASH_RETENTION_MILLISECONDS)
+	const expired = await environment.database
+		.select({ id: documents.id })
+		.from(documents)
+		.where(and(isNotNull(documents.deletedAt), lte(documents.deletedAt, cutoff)))
+		.limit(MAXIMUM_PURGES_PER_RUN)
+	let purged = 0
+	for (const { id } of expired) {
+		const result = await permanentlyDeleteDocument(environment, id)
+		if (result === "deleted") purged += 1
+	}
+	return purged
 }

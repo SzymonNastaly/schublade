@@ -2,7 +2,7 @@ import { applyD1Migrations, env, reset } from "cloudflare:test"
 import { eq } from "drizzle-orm"
 import { expect, inject, test, vi } from "vitest"
 import { connectDatabase } from "../database/client"
-import { documents } from "../database/schema"
+import { documents, pendingSearchDeletions } from "../database/schema"
 import { contentObjectKey } from "../ingestion/source_file"
 import { indexDocument, indexMissingDocuments, indexMissingDocumentsOnSchedule } from "./document_indexing"
 import { createInMemorySearchIndex } from "./in_memory_search_index"
@@ -97,20 +97,51 @@ test("indexMissingDocuments reads every page of items until an empty one", async
 	})
 })
 
-test("indexMissingDocuments uploads nothing when the item listing does not end", async () => {
+test("indexMissingDocuments still drains queued D1 deletions and stale uploads when the AI Search listing exceeds 100 pages", async () => {
 	await prepareArchive()
-	const { uploadedItemNames, searchIndex } = createSearchIndex(
+	const database = connectDatabase(env.DATABASE)
+	const deletedDocumentId = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+	await database.insert(pendingSearchDeletions).values({
+		documentId: deletedDocumentId,
+		itemId: `${deletedDocumentId}.md`,
+	})
+	await database.update(documents).set({ indexedAt: null }).where(eq(documents.id, intactDocumentId))
+	const deletedItemIds: Array<string> = []
+	const { uploadedItemNames, searchIndex: baseIndex } = createSearchIndex(
 		Array.from({ length: 101 }, () => [{ key: `${brokenDocumentId}.md`, status: "completed" as const }]),
 	)
+	const baseItems = await baseIndex.items
+	const searchIndex: SearchIndex = {
+		...baseIndex,
+		items: {
+			...baseItems,
+			delete: (itemId) => {
+				deletedItemIds.push(itemId)
+				return Promise.resolve()
+			},
+		},
+	}
 
-	const outcome = indexMissingDocuments(connectDatabase(env.DATABASE), env.DOCUMENT_STORAGE, searchIndex, {
+	const report = await indexMissingDocuments(database, env.DOCUMENT_STORAGE, searchIndex, {
 		removeItemsOfDeletedDocuments: true,
 	})
 
-	await expect(outcome).rejects.toThrow(
-		"AI Search listed more than 100 pages of items, so the documents it lacks are unknown",
-	)
-	expect(uploadedItemNames).toEqual([])
+	expect({
+		report,
+		deletedItemIds,
+		uploadedItemNames,
+		remainingOutbox: await database.select().from(pendingSearchDeletions),
+	}).toEqual({
+		report: {
+			indexedDocumentIds: [intactDocumentId],
+			removedDocumentIds: [deletedDocumentId],
+			failedDocuments: [],
+			remainingDocumentCount: 0,
+		},
+		deletedItemIds: [`${deletedDocumentId}.md`],
+		uploadedItemNames: [`${intactDocumentId}.md`],
+		remainingOutbox: [],
+	})
 })
 
 test("indexMissingDocuments keeps the item of a document archived while it lists the items", async () => {

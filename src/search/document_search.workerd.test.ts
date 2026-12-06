@@ -41,20 +41,30 @@ const searchIndex: SearchIndex = {
 	},
 }
 
-test("searchDocuments returns every matching document when one document has many matching chunks", async () => {
+test("searchDocuments returns every indexed matching document and skips unindexed documents to prevent stale passages", async () => {
 	await applyD1Migrations(env.DATABASE, inject("databaseMigrations"))
 	const database = connectDatabase(env.DATABASE)
-	await database.insert(documents).values(
-		[heatingStatementId, waterInvoiceId, gasInvoiceId].map((id) => ({
+	const indexedAt = new Date("2026-09-22T08:00:00Z")
+	await database.insert(documents).values([
+		...[heatingStatementId, waterInvoiceId].map((id) => ({
 			id,
 			storageObjectKey: `documents/${id}/original.pdf`,
 			mimeType: "application/pdf",
 			byteSize: 1024,
 			status: "archived" as const,
+			indexedAt,
 		})),
-	)
+		{
+			id: gasInvoiceId,
+			storageObjectKey: `documents/${gasInvoiceId}/original.pdf`,
+			mimeType: "application/pdf",
+			byteSize: 1024,
+			status: "archived" as const,
+			indexedAt: null,
+		},
+	])
 
 	const results = await searchDocuments(database, searchIndex, { query: "Stadtwerke Talbrück" })
 
-	expect(results.map((document) => document.id)).toEqual([heatingStatementId, waterInvoiceId, gasInvoiceId])
+	expect(results.map((document) => document.id)).toEqual([heatingStatementId, waterInvoiceId])
 })

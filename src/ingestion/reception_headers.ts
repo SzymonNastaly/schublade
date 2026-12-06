@@ -4,7 +4,7 @@
 export const MAXIMUM_TEXT_BYTES = 2_000_000
 export const MAXIMUM_THUMBNAIL_BYTES = 200_000
 // Fits well within the 32-bit unsigned page_count decoded by native client replicas.
-export const MAXIMUM_PAGE_COUNT = 100_000
+const MAXIMUM_PAGE_COUNT = 100_000
 
 /**
  * The byte counts of one reception body: the Markdown text, then the JPEG thumbnail, then the

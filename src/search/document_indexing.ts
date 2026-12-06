@@ -1,6 +1,13 @@
 import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm"
 import { connectDatabase } from "../database/client"
-import { documentTags, documents, senders, succeedingModificationTime, tags } from "../database/schema"
+import {
+	documentTags,
+	documents,
+	pendingSearchDeletions,
+	senders,
+	succeedingModificationTime,
+	tags,
+} from "../database/schema"
 import { contentObjectKey } from "../ingestion/source_file"
 import {
 	composeSearchIndexContent,
@@ -53,7 +60,7 @@ async function readIndexedDocument(
 		})
 		.from(documents)
 		.leftJoin(senders, eq(documents.senderId, senders.id))
-		.where(and(eq(documents.id, documentId), eq(documents.status, "archived")))
+		.where(and(eq(documents.id, documentId), eq(documents.status, "archived"), isNull(documents.deletedAt)))
 	if (!document) throw new Error(`Document ${documentId} is not archived, so it has nothing to index`)
 	const [tagRows, content] = await Promise.all([
 		database
@@ -89,27 +96,30 @@ export async function indexDocument(
 	const document = await readIndexedDocument(database, storage, documentId)
 	const revision = document.updatedAt
 	const items = await searchIndex.items
-	await items.upload(searchIndexItemName(documentId), composeSearchIndexContent(document), {
+	const uploaded = await items.upload(searchIndexItemName(documentId), composeSearchIndexContent(document), {
 		metadata: searchIndexMetadata(document),
 	})
 	await database.batch([
 		database
 			.update(documents)
 			// Recording the upload is no revision of the document, so updated_at keeps its value.
-			.set({ indexedAt: revision, updatedAt: sql`${documents.updatedAt}` })
-			.where(and(eq(documents.id, documentId), eq(documents.updatedAt, revision))),
+			.set({ indexedAt: revision, searchIndexItemId: uploaded.id, updatedAt: sql`${documents.updatedAt}` })
+			.where(and(eq(documents.id, documentId), eq(documents.updatedAt, revision), isNull(documents.deletedAt))),
 		database
 			.update(documents)
-			.set({ indexedAt: null, updatedAt: succeedingModificationTime() })
-			.where(and(eq(documents.id, documentId), ne(documents.updatedAt, revision))),
+			.set({ indexedAt: null, searchIndexItemId: uploaded.id, updatedAt: succeedingModificationTime() })
+			.where(and(eq(documents.id, documentId), ne(documents.updatedAt, revision), isNull(documents.deletedAt))),
 	])
 }
 
 /**
- * Every item Schublade uploaded, with the document each one indexes. A short page does not prove
- * the end of the listing, so only an empty page ends it.
+ * Lists every item Schublade uploaded, or returns undefined when AI Search exceeds
+ * MAXIMUM_LISTING_PAGES so callers still process D1-tracked deletions and stale uploads instead
+ * of deadlocking once the archive grows past 4,950 items.
  */
-async function listIndexedItems(searchIndex: SearchIndex): Promise<Array<AiSearchItemInfo & { documentId: string }>> {
+async function listIndexedItems(
+	searchIndex: SearchIndex,
+): Promise<Array<AiSearchItemInfo & { documentId: string }> | undefined> {
 	const items = await searchIndex.items
 	const listed: Array<AiSearchItemInfo & { documentId: string }> = []
 	for (let page = 1; page <= MAXIMUM_LISTING_PAGES; page++) {
@@ -120,11 +130,10 @@ async function listIndexedItems(searchIndex: SearchIndex): Promise<Array<AiSearc
 			if (documentId !== undefined) listed.push({ ...item, documentId })
 		}
 	}
-	// An incomplete listing would make every document missing from it look absent, and every
-	// item of a document beyond it look present.
-	throw new Error(
-		`AI Search listed more than ${MAXIMUM_LISTING_PAGES} pages of items, so the documents it lacks are unknown`,
+	console.warn(
+		`AI Search listed more than ${MAXIMUM_LISTING_PAGES} pages of items; processing D1-tracked deletions and stale documents without full-index reconciliation`,
 	)
+	return undefined
 }
 
 interface IndexingFailure {
@@ -169,40 +178,72 @@ export async function indexMissingDocuments(
 	{ removeItemsOfDeletedDocuments }: IndexingOptions,
 ): Promise<IndexingReport> {
 	const indexedItems = await listIndexedItems(searchIndex)
-	// D1 is read after the listing, so a listed item whose document has no row belongs to a
+	// D1 is read after the listing, so a listed item whose document has no active row belongs to a
 	// deleted document, never to one created after the read.
-	const knownDocuments = await database
-		.select({
-			id: documents.id,
-			status: documents.status,
-			stale: sql<boolean>`${or(isNull(documents.indexedAt), gt(documents.updatedAt, documents.indexedAt))}`.mapWith(
-				Boolean,
-			),
-		})
-		.from(documents)
-		.orderBy(asc(documents.createdAt), asc(documents.id))
+	const [knownDocuments, queuedDeletions] = await Promise.all([
+		database
+			.select({
+				id: documents.id,
+				status: documents.status,
+				stale: sql<boolean>`${or(isNull(documents.indexedAt), gt(documents.updatedAt, documents.indexedAt))}`.mapWith(
+					Boolean,
+				),
+			})
+			.from(documents)
+			.where(isNull(documents.deletedAt))
+			.orderBy(asc(documents.createdAt), asc(documents.id)),
+		removeItemsOfDeletedDocuments
+			? database
+					.select({ documentId: pendingSearchDeletions.documentId, itemId: pendingSearchDeletions.itemId })
+					.from(pendingSearchDeletions)
+					.orderBy(asc(pendingSearchDeletions.deletedAt))
+					.limit(INDEXING_BATCH_SIZE)
+			: Promise.resolve([]),
+	])
 	const knownDocumentIds = new Set(knownDocuments.map((document) => document.id))
-	const itemStatuses = new Map(indexedItems.map((item) => [item.documentId, item.status]))
-	const orphanedItems = removeItemsOfDeletedDocuments
-		? indexedItems.filter((item) => !knownDocumentIds.has(item.documentId))
-		: []
+	const listedItemsByDocument = new Map((indexedItems ?? []).map((item) => [item.documentId, item]))
 	const pendingDocumentIds = knownDocuments
 		.filter(
 			(document) =>
 				document.status === "archived" &&
-				(document.stale || [undefined, "error"].includes(itemStatuses.get(document.id))),
+				(document.stale ||
+					(indexedItems !== undefined &&
+						[undefined, "error"].includes(listedItemsByDocument.get(document.id)?.status))),
 		)
 		.map((document) => document.id)
 	const removedDocumentIds: Array<string> = []
 	const indexedDocumentIds: Array<string> = []
 	const failedDocuments: Array<IndexingFailure> = []
 	const items = await searchIndex.items
-	for (const item of orphanedItems.slice(0, INDEXING_BATCH_SIZE)) {
-		try {
-			await items.delete(item.id)
-			removedDocumentIds.push(item.documentId)
-		} catch (error) {
-			failedDocuments.push({ documentId: item.documentId, reason: failureReason(error) })
+	const handledDeletions = new Set<string>()
+	if (removeItemsOfDeletedDocuments) {
+		for (const deletion of queuedDeletions) {
+			handledDeletions.add(deletion.documentId)
+			const itemId =
+				deletion.itemId ??
+				listedItemsByDocument.get(deletion.documentId)?.id ??
+				searchIndexItemName(deletion.documentId)
+			try {
+				await items.delete(itemId)
+				await database.delete(pendingSearchDeletions).where(eq(pendingSearchDeletions.documentId, deletion.documentId))
+				removedDocumentIds.push(deletion.documentId)
+			} catch (error) {
+				failedDocuments.push({ documentId: deletion.documentId, reason: failureReason(error) })
+			}
+		}
+		const remainingRemovalBudget = Math.max(0, INDEXING_BATCH_SIZE - queuedDeletions.length)
+		if (indexedItems !== undefined && remainingRemovalBudget > 0) {
+			const orphanedItems = indexedItems.filter(
+				(item) => !knownDocumentIds.has(item.documentId) && !handledDeletions.has(item.documentId),
+			)
+			for (const item of orphanedItems.slice(0, remainingRemovalBudget)) {
+				try {
+					await items.delete(item.id)
+					removedDocumentIds.push(item.documentId)
+				} catch (error) {
+					failedDocuments.push({ documentId: item.documentId, reason: failureReason(error) })
+				}
+			}
 		}
 	}
 	for (const documentId of pendingDocumentIds.slice(0, INDEXING_BATCH_SIZE)) {

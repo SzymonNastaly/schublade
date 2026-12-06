@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { documentStatusResponse } from "../client_protocol/collection_requests"
 import { problem } from "../client_protocol/problem_details"
 import { connectDatabase } from "../database/client"
@@ -122,7 +122,7 @@ async function retryWithSubmittedText(
 	const [holder] = await database
 		.select({ status: documents.status })
 		.from(documents)
-		.where(eq(documents.id, documentId))
+		.where(and(eq(documents.id, documentId), isNull(documents.deletedAt)))
 	if (holder?.status !== "failed" || body === null) return undefined
 	const reader = body.getReader({ mode: "byob" })
 	const prefix = await readDerivedPrefix(reader, layout)
@@ -138,7 +138,7 @@ async function retryWithSubmittedText(
 			failureReason: null,
 			...(layout.pageCount !== undefined && { pageCount: layout.pageCount }),
 		})
-		.where(and(eq(documents.id, documentId), eq(documents.status, "failed")))
+		.where(and(eq(documents.id, documentId), eq(documents.status, "failed"), isNull(documents.deletedAt)))
 		.returning({ id: documents.id })
 	if (reclaimed.length === 0) return undefined
 	const markdown = { httpMetadata: { contentType: "text/markdown; charset=utf-8" } }

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { scopeAdmission } from "../archive/document_listing"
 import { readStoredRepresentation, representationHeaders } from "../archive/document_representation"
 import { isRestrictedScope } from "../authorization/caller_authorization"
@@ -45,7 +45,13 @@ export async function serveDocumentRepresentationRequest(
 			originalSha256: documents.originalSha256,
 		})
 		.from(documents)
-		.where(and(eq(documents.id, documentId), scopeAdmission(database, isRestrictedScope(scope) ? scope : undefined)))
+		.where(
+			and(
+				eq(documents.id, documentId),
+				isNull(documents.deletedAt),
+				scopeAdmission(database, isRestrictedScope(scope) ? scope : undefined),
+			),
+		)
 	if (!document) return documentNotFound(documentId)
 	if (representation === "original" && document.mimeType === MAIL_MEDIA_TYPE) {
 		return problem(409, "The archive has not printed this email as a PDF yet. Request the original again later.")

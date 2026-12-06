@@ -78,6 +78,13 @@
       "when": 1795976001335,
       "tag": "0010_record_release_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796567360560,
+      "tag": "0011_security_hardening_tables",
+      "breakpoints": true
     }
   ]
 }

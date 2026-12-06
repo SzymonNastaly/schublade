@@ -1,4 +1,5 @@
 import handler from "@tanstack/react-start/server-entry"
+import { purgeExpiredTrashedDocuments } from "./archive/document_revision"
 import { startWaitingMailRendering } from "./ingestion/document_ingestion"
 import { receiveInboundMail } from "./ingestion/inbound_mail"
 import { connectDatabase } from "./database/client"
@@ -32,13 +33,13 @@ export default {
 	// so no Access assertion applies.
 	scheduled: async (controller, environment) => {
 		// Each task logs its own failure instead of rejecting, so one failure does not end the run before the others finish.
-		const tasks: Array<[string, Promise<void>]> = [
+		const scheduledTime = new Date(controller.scheduledTime)
+		const database = connectDatabase(environment.DATABASE)
+		const tasks: Array<[string, Promise<unknown>]> = [
 			["search indexing", indexMissingDocumentsOnSchedule(environment)],
 			["mail rendering", startWaitingMailRendering(environment)],
-			[
-				"release check",
-				checkReleasesOnSchedule(connectDatabase(environment.DATABASE), new Date(controller.scheduledTime)),
-			],
+			["trash purge", purgeExpiredTrashedDocuments({ database, storage: environment.DOCUMENT_STORAGE }, scheduledTime)],
+			["release check", checkReleasesOnSchedule(database, scheduledTime)],
 		]
 		await Promise.all(
 			tasks.map(([name, task]) => task.catch((error: unknown) => console.error(`Scheduled ${name} failed`, error))),

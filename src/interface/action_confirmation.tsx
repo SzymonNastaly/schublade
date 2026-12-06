@@ -19,9 +19,9 @@ interface ActionConfirmationProperties {
 	onCompleted: () => unknown
 }
 
-/** What deleting a document removes, as the confirmation of each deletion states it. */
+/** What deleting a document does, as the confirmation of each deletion states it. */
 export function documentDeletionDescription(title: string | null): string {
-	return `Schublade deletes the original file, the extracted text, the search entry, and every field of “${title ?? "Untitled document"}”. You cannot undo this.`
+	return `Schublade moves “${title ?? "Untitled document"}” to Trash for 30 days and removes it from search and synced devices. You can restore it from Settings during that time, after which it is permanently deleted.`
 }
 
 /** A control for an action that cannot be undone, which runs the action only after the member confirms it in a dialog. */

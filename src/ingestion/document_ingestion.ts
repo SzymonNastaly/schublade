@@ -1,5 +1,5 @@
 import { NonRetryableError } from "cloudflare:workflows"
-import { and, asc, eq, exists, getTableColumns, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, exists, getTableColumns, inArray, isNull, sql } from "drizzle-orm"
 import { announceArchiveChange } from "../archive/archive_changes"
 import { connectDatabase } from "../database/client"
 import { categories, documents, extractedFields, householdMembers, senders } from "../database/schema"
@@ -158,7 +158,7 @@ export async function startWaitingMailRendering(
 	const waiting = await connectDatabase(environment.DATABASE)
 		.select({ id: documents.id })
 		.from(documents)
-		.where(eq(documents.status, "awaiting_rendering"))
+		.where(and(eq(documents.status, "awaiting_rendering"), isNull(documents.deletedAt)))
 		.limit(MAXIMUM_MAIL_RENDERING_STARTS)
 	const starts = waiting.map(({ id }) =>
 		environment.DOCUMENT_INGESTION_WORKFLOW.create({ id, params: { documentId: id } }).catch((error: unknown) => {
@@ -180,7 +180,7 @@ export async function retryDocumentIngestion(
 	const reclaimed = await connectDatabase(environment.DATABASE)
 		.update(documents)
 		.set({ status: "processing", failureReason: null })
-		.where(and(eq(documents.id, documentId), eq(documents.status, "failed")))
+		.where(and(eq(documents.id, documentId), eq(documents.status, "failed"), isNull(documents.deletedAt)))
 		.returning({ id: documents.id })
 	if (reclaimed.length === 0) throw new Error(`Document ${documentId} has not failed, so it cannot be retried`)
 	await startDocumentIngestion(environment, { id: crypto.randomUUID(), params: { documentId } })
