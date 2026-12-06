@@ -70,7 +70,8 @@ const RERUN = "then run `pnpm run provision` again"
 
 const workersDevHostnamePattern = /https:\/\/([a-z0-9-]+\.[a-z0-9-]+\.workers\.dev)\b/
 
-type StepOutcome = "admitted" | "created" | "updated" | "applied" | "enabled" | "deployed" | "already present"
+type StepOutcome =
+	"admitted" | "created" | "updated" | "applied" | "enabled" | "deployed" | "already present" | "skipped"
 
 interface StepReport {
 	outcome: StepOutcome
@@ -611,34 +612,45 @@ async function ensureZoneRateLimiting(
 ): Promise<StepReport> {
 	const desiredRules = publicRouteRateLimitingRules(workerName, hostname)
 	const managedPrefix = `schublade ${workerName}: `
-	const existing = await findCloudflareResource(zoneRulesetSchema, [
-		"rulesets",
-		"entrypoint",
-		"get",
-		"http_ratelimit",
-		"--zone",
-		zoneIdentifier,
-	])
-	const mergedRules = mergeManagedRateLimitingRules(existing?.rules ?? [], managedPrefix, desiredRules)
-	const existingManaged = (existing?.rules ?? []).filter((rule) => (rule.description ?? "").startsWith(managedPrefix))
-	if (existing !== undefined && containSameElements(existingManaged, desiredRules)) {
-		return { outcome: "already present", detail: "public route rate limit" }
+	try {
+		const existing = await findCloudflareResource(zoneRulesetSchema, [
+			"rulesets",
+			"entrypoint",
+			"get",
+			"http_ratelimit",
+			"--zone",
+			zoneIdentifier,
+		])
+		const mergedRules = mergeManagedRateLimitingRules(existing?.rules ?? [], managedPrefix, desiredRules)
+		const existingManaged = (existing?.rules ?? []).filter((rule) => (rule.description ?? "").startsWith(managedPrefix))
+		if (existing !== undefined && containSameElements(existingManaged, desiredRules)) {
+			return { outcome: "already present", detail: "public route rate limit" }
+		}
+		await runCloudflare([
+			"rulesets",
+			"entrypoint",
+			"update",
+			"http_ratelimit",
+			"--zone",
+			zoneIdentifier,
+			"--body",
+			JSON.stringify({
+				...(existing !== undefined && { id: existing.id }),
+				name: "default",
+				rules: mergedRules,
+			}),
+		])
+		return { outcome: existing === undefined ? "created" : "updated", detail: "public route rate limit" }
+	} catch (error) {
+		const message = describeCause(error)
+		if (message.includes("403 Forbidden") || message.includes("[10000]")) {
+			return {
+				outcome: "skipped",
+				detail: "cf login lacks Zone WAF permission; add an http_ratelimit rule in Cloudflare Dashboard if desired",
+			}
+		}
+		throw error
 	}
-	await runCloudflare([
-		"rulesets",
-		"entrypoint",
-		"update",
-		"http_ratelimit",
-		"--zone",
-		zoneIdentifier,
-		"--body",
-		JSON.stringify({
-			...(existing !== undefined && { id: existing.id }),
-			name: "default",
-			rules: mergedRules,
-		}),
-	])
-	return { outcome: existing === undefined ? "created" : "updated", detail: "public route rate limit" }
 }
 
 const emailRoutingRuleSchema = z.object({
