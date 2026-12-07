@@ -36,7 +36,7 @@ Only the people who may sign in to the archive may send to the address. The scri
 
 ## What happens to a forwarded message
 
-Schublade checks a message before it reads the body:
+Schublade checks a message before it stores anything:
 
 1. The recipient must be the archive's address, and the message must be at most 25 MiB.
 2. The sender must be one of the allowed addresses.
@@ -47,7 +47,7 @@ A message that fails a check is refused, and your mail provider sends you a boun
 
 After the checks, Schublade looks at the attachments.
 
-- **PDF, JPEG, PNG, and WebP attachments** each become a document, up to 20 per message and 25 MB per file.
+- **PDF, JPEG, PNG, and WebP attachments** each become a document, up to 25 MB per file. A message with more than 20 attachments is refused as a whole, so split a large batch across several messages.
 - **Small inline images**, such as logos in a signature, are skipped. Schublade skips an image under 15 KB unless the message marks it as an attachment.
 - **Other files**, such as Word documents, are skipped.
 - **A message with no usable attachment** is printed to a PDF, with its subject, sender, and date at the top. An order confirmation or a booking that exists only as an email body becomes a document this way.
@@ -68,7 +68,7 @@ If you send from your own domain rather than a large provider, the domain needs 
 
 Mail gets forwarded twice. Two people in a household forward the same bill, or you forget you already sent it.
 
-Schublade names every file by the SHA-256 of its bytes. When an attachment's bytes are already in the archive, the second message adds no document. If the mail system delivers one message twice, the Message-ID leads both deliveries to the same documents. [How Schublade keeps one document per file](/blog/one-file-one-document/) explains the rule.
+Schublade identifies every file by the SHA-256 of its bytes. When an attachment's bytes are already in the archive, the second message adds no document. If the mail system delivers one message twice, the Message-ID leads both deliveries to the same documents. [How Schublade keeps one document per file](/blog/one-file-one-document/) explains the rule.
 
 ## Where forwarding falls short
 

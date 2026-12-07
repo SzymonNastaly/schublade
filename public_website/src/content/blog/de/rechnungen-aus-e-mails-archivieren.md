@@ -36,7 +36,7 @@ An die Adresse schreiben dürfen nur die Personen, die sich auch am Archiv anmel
 
 ## Was mit einer weitergeleiteten Mail passiert
 
-Bevor Schublade den Inhalt einer Mail liest, prüft es sie:
+Bevor Schublade etwas speichert, prüft es die Mail:
 
 1. Der Empfänger muss die Adresse des Archivs sein, und die Mail darf höchstens 25 MiB groß sein.
 2. Der Absender muss eine der freigegebenen Adressen sein.
@@ -47,7 +47,7 @@ Fällt eine Mail durch, lehnt Schublade sie ab, und dein Mail-Anbieter schickt d
 
 Nach der Prüfung schaut Schublade auf die Anhänge.
 
-- **PDF-, JPEG-, PNG- und WebP-Anhänge** werden jeweils ein Dokument, bis zu 20 pro Mail und 25 MB pro Datei.
+- **PDF-, JPEG-, PNG- und WebP-Anhänge** werden jeweils ein Dokument, bis zu 25 MB pro Datei. Eine Mail mit mehr als 20 Anhängen wird als Ganzes abgelehnt, verteile einen großen Stapel also auf mehrere Mails.
 - **Kleine eingebettete Bilder** wie Logos in der Signatur überspringt Schublade. Ein Bild unter 15 KB zählt nur, wenn die Mail es ausdrücklich als Anhang kennzeichnet.
 - **Andere Dateien** wie Word-Dokumente überspringt Schublade ebenfalls.
 - **Eine Mail ohne brauchbaren Anhang** druckt Schublade als PDF, mit Betreff, Absender und Datum oben auf der Seite. So wird auch eine Bestellbestätigung oder eine Buchung, die es nur als Mailtext gibt, zum Dokument.
