@@ -42,7 +42,7 @@ You do not need to worry about which way up the phone was. Schublade applies the
 
 More and more paperwork never exists on paper. Invoices, contracts, and statements arrive as email attachments or as downloads from a customer portal.
 
-Give your archive an email address and forward those messages to it. With Schublade, you set up the address when you deploy it and name the people allowed to send from their own addresses. Schublade archives the attachments. Schublade prints a message without an attachment, such as an order confirmation, to a PDF and archives that.
+Give your archive an email address and forward those messages to it. With Schublade, you set up the address when you deploy it and name the people allowed to send from their own addresses. Schublade archives the attachments. Schublade prints a message without an attachment, such as an order confirmation, to a PDF and archives that. [How to archive bills from your inbox by forwarding them](/blog/archive-email-bills-by-forwarding/) covers the setup and the cases forwarding does not handle.
 
 Downloads from portals land in a folder on your computer. Upload them in the slot, or let a program collect them. The [Mac app](/mac/), coming soon, watches folders such as Downloads and sends only files the archive does not hold yet.
 

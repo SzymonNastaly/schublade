@@ -42,7 +42,7 @@ Wie herum du das Handy gehalten hast, ist egal. Schublade wendet die Drehung aus
 
 Immer mehr Papierkram gibt es gar nicht mehr auf Papier. Rechnungen, Verträge und Kontoauszüge kommen als Mail-Anhang oder als Download aus einem Kundenportal.
 
-Gib deinem Archiv eine E-Mail-Adresse und leite solche Nachrichten dorthin weiter. Bei Schublade legst du die Adresse beim Einrichten fest und bestimmst, wer von seiner eigenen Adresse aus schicken darf. Schublade archiviert die Anhänge. Eine Mail ohne Anhang, etwa eine Bestellbestätigung, druckt es als PDF und archiviert sie ebenfalls.
+Gib deinem Archiv eine E-Mail-Adresse und leite solche Nachrichten dorthin weiter. Bei Schublade legst du die Adresse beim Einrichten fest und bestimmst, wer von seiner eigenen Adresse aus schicken darf. Schublade archiviert die Anhänge. Eine Mail ohne Anhang, etwa eine Bestellbestätigung, druckt es als PDF und archiviert sie ebenfalls. Wie du das einrichtest und wo das Weiterleiten an Grenzen stößt, steht in [E-Mail-Rechnungen privat archivieren](/de/blog/rechnungen-aus-e-mails-archivieren/).
 
 Downloads aus Kundenportalen landen in einem Ordner auf deinem Rechner. Lad sie am Wochentermin hoch oder lass ein Programm sie einsammeln. Die [Mac-App](/de/mac/), die bald kommt, beobachtet Ordner wie Downloads und schickt nur Dateien, die das Archiv noch nicht hat.
 

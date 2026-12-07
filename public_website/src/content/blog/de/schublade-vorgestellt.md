@@ -29,7 +29,7 @@ Kann Schublade eine Datei nicht öffnen oder eine Seite nicht lesen, landet das 
 Schublade nimmt PDF, JPEG, PNG und WebP an. Ein Upload fasst bis zu 20 Dateien, 25 MB pro Datei und 50 MB insgesamt.
 
 - **Im Browser.** Zieh die Dateien ins Archiv. Auf dem Handy legst du Schublade auf den Home-Bildschirm und nimmst die Kamera.
-- **Per E-Mail.** Leite eine Nachricht von einer freigegebenen Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert die Anhänge. Eine Mail ohne Anhang druckt es als PDF und archiviert sie so.
+- **Per E-Mail.** Leite eine Nachricht von einer freigegebenen Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert die Anhänge. Eine Mail ohne Anhang druckt es als PDF und archiviert sie so. Wie das im Einzelnen läuft, steht in [E-Mail-Rechnungen privat archivieren](/de/blog/rechnungen-aus-e-mails-archivieren/).
 - **Mit Scanner, Skript oder Kurzbefehl.** Erstelle unter Settings ein Token, mit dem das Programm die Dateien ans Archiv schickt.
 - **Aus einem Ordner auf dem Mac.** Die Mac-App beobachtet Ordner, die du auswählst, und schickt nur die Dateien, die dem Archiv noch fehlen.
 

@@ -29,7 +29,7 @@ If Schublade cannot open a file or read a page, the document appears under Faile
 Schublade accepts PDF, JPEG, PNG, and WebP files. One upload takes up to 20 files, 25 MB per file, and 50 MB in total.
 
 - **The browser.** Drag files into the archive. On a phone, add Schublade to the home screen and use the camera.
-- **Email.** Forward a message from an allowed address to the address you set up. Schublade archives the attachments. Schublade prints a message without one to a PDF and archives that.
+- **Email.** Forward a message from an allowed address to the address you set up. Schublade archives the attachments. Schublade prints a message without one to a PDF and archives that. [How to archive bills from your inbox by forwarding them](/blog/archive-email-bills-by-forwarding/) walks through it.
 - **A scanner, script, or Shortcut.** Issue a token in Settings, and the program sends files to the archive with it.
 - **A folder on your Mac.** The Mac app watches folders you choose and sends only the files the archive does not hold yet.
 
