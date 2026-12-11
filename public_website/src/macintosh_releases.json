@@ -1,5 +1,14 @@
 [
 	{
+		"version": "1.2",
+		"build": "3",
+		"published": "2026-12-11T23:32:45.706Z",
+		"minimumSystemVersion": "14.0",
+		"diskImageUrl": "https://github.com/SzymonNastaly/schublade/releases/download/mac-1.2/Schublade-1.2.dmg",
+		"length": 8571185,
+		"edSignature": "VAgtDAfGNAjx3NR9Xm4uU8xfCVNHjPRnBs91Eiw0sx4CD0MSC6oIN2jdSagX6rI8QNDMsEyERFk8QROtggwbDw=="
+	},
+	{
 		"version": "1.1",
 		"build": "2",
 		"published": "2026-11-29T17:49:00.861Z",
