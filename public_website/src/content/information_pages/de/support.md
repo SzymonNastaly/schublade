@@ -31,11 +31,11 @@ Das Archiv stellt eine Art von Token aus, das App-Token. Die App sendet damit Do
 
 ## Welche Dateien kann ich senden?
 
-PDF, JPEG, PNG und WebP, bis 25 MB pro Datei. Ein HEIC-Foto wandelt die App vor dem Senden in ein JPEG um. Über das Teilen-Menü schickst du Dateien aus jeder App an Schublade, oder du wählst sie in Fotos oder Dateien aus.
+Schick PDFs bis 25 MB pro Datei aus Dateien oder über das Teilen-Menü von Mail, Safari und anderen Apps. Ab Version 1.1 erstellst du mit **More** und **Scan from Photos** ein PDF aus bis zu 20 Fotos. Prüfe jede Seite und tippe auf **Save PDF**. Die Originalfotos bleiben auf deinem iPhone.
 
 ## Warum erscheint ein neues Dokument nicht sofort?
 
-Dein Archiv liest jedes Dokument, bevor es es ablegt. Bei einem PDF mit Textebene dauert das Sekunden, bei einem Foto länger. Die Suche findet das Dokument etwa ein bis zwei Minuten später, sobald das Archiv es indexiert hat. Kann das Archiv eine Datei nicht lesen, erscheint das Dokument im Browser unter **Failed documents**. Dort kannst du es erneut versuchen oder löschen.
+Dein Archiv liest jedes Dokument, bevor es es ablegt. Bei einem PDF mit Textebene dauert das Sekunden, bei einem Scan länger. Die Suche findet das Dokument etwa ein bis zwei Minuten später, sobald das Archiv es indexiert hat. Kann das Archiv eine Datei nicht lesen, erscheint das Dokument im Browser unter **Failed documents**. Dort kannst du es erneut versuchen oder löschen.
 
 ## Wie lösche ich meine Daten?
 

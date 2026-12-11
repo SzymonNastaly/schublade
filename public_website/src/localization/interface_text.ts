@@ -108,7 +108,7 @@ const english: InterfaceText = {
 			"Schublade reads, names, and files your letters, invoices, and receipts on your own Cloudflare account. Scan, upload, or forward mail, then search everything.",
 		headline: "Your paperwork, read, filed, and easy to find.",
 		subheadline:
-			"Schublade is open-source software that you run on your own Cloudflare account. Send it a letter, an invoice, or a photo of a receipt. It names and files the document, and you find it again with a search.",
+			"Schublade is open-source software that you run on your own Cloudflare account. Send it a letter, an invoice, or a scanned receipt. It names and files the document, and you find it again with a search.",
 		deployAction: "Deploy it",
 		platformsAction: "Web, iPhone, and Mac",
 		platformsHeading: "One archive, three ways to use it",
@@ -150,7 +150,7 @@ const english: InterfaceText = {
 			},
 		],
 		ownershipCosts:
-			"You need a Cloudflare account on the Workers Paid plan. Classifying a document costs about 0.0023 USD, and reading a scanned page or a photo about 0.0008 USD. A PDF with a readable text layer skips text recognition.",
+			"You need a Cloudflare account on the Workers Paid plan. Classifying a document costs about 0.0023 USD, and reading a scanned page about 0.0008 USD. A PDF with a readable text layer skips text recognition.",
 		sourceAction: "Source code on GitHub",
 		licenseAction: "AGPL-3.0 license",
 	},
@@ -169,8 +169,8 @@ const english: InterfaceText = {
 				arrival: {
 					heading: "Four ways in",
 					paragraphs: [
-						"Upload in the browser: up to 20 files at once, 25 MB each and 50 MB in total. Schublade accepts PDF, JPEG, PNG, and WebP. On a phone, add Schublade to your home screen and use the camera.",
-						"Forward mail from an allowed address to the address you set up. Schublade archives the attachments and prints a message without one to a PDF.",
+						"Upload up to 20 PDFs at once in the browser, 25 MB each and 50 MB in total. You can also scan paper into a PDF on your phone.",
+						"Forward mail from an allowed address to the address you set up. Schublade archives PDF attachments and prints a message without one to a PDF.",
 						"Issue a token in Settings, and a scanner or a script sends files to your archive with it. The routes are described in the repository.",
 						"A collector watches your folders, asks the archive which files it lacks, and sends only those.",
 					],
@@ -179,7 +179,7 @@ const english: InterfaceText = {
 					heading: "It reads every page",
 					paragraphs: [
 						"Schublade gives each document a title, a date, a sender, a category, and a person, and it extracts fields such as amounts and IBANs.",
-						"A PDF with a readable text layer is read from that layer. Scans and photos are read by a vision model on Workers AI. A page that comes out sideways is read in all four rotations, and Schublade keeps the best reading.",
+						"A PDF with a readable text layer is read from that layer. Scans are read by a vision model on Workers AI. A page that comes out sideways is read in all four rotations, and Schublade keeps the best reading.",
 					],
 				},
 				search: {
@@ -240,7 +240,7 @@ const english: InterfaceText = {
 				share: {
 					heading: "Send from any app",
 					paragraphs: [
-						"Schublade sits in the share sheet of Mail, Files, Safari, Photos, and every app that shares files. You can also import from Photos and Files.",
+						"Share a PDF from Mail, Files, or Safari. Starting in version 1.1, choose Scan from Photos in the More menu to straighten and crop a photo before saving it as a PDF.",
 						"A scan taken without a network reaches the archive later, without you opening the app again.",
 					],
 				},
@@ -288,7 +288,8 @@ const english: InterfaceText = {
 					heading: "It collects your folders",
 					paragraphs: [
 						"Choose folders such as Downloads or the one your scanner writes to. Schublade watches them, asks the archive which files it lacks, and sends only those.",
-						"When a folder already holds files, Schublade asks before it sends them. After that, every new PDF, JPEG, PNG, or WebP file in the folder is sent on its own.",
+						"Schublade asks before sending the PDFs already in a folder. From then on it collects new PDFs automatically.",
+						"Drag a message from Mail into Schublade or choose a saved .eml file. Review the PDFs on your Mac and send only the ones you want. The email stays on your Mac.",
 					],
 				},
 				menuBar: {
@@ -394,7 +395,7 @@ const german: InterfaceText = {
 			"Schublade liest, benennt und sortiert Briefe, Rechnungen und Belege auf deinem eigenen Cloudflare-Konto. Scannen, hochladen oder mailen, dann alles finden.",
 		headline: "Dein Papierkram, gelesen, abgelegt und schnell gefunden.",
 		subheadline:
-			"Schublade ist Open-Source-Software, die du auf deinem eigenen Cloudflare-Konto betreibst. Schick Schublade einen Brief, eine Rechnung oder ein Foto vom Kassenbon. Schublade benennt und ordnet das Dokument ein, und du findest es mit einer Suche wieder.",
+			"Schublade ist Open-Source-Software, die du auf deinem eigenen Cloudflare-Konto betreibst. Schick Schublade einen Brief, eine Rechnung oder einen gescannten Kassenbon. Schublade benennt und ordnet das Dokument ein, und du findest es mit einer Suche wieder.",
 		deployAction: "Selbst einrichten",
 		platformsAction: "Web, iPhone und Mac",
 		platformsHeading: "Ein Archiv, drei Wege dorthin",
@@ -440,7 +441,7 @@ const german: InterfaceText = {
 			},
 		],
 		ownershipCosts:
-			"Du brauchst ein Cloudflare-Konto mit dem Workers-Paid-Tarif. Das Einordnen eines Dokuments kostet etwa 0,0023 USD, das Lesen einer gescannten Seite oder eines Fotos etwa 0,0008 USD. Ein PDF mit lesbarer Textebene braucht keine Texterkennung.",
+			"Du brauchst ein Cloudflare-Konto mit dem Workers-Paid-Tarif. Das Einordnen eines Dokuments kostet etwa 0,0023 USD, das Lesen einer gescannten Seite etwa 0,0008 USD. Ein PDF mit lesbarer Textebene braucht keine Texterkennung.",
 		sourceAction: "Quellcode auf GitHub",
 		licenseAction: "Lizenz AGPL-3.0",
 	},
@@ -460,8 +461,8 @@ const german: InterfaceText = {
 				arrival: {
 					heading: "Vier Wege ins Archiv",
 					paragraphs: [
-						"Im Browser hochladen: bis zu 20 Dateien auf einmal, je 25 MB und zusammen 50 MB. Schublade nimmt PDF, JPEG, PNG und WebP. Auf dem Handy legst du Schublade auf den Home-Bildschirm und nutzt die Kamera.",
-						"Leite Post von einer erlaubten Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert die Anhänge und druckt eine Nachricht ohne Anhang als PDF.",
+						"Lade im Browser bis zu 20 PDFs auf einmal hoch, je 25 MB und zusammen 50 MB. Papier kannst du auf dem Handy als PDF scannen.",
+						"Leite Post von einer erlaubten Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert PDF-Anhänge und druckt eine Nachricht ohne Anhang als PDF.",
 						"Erstell in den Einstellungen ein Token, mit dem ein Scanner oder ein Skript Dateien an dein Archiv schickt. Die Schnittstelle ist im Repository beschrieben.",
 						"Ein Sammler beobachtet deine Ordner, fragt das Archiv, welche Dateien ihm fehlen, und schickt nur diese.",
 					],
@@ -470,7 +471,7 @@ const german: InterfaceText = {
 					heading: "Schublade liest jede Seite",
 					paragraphs: [
 						"Jedes Dokument bekommt Titel, Datum, Absender, Kategorie und Person, dazu Felder wie Beträge und IBANs.",
-						"Ein PDF mit lesbarer Textebene wird aus dieser Ebene gelesen. Scans und Fotos liest ein Bildmodell auf Workers AI. Liegt eine Seite quer, liest Schublade sie in allen vier Drehungen und behält die beste Lesung.",
+						"Ein PDF mit lesbarer Textebene wird aus dieser Ebene gelesen. Scans liest ein Bildmodell auf Workers AI. Liegt eine Seite quer, liest Schublade sie in allen vier Drehungen und behält die beste Lesung.",
 					],
 				},
 				search: {
@@ -531,7 +532,7 @@ const german: InterfaceText = {
 				share: {
 					heading: "Aus jeder App senden",
 					paragraphs: [
-						"Schublade steht im Teilen-Menü von Mail, Dateien, Safari, Fotos und jeder App, die Dateien teilt. Du kannst auch aus Fotos und Dateien importieren.",
+						"Teile ein PDF aus Mail, Dateien oder Safari. Ab Version 1.1 kannst du mit „Scan from Photos“ im Menü „More“ ein Foto begradigen, zuschneiden und als PDF speichern.",
 						"Ein Scan ohne Netz erreicht das Archiv später, ohne dass du die App noch einmal öffnen musst.",
 					],
 				},
@@ -580,7 +581,8 @@ const german: InterfaceText = {
 					heading: "Schublade sammelt deine Ordner ein",
 					paragraphs: [
 						"Wähle Ordner wie Downloads oder den, in den dein Scanner schreibt. Schublade beobachtet sie, fragt das Archiv, welche Dateien ihm fehlen, und schickt nur diese.",
-						"Liegen in einem Ordner schon Dateien, fragt Schublade, bevor es sie schickt. Danach geht jede neue PDF-, JPEG-, PNG- oder WebP-Datei im Ordner von allein ins Archiv.",
+						"Schublade fragt, bevor es die vorhandenen PDFs schickt. Danach sammelt es neue PDFs automatisch ein.",
+						"Zieh eine Nachricht aus Mail in Schublade oder wähle eine gespeicherte .eml-Datei aus. Du entscheidest, welche PDFs ins Archiv kommen. Die Nachricht bleibt auf dem Mac.",
 					],
 				},
 				menuBar: {

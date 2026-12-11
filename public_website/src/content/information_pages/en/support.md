@@ -31,11 +31,11 @@ The archive issues one kind of token, the app token. The app sends documents wit
 
 ## Which files can I send?
 
-PDF, JPEG, PNG, and WebP, up to 25 MB per file. The app turns a HEIC photo into a JPEG before it sends it. You can share files to Schublade from any app through the share sheet, or pick them from Photos or Files.
+Send PDFs up to 25 MB each from Files or the share sheet in Mail, Safari, and other apps. Starting in version 1.1, tap **More** and choose **Scan from Photos** to make a PDF from up to 20 photos. Check each page and tap **Save PDF**. The original photos stay on your phone.
 
 ## Why does a new document take a moment to appear?
 
-Your archive reads each document before it files it. That takes seconds for a PDF with a text layer and longer for a photo. Search finds the document about one to two minutes later, once the archive has indexed it. If the archive cannot read a file, the document appears under **Failed documents** in the browser, where you can retry or delete it.
+Your archive reads each document before it files it. That takes seconds for a PDF with a text layer and longer for a scan. Search finds the document about one to two minutes later, once the archive has indexed it. If the archive cannot read a file, the document appears under **Failed documents** in the browser, where you can retry or delete it.
 
 ## How do I delete my data?
 
