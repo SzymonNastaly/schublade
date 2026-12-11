@@ -15,6 +15,8 @@ extension MainWindowController: NSMenuItemValidation {
 
 	func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
 		switch menuItem.action {
+		case #selector(importDocuments(_:)):
+			importDestination != nil
 		case #selector(findNextMatch(_:)), #selector(findPreviousMatch(_:)):
 			workspaceController?.readerHasMatches ?? false
 		case #selector(goBackAction(_:)):

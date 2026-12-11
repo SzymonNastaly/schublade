@@ -4,8 +4,10 @@ import AppKit
 final class WindowContainerViewController: NSViewController {
 	private var currentChild: NSViewController?
 
+	let dropView = DocumentDropView(frame: NSRect(x: 0, y: 0, width: 1340, height: 820))
+
 	override func loadView() {
-		view = NSView(frame: NSRect(x: 0, y: 0, width: 1340, height: 820))
+		view = dropView
 	}
 
 	func display(_ child: NSViewController) {

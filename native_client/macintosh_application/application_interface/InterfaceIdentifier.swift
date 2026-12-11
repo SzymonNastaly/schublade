@@ -2,6 +2,8 @@ import AppKit
 
 /// Stable accessibility and item identifiers shared between view controllers, renderer, and tests.
 public enum InterfaceIdentifier {
+	public static let importSubmit = "schublade.import.submit"
+	public static let importClose = "schublade.import.close"
 	public static let mainWindow = NSUserInterfaceItemIdentifier("schublade.mainWindow")
 	public static let connectionAddressField = "schublade.connection.addressField"
 	public static let connectionTokenField = "schublade.connection.tokenField"

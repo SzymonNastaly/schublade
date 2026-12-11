@@ -93,6 +93,14 @@ public enum MainMenuBuilder {
 		let menu = NSMenu(title: "File")
 		menu.items = [
 			item(
+				"Import Documents…",
+				#selector(MainWindowController.importDocuments(_:)),
+				key: "I",
+				modifiers: [.command, .shift],
+				symbol: "square.and.arrow.down"
+			),
+			.separator(),
+			item(
 				"Add Folder…",
 				#selector(Workspace.enrollFolderAction(_:)),
 				key: "O",

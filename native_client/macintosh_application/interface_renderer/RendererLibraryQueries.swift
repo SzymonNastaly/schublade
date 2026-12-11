@@ -93,6 +93,10 @@ final class RendererLibraryQueries: LibraryQueries {
 		return text
 	}
 
+	func importDocument(_: ImportDocument, origin _: String) async -> DocumentSubmissionAnswer {
+		.archiveUnavailable
+	}
+
 	func deleteDocument(_: DocumentIdentifier) async throws(DeletionRefusal) {}
 
 	func synchronize() {}

@@ -15,7 +15,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 	private static let windowAutosaveName = "org.schublade.mainWindow"
 
 	private let applicationCommands: any ApplicationCommands
-	private let libraryQueries: any LibraryQueries
+	let libraryQueries: any LibraryQueries
 	private let collectorCommands: any CollectorCommands
 	private let persistsWindowState: Bool
 	let preferences: ApplicationPreferences
@@ -76,6 +76,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
 		super.init(window: mainWindow)
 		mainWindow.delegate = self
+		containerController.dropView.acceptsFiles = { [weak self] in self?.importDestination != nil }
+		containerController.dropView.receive = { [weak self] selection in self?.showImport(selection) }
 		navigation.inspectorVisible = preferences.inspectorVisible
 		restoredPlace = preferences.libraryPlace
 		restoredPlace?.restore(into: &navigation)
@@ -249,6 +251,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 private extension MainWindowController {
 	func configureToolbar() {
 		toolbarController = WorkspaceToolbarController(
+			onImport: { [weak self] in self?.importDocuments(nil) },
 			onNavigateBack: { [weak self] in self?.navigateBack() },
 			onSelectOrder: { [weak self] order in self?.setBrowseOrder(order) },
 			onSelectFilter: { [weak self] filter in self?.updateNavigation { $0.filter = filter } },
@@ -309,6 +312,7 @@ private extension MainWindowController {
 		toolbarController?.apply(
 			workspace: workspace,
 			navigation: navigation,
+			allowsImport: importDestination != nil,
 			hasSelectedDocument: navigation.selectedDocument != nil
 		)
 		workspaceController.render(workspace: workspace, statuses: statuses, navigation: navigation)

@@ -10,6 +10,7 @@ import LibraryPresentation
 /// what still applies.
 final class WorkspaceToolbarController: NSObject {
 	private static let backIdentifier = NSToolbarItem.Identifier("schublade.back")
+	private static let importIdentifier = NSToolbarItem.Identifier("schublade.importDocuments")
 	private static let sortIdentifier = NSToolbarItem.Identifier("schublade.sort")
 	private static let filterIdentifier = NSToolbarItem.Identifier("schublade.filter")
 	private static let listSeparatorIdentifier = NSToolbarItem.Identifier("schublade.listSeparator")
@@ -39,6 +40,7 @@ final class WorkspaceToolbarController: NSObject {
 		(backIdentifier, .whileBackLeads),
 		(.sidebarTrackingSeparator, .always),
 		(.flexibleSpace, .whileDocumentsShow),
+		(importIdentifier, .always),
 		(sortIdentifier, .whileDocumentsShow),
 		(filterIdentifier, .whileDocumentsShow),
 		(listSeparatorIdentifier, .whileDocumentsShow),
@@ -53,6 +55,7 @@ final class WorkspaceToolbarController: NSObject {
 
 	let toolbar = NSToolbar(identifier: NSToolbar.Identifier("org.schublade.libraryToolbar"))
 	private let backItem = NSToolbarItem(itemIdentifier: backIdentifier)
+	private let importItem = NSToolbarItem(itemIdentifier: importIdentifier)
 	private let sortItem = NSMenuToolbarItem(itemIdentifier: sortIdentifier)
 	private let filterItem = NSMenuToolbarItem(itemIdentifier: filterIdentifier)
 	private let searchItem = NSSearchToolbarItem(itemIdentifier: searchIdentifier)
@@ -73,6 +76,7 @@ final class WorkspaceToolbarController: NSObject {
 	private var shownPlaces: [Int]
 	private weak var trackedSplitView: NSSplitView?
 
+	private let onImport: () -> Void
 	private let onNavigateBack: () -> Void
 	private let onSelectOrder: (ListingOrder) -> Void
 	private let onSelectFilter: (ListingFilter) -> Void
@@ -82,6 +86,7 @@ final class WorkspaceToolbarController: NSObject {
 	private let shareableItems: () -> [Any]
 
 	init(
+		onImport: @escaping () -> Void,
 		onNavigateBack: @escaping () -> Void,
 		onSelectOrder: @escaping (ListingOrder) -> Void,
 		onSelectFilter: @escaping (ListingFilter) -> Void,
@@ -90,6 +95,7 @@ final class WorkspaceToolbarController: NSObject {
 		onMoveFocusToList: @escaping (_ selectsFirstDocument: Bool) -> Void,
 		shareableItems: @escaping () -> [Any]
 	) {
+		self.onImport = onImport
 		self.onNavigateBack = onNavigateBack
 		self.onSelectOrder = onSelectOrder
 		self.onSelectFilter = onSelectFilter
@@ -130,12 +136,14 @@ final class WorkspaceToolbarController: NSObject {
 	func apply(
 		workspace: LibraryWorkspacePresentation,
 		navigation: LibraryNavigationState,
+		allowsImport: Bool,
 		hasSelectedDocument: Bool
 	) {
 		arrangeItems(Self.places(
 			showsBackButton: workspace.showsBackButton,
 			showsDocuments: workspace.detailMode == .documents
 		))
+		importItem.isEnabled = allowsImport
 		sortItem.isEnabled = workspace.allowsSortSelection
 		for item in sortMenu.items {
 			if let order = SortOrderMenu.order(forTag: item.tag) {
@@ -183,6 +191,15 @@ final class WorkspaceToolbarController: NSObject {
 		backItem.target = self
 		backItem.action = #selector(backPressed)
 
+		importItem.label = "Import Documents"
+		importItem.toolTip = "Import PDFs or Mail Attachments"
+		importItem.image = NSImage(
+			systemSymbolName: "square.and.arrow.down",
+			accessibilityDescription: "Import Documents"
+		)
+		importItem.target = self
+		importItem.action = #selector(importPressed)
+		importItem.autovalidates = false
 		configureSortMenu()
 		filterItem.label = "Filter"
 		filterItem.toolTip = "Filter Documents"
@@ -249,6 +266,12 @@ final class WorkspaceToolbarController: NSObject {
 			}
 		}
 	}
+}
+
+extension WorkspaceToolbarController {
+	@objc private func importPressed() {
+		onImport()
+	}
 
 	@objc private func backPressed() {
 		onNavigateBack()
@@ -298,6 +321,8 @@ extension WorkspaceToolbarController: NSToolbarDelegate, NSSearchFieldDelegate {
 		switch itemIdentifier {
 		case Self.backIdentifier:
 			backItem
+		case Self.importIdentifier:
+			importItem
 		case Self.sortIdentifier:
 			sortItem
 		case Self.filterIdentifier:

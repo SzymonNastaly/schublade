@@ -93,6 +93,17 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 
+	func importDocument(_ document: ImportDocument, origin: String) async -> DocumentSubmissionAnswer {
+		guard let core else {
+			return .archiveUnavailable
+		}
+		return await core.importDocument(
+			archiveOrigin: origin,
+			original: document.original,
+			reader: CollectedDocumentReader()
+		)
+	}
+
 	func synchronize() {
 		library?.synchronize()
 	}

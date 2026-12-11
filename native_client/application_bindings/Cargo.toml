@@ -19,6 +19,7 @@ archive_replica = { path = "../archive_replica" }
 blocking = "=1.7.0"
 collection_core = { path = "../collection_core" }
 event-listener = "=5.4.2"
+mail-parser = "=0.11.9"
 # Proc macros in library mode. `application_bindings_generator` pins the same version.
 uniffi = "=0.32.2"
 

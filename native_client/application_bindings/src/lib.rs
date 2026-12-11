@@ -13,6 +13,7 @@ uniffi::setup_scaffolding!();
 
 #[cfg(test)]
 mod application_fixture;
+mod document_import;
 mod document_reading;
 mod published_library;
 mod published_status;
@@ -33,6 +34,7 @@ use archive_replica::{Attendance, Replica, ReplicaEvent, ReplicaSettings, WakeRe
 use collection_core::state_store::StoreOpenFailure;
 use collection_core::{CollectorEvent, CollectorSettings, EmptyDocumentReader, StartFailure};
 
+pub use document_import::{ImportDocument, read_import_documents};
 pub use document_reading::{DocumentMediaType, DocumentReader, DocumentReading};
 
 pub use published_library::{

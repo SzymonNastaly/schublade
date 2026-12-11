@@ -42,6 +42,7 @@ final class ApplicationEndToEndTests: XCTestCase, InterfaceProbing {
 		)
 		verifyWindowReopen(window: window, tableView: tableView, controller: controller)
 		try await verifyToolbarFollowsANewSplitView(in: window, controller: controller)
+		try await verifyMailImport(in: window, controller: controller, server: server, token: validToken)
 	}
 }
 

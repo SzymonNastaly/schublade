@@ -14,5 +14,6 @@ public protocol LibraryQueries {
 	func extractedText(_ document: DocumentIdentifier) async throws(RepresentationRefusal) -> String
 	/// Deletes a document from the archive; one the archive no longer holds counts as deleted.
 	func deleteDocument(_ document: DocumentIdentifier) async throws(DeletionRefusal)
+	func importDocument(_ document: ImportDocument, origin: String) async -> DocumentSubmissionAnswer
 	func synchronize()
 }
