@@ -61,7 +61,7 @@ final class ShareViewController: UIViewController {
 	/// which a bar of the view's own lacked: on the iPhone its buttons touched the sheet's top edge.
 	private let page = UIViewController()
 	private lazy var sheet = ShareSheetView(
-		tiles: files.map { ShareTile(name: nil, isPicture: !$0.type.conforms(to: .pdf)) }
+		tiles: files.map { _ in ShareTile(name: nil) }
 	)
 	private let unavailableView = UIContentUnavailableView(configuration: .empty())
 
@@ -357,7 +357,7 @@ private extension ShareViewController {
 		var sentences: [String] = []
 		if !leftOutNames.isEmpty {
 			let joined = ListFormatter.localizedString(byJoining: leftOutNames.map { $0 ?? "an unnamed file" })
-			sentences.append("Schublade sends only PDFs and pictures, so it leaves out \(joined).")
+			sentences.append("Schublade sends only PDFs, so it leaves out \(joined).")
 		}
 		if overLimit > 0 {
 			sentences.append("The archive takes \(ShareIntake.fileLimit) files at a time, so \(overLimit) stay here.")

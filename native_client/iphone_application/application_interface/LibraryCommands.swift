@@ -89,16 +89,13 @@ final class LibraryCommands: NSObject {
 
 	private func importActions() -> [UIMenuElement] {
 		[
-			UIAction(title: "Choose Photos", image: UIImage(systemName: "photo.on.rectangle")) { [weak self] _ in
-				self?.capture.choosePhotos()
-			},
-			UIAction(title: "Choose Files", image: UIImage(systemName: "folder")) { [weak self] _ in
+			UIAction(title: "Import PDFs from Files", image: UIImage(systemName: "folder")) { [weak self] _ in
 				self?.capture.chooseFiles()
 			},
 		]
 	}
 
-	/// Photos and Files while the token may send, then Settings, which says why a token cannot.
+	/// Import from Files while the token may send, then Settings, which says why a token cannot.
 	private func moreElements(sendingPermitted: Bool) -> [UIMenuElement] {
 		let settings = UIAction(title: "Settings", image: UIImage(systemName: "gearshape")) { [weak self] _ in
 			self?.screen?.openSettings(replacingToken: false)

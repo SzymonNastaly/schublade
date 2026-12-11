@@ -213,14 +213,13 @@ targets:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
-            # A share item of at most 20 files, ShareIntake.fileLimit, with a PDF or a picture among
+            # A share item of at most 20 files, ShareIntake.fileLimit, with a PDF among
             # them. The share sheet never offers an extension whose rule holds BETWEEN, although
             # NSPredicate evaluates it.
             NSExtensionActivationRule: >-
               SUBQUERY(extensionItems, $extensionItem, $extensionItem.attachments.@count <= 20
               AND SUBQUERY($extensionItem.attachments, $attachment,
-              ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf"
-              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image").@count >= 1).@count >= 1
+              ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf").@count >= 1).@count >= 1
     settings:
       base:
         PRODUCT_NAME: ShareExtension

@@ -5,8 +5,8 @@ import LibraryPresentation
 /// upload, and that the choices become the rules every later file follows. What uploads is
 /// `FolderRulesWording`'s, because it moves with the choices.
 public struct BacklogConfirmationWording: Equatable, Sendable {
-	/// The four kinds the archive accepts, as the confirmation names them.
-	private static let acceptedKinds = "PDF, JPEG, PNG, or WebP file"
+	/// The file type the archive accepts, as the confirmation names them.
+	private static let acceptedKinds = "PDF"
 
 	public let heading: String
 	public let existingFilesHeading: String

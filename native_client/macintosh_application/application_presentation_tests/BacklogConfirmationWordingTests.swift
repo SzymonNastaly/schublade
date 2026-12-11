@@ -37,13 +37,13 @@ struct BacklogConfirmationWordingTests {
 		#expect(wording.existingFiles == ["310 files are already in Schublade and stay as they are."])
 		#expect(wording.skippedSummary == "49 items are skipped:")
 		#expect(wording.skippedGroups == [
-			SkippedGroup(reason: "Not a PDF, JPEG, PNG, or WebP file", count: "31 files"),
+			SkippedGroup(reason: "Not a PDF", count: "31 files"),
 			SkippedGroup(reason: "Hidden files and folders", count: "12 items"),
 			SkippedGroup(reason: "Empty", count: "4 files"),
 			SkippedGroup(reason: "Unfinished downloads", count: "2 items"),
 		])
 		#expect(wording.rulesHeading == "What uploads")
-		#expect(wording.rulesNote == "From now on, every new PDF, JPEG, PNG, or WebP file in Downloads that these "
+		#expect(wording.rulesNote == "From now on, every new PDF in Downloads that these "
 			+ "choices let through uploads to Schublade automatically. You can change them on this page later.")
 		#expect(wording.removeLabel == "Remove Folder")
 		#expect(wording.examinationNote == nil)

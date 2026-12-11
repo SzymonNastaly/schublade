@@ -6,7 +6,7 @@ use archive_access::{
 };
 use archive_replica::ArchiveReader;
 use collection_core::ArchiveClient;
-use collection_core::candidate_classification::identify_content_kind;
+use collection_core::candidate_classification::is_portable_document;
 use collection_core::content_synchronization::LookupAnswer;
 use collection_core::domain_types::DocumentStatus;
 use scripted_archive::{ReceivedRepresentations, ScriptedArchive};
@@ -138,8 +138,8 @@ pub fn receive_document(
     if !thumbnail.is_empty() && !thumbnail.starts_with(&[0xff, 0xd8, 0xff]) {
         return Answer::problem(415, "The thumbnail must be a JPEG");
     }
-    if identify_content_kind(original).is_none() {
-        return Answer::problem(415, "Only PDF, JPEG, PNG, and WebP files can be archived.");
+    if !is_portable_document(original) {
+        return Answer::problem(415, "Only PDF files can be archived.");
     }
     if ContentDigest::from_bytes(Sha256::digest(original).into()) != digest {
         return Answer::problem(422, "The original does not have the SHA-256 in the path");

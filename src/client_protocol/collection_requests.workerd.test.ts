@@ -184,7 +184,7 @@ test("PUT /api/v1/collected_documents/{sha256} refuses a digest mismatch, an una
 	const unaccepted = await collect(
 		"PUT",
 		"/api/v1/collected_documents/185f8db32271fe25f561a6fc938b2e264306ec304eda518007d1764826381969",
-		new TextEncoder().encode("Hello"),
+		new Uint8Array([0xff, 0xd8, 0xff, 0xe0]),
 	)
 	const oversized = await collect("PUT", `/api/v1/collected_documents/${UNKNOWN_SHA256}`, oversizedPdf)
 
@@ -214,7 +214,7 @@ test("PUT /api/v1/collected_documents/{sha256} refuses a digest mismatch, an una
 				type: "about:blank",
 				title: "Unsupported Media Type",
 				status: 415,
-				detail: "Only PDF, JPEG, PNG, and WebP files can be archived.",
+				detail: "Only PDF files can be archived.",
 			},
 		},
 		oversized: {

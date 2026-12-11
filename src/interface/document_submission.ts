@@ -1,7 +1,6 @@
 import { readPageTexts, submitDocument } from "./document_reading"
 import { preparePdfOpener } from "./pdf_opening"
 import type { DerivedRepresentations } from "./document_reading"
-import type { SourceFile } from "../ingestion/source_file"
 import type { UploadOutcome } from "../ingestion/document_upload"
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs"
 
@@ -27,34 +26,8 @@ async function drawFirstPage(pdf: PDFDocumentProxy): Promise<Blob | undefined> {
 	return encodeThumbnail(canvas)
 }
 
-/** The picture upright, as its orientation tag says, on white, and never enlarged. */
-async function drawPicture(picture: Blob): Promise<Blob | undefined> {
-	const bitmap = await createImageBitmap(picture)
-	const scale = Math.min(1, THUMBNAIL_LONGER_SIDE / Math.max(bitmap.width, bitmap.height))
-	const canvas = document.createElement("canvas")
-	canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-	canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-	const context = canvas.getContext("2d")
-	if (context === null) return undefined
-	context.fillStyle = "white"
-	context.fillRect(0, 0, canvas.width, canvas.height)
-	context.imageSmoothingQuality = "high"
-	context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-	bitmap.close()
-	return encodeThumbnail(canvas)
-}
-
-/**
- * PDF.js reads the text and draws the first page in its own workers, so a long PDF leaves the
- * page responsive. A picture has no text in the browser, and the archive reads it itself.
- */
-async function readBrowserRepresentations(
-	content: Uint8Array<ArrayBuffer>,
-	sourceFile: SourceFile,
-): Promise<DerivedRepresentations> {
-	if (sourceFile.kind === "image") {
-		return { pageTexts: [], thumbnail: await drawPicture(new Blob([content], { type: sourceFile.mediaType })) }
-	}
+/** PDF.js reads the text and draws the first page in its own workers. */
+async function readBrowserRepresentations(content: Uint8Array<ArrayBuffer>): Promise<DerivedRepresentations> {
 	const openPdf = await preparePdfOpener()
 	// PDF.js takes over the buffer it opens, and the digest was computed before.
 	const loadingTask = openPdf(content)

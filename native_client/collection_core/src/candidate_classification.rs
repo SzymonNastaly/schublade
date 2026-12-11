@@ -23,6 +23,7 @@ pub enum DisregardReason {
     AppleDoubleCompanion,
     /// `.crdownload`, `.part`, and a `.download` package.
     IncompleteDownload,
+    ImageFile,
     PackageDirectory,
     SymbolicLink,
     SpecialFile,
@@ -64,6 +65,13 @@ pub fn classify_entry_name(name: &EntryName, kind: EntryKind) -> NameDisposition
         _ if text.starts_with('.') => Some(DisregardReason::HiddenEntry),
         EntryKind::RegularFile if has_extension(INCOMPLETE_DOWNLOAD_FILE_EXTENSIONS) => {
             Some(DisregardReason::IncompleteDownload)
+        }
+        EntryKind::RegularFile
+            if has_extension(&[
+                "jpg", "jpeg", "jpe", "jfif", "png", "webp", "heic", "heif", "gif", "tiff", "tif", "bmp", "avif", "svg",
+            ]) =>
+        {
+            Some(DisregardReason::ImageFile)
         }
         EntryKind::Directory if has_extension(&["download"]) => Some(DisregardReason::IncompleteDownload),
         EntryKind::Directory if has_extension(PACKAGE_EXTENSIONS) => Some(DisregardReason::PackageDirectory),
@@ -109,7 +117,7 @@ pub fn classify_signature(signature: FileSignature) -> Result<ReadableSignature,
     }
 }
 
-/// The kinds the archive accepts, identified by leading bytes exactly as `identifySourceFile` in
+/// Original kinds present in an archive, including legacy pictures, identified by leading bytes exactly as `identifySourceFile` in
 /// `src/ingestion/source_file.ts`. A test compares the two tables.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContentKind {
@@ -177,6 +185,11 @@ pub const LEADING_BYTE_SIGNATURES: &[(ContentKind, &[LeadingByteSignature])] = &
 /// The digest lane reads this many bytes before it decides whether to read the rest.
 pub const LEADING_BYTES_LENGTH: usize = 12;
 
+/// Only PDFs may be collected or submitted, regardless of the name on the file.
+pub fn is_portable_document(bytes: &[u8]) -> bool {
+    identify_content_kind(bytes) == Some(ContentKind::PortableDocument)
+}
+
 pub fn identify_content_kind(leading_bytes: &[u8]) -> Option<ContentKind> {
     LEADING_BYTE_SIGNATURES
         .iter()
@@ -205,6 +218,12 @@ mod tests {
         let cases = [
             ("Invoice.pdf", Kind::RegularFile, Admitted),
             ("Scans", Kind::Directory, Admitted),
+            (
+                "Screenshot.PNG",
+                Kind::RegularFile,
+                Disregarded(DisregardReason::ImageFile),
+            ),
+            ("Archive.jpg", Kind::Directory, Admitted),
             (
                 "invoice.PDF.crdownload",
                 Kind::RegularFile,
@@ -277,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn leading_bytes_identify_each_accepted_kind_and_nothing_else() {
+    fn leading_bytes_identify_each_stored_kind_and_nothing_else() {
         let cases: [(&[u8], Option<ContentKind>); 7] = [
             (b"%PDF-1.7 rest", Some(ContentKind::PortableDocument)),
             (&[0xff, 0xd8, 0xff, 0xe0], Some(ContentKind::JointPhotographicImage)),

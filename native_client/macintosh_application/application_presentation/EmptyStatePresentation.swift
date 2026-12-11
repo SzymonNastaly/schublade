@@ -60,13 +60,13 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 			noDocumentsYet("Documents from your iPhone and the browser appear here.", action: nil)
 		case .idle(hasFolders: false):
 			noDocumentsYet(
-				"Add a folder, and Schublade archives the PDFs and pictures in it. "
+				"Add a folder, and Schublade archives the PDFs in it. "
 					+ "Documents from your iPhone and the browser appear here too.",
 				action: .addFolder
 			)
 		case .idle(hasFolders: true):
 			noDocumentsYet(
-				"Your folders hold no PDFs or pictures to archive. Add another folder, "
+				"Your folders hold no PDFs to archive. Add another folder, "
 					+ "or send documents from your iPhone or the browser.",
 				action: .addFolder
 			)
@@ -74,7 +74,7 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 			EmptyStatePresentation(
 				picture: .progress,
 				title: "Looking Through \(namedList(folderNames))…",
-				detail: "Schublade is finding the PDFs and pictures to archive. "
+				detail: "Schublade is finding the PDFs to archive. "
 					+ "Nothing uploads before you decide.",
 				action: nil
 			)

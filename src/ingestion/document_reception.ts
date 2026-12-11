@@ -10,7 +10,7 @@ import { MAXIMUM_DOCUMENT_BYTES, archiveContent } from "./document_upload"
 import { parseReceptionHeaders } from "./reception_headers"
 import {
 	UNACCEPTED_FILE_KIND,
-	identifySourceFile,
+	identifyUpload,
 	submittedTextObjectKey,
 	submittedThumbnailObjectKey,
 } from "./source_file"
@@ -34,13 +34,18 @@ export type ReceptionRoute = keyof typeof receptionRules
 /** The path at which a member's browser sends a document, behind Access. */
 export const MEMBER_RECEPTION_PATTERN = /^\/api\/submitted_documents\/([0-9a-f]{64})$/
 
-// identifySourceFile reads at most the first 12 bytes of a file.
+// identifyUpload reads at most the first 12 bytes of a file.
 const SIGNATURE_BYTES = 12
 
 type BodyRefusal = { kind: "refused"; status: 400 | 415; detail: string }
 
 type ReceptionBody =
-	| { kind: "received"; original: ReadableStream<Uint8Array>; sourceFile: SourceFile; derived: DerivedRepresentations }
+	| {
+			kind: "received"
+			original: ReadableStream<Uint8Array>
+			sourceFile: Extract<SourceFile, { kind: "pdf" }>
+			derived: DerivedRepresentations
+	  }
 	| BodyRefusal
 
 type DerivedPrefix = { kind: "read"; text: Uint8Array<ArrayBuffer>; thumbnail: Uint8Array<ArrayBuffer> } | BodyRefusal
@@ -82,7 +87,7 @@ async function readReceptionBody(body: ReadableStream | null, layout: ReceptionL
 	const leading = await readCounted(reader, Math.min(SIGNATURE_BYTES, layout.originalByteCount))
 	reader.releaseLock()
 	if (leading === undefined) return TRUNCATED_BODY
-	const sourceFile = identifySourceFile(leading)
+	const sourceFile = identifyUpload(leading)
 	if (!sourceFile) return { kind: "refused", status: 415, detail: UNACCEPTED_FILE_KIND }
 	const original = new FixedLengthStream(layout.originalByteCount)
 	const writer = original.writable.getWriter()

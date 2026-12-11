@@ -316,10 +316,10 @@ fn the_survey_counts_the_backlog_and_submits_nothing_before_the_decision() {
     );
     let backlog = status.backlog.expect("every folder awaits its decision");
     assert_eq!(backlog.folders, scenario.folders);
-    assert_eq!(backlog.candidate_files, 35);
+    assert_eq!(backlog.candidate_files, 33);
     assert_eq!(backlog.files_already_archived, 3);
-    assert_eq!(backlog.files_new, 32);
-    assert_eq!(backlog.new_contents, 32);
+    assert_eq!(backlog.files_new, 30);
+    assert_eq!(backlog.new_contents, 30);
     assert_eq!(backlog.files_deleted_from_archive, 0);
     assert_eq!(backlog.files_under_examination, 0);
     assert_eq!(backlog.unreadable_files, 0);
@@ -333,7 +333,10 @@ fn the_survey_counts_the_backlog_and_submits_nothing_before_the_decision() {
     );
     assert_eq!(
         backlog.disregarded_files,
-        BTreeMap::from([(DisregardReason::IncompleteDownload, 2)])
+        BTreeMap::from([
+            (DisregardReason::IncompleteDownload, 2),
+            (DisregardReason::ImageFile, 2)
+        ])
     );
     assert_eq!(
         status.attention,
@@ -342,7 +345,7 @@ fn the_survey_counts_the_backlog_and_submits_nothing_before_the_decision() {
         }]
     );
     assert_eq!(status.counts.contents_present, 1);
-    assert_eq!(status.counts.contents_awaiting_submission, 32);
+    assert_eq!(status.counts.contents_awaiting_submission, 30);
     let own_backlogs: Vec<(Vec<FolderIdentifier>, u64, u64)> = status
         .folders
         .iter()
@@ -356,9 +359,9 @@ fn the_survey_counts_the_backlog_and_submits_nothing_before_the_decision() {
         own_backlogs,
         vec![
             (folder(0), 16, 15),
-            (folder(1), 3, 2),
+            (folder(1), 2, 1),
             (folder(2), 10, 10),
-            (folder(3), 6, 5)
+            (folder(3), 5, 4)
         ]
     );
 }
@@ -370,7 +373,7 @@ fn the_decision_submits_each_distinct_content_once_and_never_an_ignored_file() {
     let status = scenario.collect_everything();
 
     scenario.assert_every_candidate_submitted_once();
-    assert_eq!(status.counts.contents_present, 33);
+    assert_eq!(status.counts.contents_present, 31);
     assert_eq!(status.counts.contents_awaiting_submission, 0);
     assert_eq!(status.backlog, None);
     assert!(
@@ -387,7 +390,7 @@ fn the_decision_submits_each_distinct_content_once_and_never_an_ignored_file() {
             CollectorEvent::StatusChanged { .. } => None,
         })
         .collect();
-    assert_eq!(received.len(), 33);
+    assert_eq!(received.len(), 31);
     assert!(received.contains(&"Jahresabrechnung_Strom_2026.pdf".to_owned()));
     assert_eq!(status.recent_receipts.len(), 20);
     assert!(
@@ -472,8 +475,8 @@ fn a_restart_on_the_same_database_submits_nothing_again() {
     let status = scenario.settle(MINUTE);
 
     scenario.assert_every_candidate_submitted_once();
-    assert_eq!(status.counts.contents_present, 33);
-    assert_eq!(status.counts.paths_digested, 35);
+    assert_eq!(status.counts.contents_present, 31);
+    assert_eq!(status.counts.paths_digested, 33);
     assert_eq!(
         scenario.archive.lookups().len(),
         lookups_before,
@@ -493,7 +496,7 @@ fn a_file_added_after_the_decision_is_submitted_without_a_decision() {
 
     assert_eq!(scenario.archive.submission_count(&digest), 1);
     assert_eq!(status.backlog, None);
-    assert_eq!(status.counts.paths_digested, 36);
+    assert_eq!(status.counts.paths_digested, 34);
     scenario.assert_every_candidate_submitted_once();
 }
 
@@ -511,8 +514,8 @@ fn a_rename_submits_nothing() {
     let status = scenario.settle(MINUTE);
 
     scenario.assert_every_candidate_submitted_once();
-    assert_eq!(status.counts.paths_digested, 35);
-    assert_eq!(status.counts.contents_present, 33);
+    assert_eq!(status.counts.paths_digested, 33);
+    assert_eq!(status.counts.contents_present, 31);
 }
 
 #[test]
@@ -532,8 +535,8 @@ fn a_modified_file_submits_its_new_content() {
     assert_eq!(scenario.archive.submission_count(&old), 1);
     assert_eq!(scenario.archive.submission_count(&new), 1);
     assert!(scenario.archive.holds(&new));
-    assert_eq!(status.counts.contents_present, 34, "the old content row stays present");
-    assert_eq!(status.counts.paths_digested, 35);
+    assert_eq!(status.counts.contents_present, 32, "the old content row stays present");
+    assert_eq!(status.counts.paths_digested, 33);
 }
 
 #[test]
@@ -568,9 +571,9 @@ fn a_deleted_content_is_never_submitted_and_a_409_ends_the_matter() {
     assert!(!scenario.archive.holds(&deleted_before));
     assert!(!scenario.archive.holds(&deleted_between));
     assert_eq!(status.counts.contents_deleted, 2);
-    assert_eq!(status.counts.contents_present, 31);
+    assert_eq!(status.counts.contents_present, 29);
     assert_eq!(status.counts.contents_awaiting_submission, 0);
-    assert_eq!(held_count(&scenario), 31);
+    assert_eq!(held_count(&scenario), 29);
 
     scenario.clock.advance(HOUR);
     scenario.settle(MINUTE);
@@ -599,7 +602,7 @@ fn a_503_with_retry_after_defers_the_submissions_until_it_passes() {
         held_count(&scenario) <= 1,
         "nothing more reaches the archive while deferred"
     );
-    assert!(deferred.counts.contents_awaiting_submission >= 32);
+    assert!(deferred.counts.contents_awaiting_submission >= 30);
     assert_eq!(deferred.next_scheduled_at, Some(until));
 
     let resumed = scenario.settle(3 * MINUTE);
@@ -610,7 +613,7 @@ fn a_503_with_retry_after_defers_the_submissions_until_it_passes() {
             archive_origin: "https://archive.example.org".to_owned()
         }
     );
-    assert_eq!(held_count(&scenario), 33);
+    assert_eq!(held_count(&scenario), 31);
     scenario.assert_no_ignored_file_submitted();
 }
 
@@ -664,11 +667,11 @@ fn a_401_suspends_until_a_new_token_resumes() {
             archive_origin: "https://archive.example.org".to_owned()
         }
     );
-    assert_eq!(held_count(&scenario), 33);
+    assert_eq!(held_count(&scenario), 31);
     // The PUT the 401 refused counted no failure, so its content was submitted again under the
     // new token; every other content once.
     let counts = scenario.submission_counts();
-    assert_eq!(counts.values().sum::<usize>(), 34);
+    assert_eq!(counts.values().sum::<usize>(), 32);
     assert_eq!(counts.values().filter(|count| **count == 2).count(), 1);
     scenario.assert_no_ignored_file_submitted();
 }
@@ -677,7 +680,7 @@ fn a_401_suspends_until_a_new_token_resumes() {
 fn a_folder_whose_root_disappears_keeps_its_rows_and_resumes_when_it_returns() {
     let mut scenario = Scenario::start();
     let collected = scenario.collect_everything();
-    assert_eq!(collected.counts.paths_digested, 35);
+    assert_eq!(collected.counts.paths_digested, 33);
     let downloads = scenario.corpus.path("Downloads");
     let away = scenario.corpus.path("Downloads (unmounted)");
 
@@ -685,7 +688,7 @@ fn a_folder_whose_root_disappears_keeps_its_rows_and_resumes_when_it_returns() {
     scenario.collector.notify_system_resumed();
     let missing = scenario.settle(MINUTE);
 
-    assert_eq!(missing.counts.paths_digested, 35, "a missing root removes no rows");
+    assert_eq!(missing.counts.paths_digested, 33, "a missing root removes no rows");
     assert_eq!(missing.folders[0].availability, FolderAvailability::Missing);
     assert!(missing.attention.contains(&AttentionItem::FolderUnavailable {
         folder: scenario.folders[0],
@@ -700,7 +703,7 @@ fn a_folder_whose_root_disappears_keeps_its_rows_and_resumes_when_it_returns() {
     let returned = scenario.settle(MINUTE);
 
     assert_eq!(returned.folders[0].availability, FolderAvailability::Available);
-    assert_eq!(returned.counts.paths_digested, 36);
+    assert_eq!(returned.counts.paths_digested, 34);
     assert_eq!(scenario.archive.submission_count(&digest), 1);
     scenario.assert_every_candidate_submitted_once();
     assert_eq!(

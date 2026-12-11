@@ -469,7 +469,7 @@ Two PUT routes receive one document named by the SHA-256 of its original, and on
 | `/api/v1/submitted_documents/{sha256}` | A person: the iPhone application, its share extension, a script, and the browser at `/api/submitted_documents/{sha256}` | Archived again |
 | `/api/v1/collected_documents/{sha256}` | A collector | 409 |
 
-The body is the client's Markdown text, then its JPEG thumbnail, then the original, with no separator. `Schublade-Text-Byte-Count` and `Schublade-Thumbnail-Byte-Count` give the byte counts of the first two and default to 0, so a body without them is the original alone, as `curl -T scan.pdf` sends it. `Schublade-Page-Count` gives the number of pages the client read, 1 for a picture. The original is `Content-Length` minus both counts. `Content-Type` is not read: the archive identifies the original by its leading bytes.
+The body is the client's Markdown text, then its JPEG thumbnail, then the original, with no separator. `Schublade-Text-Byte-Count` and `Schublade-Thumbnail-Byte-Count` give the byte counts of the first two and default to 0, so a body without them is the original alone, as `curl -T scan.pdf` sends it. `Schublade-Page-Count` gives the number of pages the client read. Only PDFs are accepted as new originals. Existing images remain readable. The original is `Content-Length` minus both counts. `Content-Type` is not read: the archive identifies the original by its leading bytes.
 
 The text is UTF-8 Markdown with one `## Page N` heading per page in page order, a page without text keeping its heading. Each page's text follows its heading after a blank line without its surrounding white space, a blank line separates the pages, and the text ends with a line break. `test_fixtures/client_protocol/submitted_document_text.md` is one such text: `compose_document_text` in `archive_access` writes it from three page texts, and the Worker's reception test sends it. The thumbnail is a JPEG of the first page, at most 480 pixels on its longer side.
 
@@ -483,7 +483,7 @@ The checks run in this order:
 | 413 | A text above 2,000,000 bytes, a thumbnail above 200,000 bytes, or an original above 25,000,000 bytes |
 | 200 | A document holds the content. The body is not read and nothing is written |
 | 202 | A document holds the content, its ingestion failed, and the text holds at least 40 letters or digits. Only the text and the thumbnail are read: they replace the document's, and its ingestion starts again |
-| 415 | The thumbnail does not start with `FF D8 FF`, or the original is no PDF, JPEG, PNG, or WebP file |
+| 415 | The thumbnail does not start with `FF D8 FF`, or the original is not a PDF |
 | 422 | R2 received other bytes than the digest in the path names. Nothing is stored |
 | 202 | The content became a new document |
 

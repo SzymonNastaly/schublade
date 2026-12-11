@@ -210,7 +210,7 @@ fn a_submission_sends_the_text_beside_the_bytes_under_their_digest_and_reads_eve
         json(200, &status),
         problem(409, "The owner deleted this document."),
         problem(413, "The file is larger than 25 MB"),
-        problem(415, "Only PDF, JPEG, PNG, and WebP files can be archived."),
+        problem(415, "Only PDF files can be archived."),
         problem(422, "The original does not have the SHA-256 in the path"),
         problem(400, "This route defines no query parameter"),
     ]);

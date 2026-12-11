@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 
 use crate::candidate_classification::{
     EntryKind, LEADING_BYTES_LENGTH, MAXIMUM_CONTENT_BYTES, NameDisposition, ReadableSignature, classify_entry_name,
-    identify_content_kind,
+    is_portable_document,
 };
 use crate::directory_reconciliation::{DirectoryListing, ListingOutcome};
 use crate::domain_types::{ContentDigest, DirectoryKey, EntryName, FileSignature, FolderIdentifier, Timestamp};
@@ -259,7 +259,7 @@ pub fn compute_digest(absolute: &Path, based_on: &ReadableSignature) -> DigestFi
             leading.extend_from_slice(&block[..block.len().min(LEADING_BYTES_LENGTH - leading.len())]);
             let leading_complete =
                 leading.len() == LEADING_BYTES_LENGTH || read_so_far >= based_on.signature().byte_size;
-            if leading_complete && identify_content_kind(&leading).is_none() {
+            if leading_complete && !is_portable_document(&leading) {
                 recognized = false;
                 return false;
             }
@@ -309,7 +309,7 @@ pub fn read_submission_source(
         Err(_) => return Err(failure(observe_signature(absolute).ok().flatten())),
     }
     let content = VerifiedContent::from_bytes(bytes);
-    if content.digest() != expected {
+    if content.digest() != expected || !is_portable_document(content.bytes()) {
         return Err(failure(Some(*based_on.signature())));
     }
     Ok(content)
@@ -549,6 +549,13 @@ mod tests {
         let letter = temporary.path().join("Letter.txt");
         write(&letter, b"Dear reader, this is no document the archive accepts.");
         assert_eq!(compute_digest(&letter, &readable(&letter)), DigestFinding::Unrecognized);
+
+        let renamed = temporary.path().join("Photo.pdf");
+        write(&renamed, &[0xff, 0xd8, 0xff, 0xe0]);
+        assert_eq!(
+            compute_digest(&renamed, &readable(&renamed)),
+            DigestFinding::Unrecognized
+        );
 
         let short = temporary.path().join("Short.pdf");
         write(&short, b"%PD");

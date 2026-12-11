@@ -9,7 +9,7 @@ public enum SubmissionOrigin: String, Codable, Sendable {
 	case share
 }
 
-/// The kinds of file the archive accepts.
+/// Keep image kinds decodable for submissions saved before PDF-only intake.
 public enum SubmissionFileKind: String, Codable, Sendable {
 	case pdf
 	case jpeg
@@ -28,10 +28,10 @@ public enum SubmissionFileKind: String, Codable, Sendable {
 	/// Reads what the archive receives beside a file of this kind, from the file mapped rather than
 	/// copied, so the share extension holds only the pages it draws. Nil when the file cannot be read.
 	public func contents(of file: URL, recognizing: Bool) -> DocumentContents? {
-		guard let original = try? Data(contentsOf: file, options: .alwaysMapped) else {
+		guard self == .pdf, let original = try? Data(contentsOf: file, options: .alwaysMapped) else {
 			return nil
 		}
-		return DocumentContents.read(original, kind: self == .pdf ? .pdf : .picture, recognizing: recognizing)
+		return DocumentContents.read(original, kind: .pdf, recognizing: recognizing)
 	}
 }
 

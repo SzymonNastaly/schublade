@@ -215,12 +215,15 @@ final class ApplicationController {
 		}
 		let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
 		for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+			guard file.pathExtension.lowercased() == "pdf" else {
+				continue
+			}
 			let copy = URL.temporaryDirectory.appending(path: UUID().uuidString)
 			guard (try? FileManager.default.copyItem(at: file, to: copy)) != nil else {
 				continue
 			}
-			let kind: SubmissionFileKind = file.pathExtension == "jpg" ? .jpeg : .pdf
-			let scanned = kind == .pdf && file.lastPathComponent.hasPrefix("Scan ")
+			let kind = SubmissionFileKind.pdf
+			let scanned = file.lastPathComponent.hasPrefix("Scan ")
 			let pages = scanned ? CGPDFDocument(file as CFURL)?.numberOfPages : nil
 			try? await submissions.submit(
 				document: copy,

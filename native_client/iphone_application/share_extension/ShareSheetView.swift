@@ -146,14 +146,11 @@ final class ShareSheetView: UIView {
 		return text
 	}
 
-	/// A tile with its name line when any file is a document, so every tile of the row is as tall. One
+	/// A tile with its name line. One
 	/// tile alone is as wide as the sheet, so its name has room at a large text size.
 	private var tileItemSize: CGSize {
 		let picture = ShareTileSize.of(count: tiles.count)
 		let width = tiles.count == 1 ? max(bounds.width - 40, picture.width) : picture.width
-		guard tiles.contains(where: { !$0.isPicture }) else {
-			return CGSize(width: width, height: picture.height)
-		}
 		let nameLine = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traitCollection).lineHeight
 		return CGSize(width: width, height: picture.height + ShareTileSize.nameSpacing + nameLine.rounded(.up))
 	}

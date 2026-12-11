@@ -159,7 +159,7 @@ function digitalDocumentAndPhotograph(): CorpusCase {
 			{
 				path: "Desktop/IMG_4821.jpg",
 				capture: { kind: "page_photograph", source: invoice.specification },
-				outcome: archived(invoice),
+				outcome: { kind: "ignored", reason: "unrecognized_content" },
 			},
 		],
 	}
@@ -265,7 +265,7 @@ function rotatedScans(): CorpusCase {
 			{
 				path: "Cloud Storage/Kamera-Uploads/IMG_5307.jpg",
 				capture: { kind: "receipt_photograph", source: receipt.specification },
-				outcome: archived(receipt),
+				outcome: { kind: "ignored", reason: "unrecognized_content" },
 			},
 			{
 				path: "Documents/Scans/scan_0012.pdf",

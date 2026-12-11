@@ -47,7 +47,7 @@ enum ShareUnavailability: Error {
 		case .nothingToSend:
 			configuration.image = UIImage(systemName: "doc.questionmark")
 			configuration.text = "Nothing to Send"
-			configuration.secondaryText = "Schublade sends PDFs and pictures, and none was shared."
+			configuration.secondaryText = "Choose a PDF to send to Schublade."
 		}
 		return configuration
 	}

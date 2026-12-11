@@ -61,6 +61,9 @@ public struct SubmissionQueue: Sendable {
 		claimingUpload: Bool = false,
 		now: Date = .now
 	) throws(QueueFailure) -> SubmissionEntry {
+		guard kind == .pdf else {
+			throw .documentUnreadable("Only PDF files can be archived.")
+		}
 		let building = incoming.appending(path: identifier.uuidString, directoryHint: .isDirectory)
 		let manifest: SubmissionManifest
 		do {

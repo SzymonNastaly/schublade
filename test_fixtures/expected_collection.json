@@ -601,8 +601,8 @@
 			"rendition": "photograph",
 			"case_key": "digital_document_and_photograph",
 			"outcome": {
-				"kind": "archived",
-				"document_key": "vossberg_dental_invoice_2026_08"
+				"kind": "ignored",
+				"reason": "unrecognized_content"
 			}
 		},
 		{
@@ -700,8 +700,8 @@
 			"rendition": "photograph",
 			"case_key": "rotated_scans",
 			"outcome": {
-				"kind": "archived",
-				"document_key": "frischemarkt_receipt_2026_10_31"
+				"kind": "ignored",
+				"reason": "unrecognized_content"
 			}
 		},
 		{

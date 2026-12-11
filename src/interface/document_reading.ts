@@ -1,24 +1,20 @@
 // The evaluation scripts run this module in Node, which resolves a relative import only by its full name.
 import { isReadableTextLayer } from "../ingestion/document_text.ts"
 import { MAXIMUM_TEXT_BYTES, MAXIMUM_THUMBNAIL_BYTES } from "../ingestion/reception_headers.ts"
-import { UNACCEPTED_FILE_KIND, identifySourceFile } from "../ingestion/source_file.ts"
+import { UNACCEPTED_FILE_KIND, identifyUpload } from "../ingestion/source_file.ts"
 import type { UploadOutcome } from "../ingestion/document_upload"
-import type { SourceFile } from "../ingestion/source_file"
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs"
 
 /**
  * What a sender read from a document: the text of each page in page order, empty for a page
- * without a readable text layer, and a JPEG of the first page. A picture has no page texts.
+ * without a readable text layer, and a JPEG of the first page.
  */
 export interface DerivedRepresentations {
 	pageTexts: ReadonlyArray<string>
 	thumbnail: Blob | undefined
 }
 
-type RepresentationReader = (
-	content: Uint8Array<ArrayBuffer>,
-	sourceFile: SourceFile,
-) => Promise<DerivedRepresentations>
+type RepresentationReader = (content: Uint8Array<ArrayBuffer>) => Promise<DerivedRepresentations>
 
 /** One PUT of the reception: the counted text and thumbnail, then the original. */
 interface DocumentSubmission {
@@ -118,11 +114,11 @@ export async function submitDocument(
 	if (content === undefined) {
 		return { kind: "failed", fileName: file.name, reason: "The file could not be read. Choose it again." }
 	}
-	const sourceFile = identifySourceFile(content)
+	const sourceFile = identifyUpload(content)
 	if (!sourceFile) return { kind: "rejected", fileName: file.name, reason: UNACCEPTED_FILE_KIND }
 	const digest = await crypto.subtle.digest("SHA-256", content)
 	const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-	const derived = await readRepresentations(content, sourceFile).catch((error: unknown) => {
+	const derived = await readRepresentations(content).catch((error: unknown) => {
 		console.warn(`Reading ${file.name} failed, so the archive reads it`, error)
 		return { pageTexts: [], thumbnail: undefined }
 	})

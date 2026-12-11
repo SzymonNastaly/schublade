@@ -1,8 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// What becomes of a file a person shares with Schublade: a submission of its own, a HEIC picture
-/// as a JPEG, or a refusal for a kind the archive does not take.
+/// A PDF shared from another application becomes one submission.
 public enum ShareIntake {
 	/// The most files the share extension takes from one share.
 	public static let fileLimit = 20
@@ -22,7 +21,7 @@ public enum ShareIntake {
 		}
 	}
 
-	/// Converts, reads, and enqueues one shared file away from the caller's actor. The extension reads
+	/// Reads and enqueues one shared file away from the caller's actor. The extension reads
 	/// text layers and draws the first page, but recognizes nothing, because recognition peaks near
 	/// 200 MB and the system ends an extension above about 120 MB. A file that holds a page only
 	/// recognition reads is left unclaimed, and the application reads and sends it when it next

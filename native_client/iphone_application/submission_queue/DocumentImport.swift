@@ -1,9 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// A file a person chose in Photos or Files or shared from another application, made into
-/// something the archive accepts: a PDF, JPEG, PNG, or WebP stays as it is, and any other picture,
-/// such as the HEIC of the iPhone's camera, becomes a JPEG.
+/// A PDF a person chose in Files or shared from another application.
 public enum DocumentImport {
 	public struct ImportedDocument: Sendable {
 		public let file: URL
@@ -16,50 +14,30 @@ public enum DocumentImport {
 		case unreadable(String)
 	}
 
-	/// The longer side of a converted picture, above the 3,508 pixels of an A4 page at 300 dots per inch.
-	private static let convertedPixelLimit = 4000
-
-	private static let acceptedKinds: [(UTType, SubmissionFileKind)] = [
-		(.pdf, .pdf),
-		(.jpeg, .jpeg),
-		(.png, .png),
-		(.webP, .webp),
-	]
-
-	/// Of the types a shared item offers, the one to load: a kind the archive takes as it is, else a
-	/// picture to convert, else nil for an item the archive does not take.
+	/// A provider may offer a preview alongside the actual PDF.
 	public static func preferredType(among offered: [UTType]) -> UTType? {
-		offered.first { type in acceptedKinds.contains { type.conforms(to: $0.0) } }
-			?? offered.first { $0.conforms(to: .image) }
+		offered.first { $0.conforms(to: .pdf) }
 	}
 
-	/// Converts `file`, which the caller owns, into an importable document in its own directory.
-	/// `type` is the type the file was loaded as, because a shared copy may carry no extension.
+	/// A shared copy may have no extension. Check its bytes even if a provider calls it a PDF.
 	public static func prepare(
 		file: URL,
 		type: UTType,
 		suggestedName: String?
 	) throws(ImportFailure) -> ImportedDocument {
-		let name = nameWithoutRecognizedExtension(suggestedName ?? file.lastPathComponent)
-		if let kind = acceptedKinds.first(where: { type.conforms(to: $0.0) })?.1 {
-			return ImportedDocument(file: file, fileName: "\(name).\(kind.fileExtension)", kind: kind)
-		}
-		guard type.conforms(to: .image) else {
+		guard type.conforms(to: .pdf), hasPDFSignature(file) else {
 			throw .unacceptedKind(file.lastPathComponent)
 		}
-		let converted = file.deletingLastPathComponent().appending(path: "\(UUID().uuidString).jpg")
-		// The picture is released before the next file, because a share extension is ended above
-		// about 120 MB.
-		let written = autoreleasepool {
-			PictureFile.decoded(from: file, longerSide: convertedPixelLimit, type: type).map {
-				PictureFile.writeJPEG($0, to: converted, quality: 0.85)
-			} ?? false
+		let name = nameWithoutRecognizedExtension(suggestedName ?? file.lastPathComponent)
+		return ImportedDocument(file: file, fileName: "\(name).pdf", kind: .pdf)
+	}
+
+	static func hasPDFSignature(_ file: URL) -> Bool {
+		guard let handle = try? FileHandle(forReadingFrom: file) else {
+			return false
 		}
-		guard written else {
-			throw .unreadable(file.lastPathComponent)
-		}
-		try? FileManager.default.removeItem(at: file)
-		return ImportedDocument(file: converted, fileName: "\(name).jpg", kind: .jpeg)
+		defer { try? handle.close() }
+		return (try? handle.read(upToCount: 5)) == Data("%PDF-".utf8)
 	}
 
 	/// A name without the extension it may carry, as Safari's suggested names do, because the

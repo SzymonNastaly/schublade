@@ -175,7 +175,7 @@ final class FolderPageViewController: NSViewController {
 		return structure
 	}
 
-	static let collectionNote = "Schublade reads the PDF, JPEG, PNG, and WebP files in this folder and its "
+	static let collectionNote = "Schublade reads the PDFs in this folder and its "
 		+ "subfolders. It never changes, moves, or deletes your files, and removing the folder keeps what Schublade "
 		+ "received."
 }

@@ -1,13 +1,11 @@
 import DocumentReading
-import PhotosUI
 import ScanRequest
 import SubmissionQueue
 import UIKit
 import UniformTypeIdentifiers
 import VisionKit
 
-/// Turns what a person scans or chooses into submissions: the system's document camera, Photos,
-/// and Files. A scan needs no confirmation after Save, because the archive names and files it.
+/// Scans a paper document or imports PDFs from Files.
 final class DocumentCapture: NSObject {
 	/// "Scan 2026-11-22 21.30": sortable, and free of the colon that Files shows as a slash.
 	private static let scanNameFormatter: DateFormatter = {
@@ -78,17 +76,8 @@ final class DocumentCapture: NSObject {
 		presented.dismiss(animated: true, completion: answer)
 	}
 
-	func choosePhotos() {
-		var configuration = PHPickerConfiguration()
-		configuration.filter = .images
-		configuration.selectionLimit = Self.selectionLimit
-		let picker = PHPickerViewController(configuration: configuration)
-		picker.delegate = self
-		presentOnTop(picker, animated: true)
-	}
-
 	func chooseFiles() {
-		let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf, .image], asCopy: true)
+		let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf], asCopy: true)
 		picker.allowsMultipleSelection = true
 		picker.delegate = self
 		presentOnTop(picker, animated: true)
@@ -189,45 +178,29 @@ extension DocumentCapture: VNDocumentCameraViewControllerDelegate {
 	}
 }
 
-/// Photos and Files.
-extension DocumentCapture: PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
-	/// Every chosen photo appears as a row at once, newest first in the order chosen, and each is
-	/// copied and sent in turn.
-	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-		picker.dismiss(animated: true)
-		let providers = results.map(\.itemProvider)
-		let identifiers = prepare(providers.map { _ in nil }, origin: .importedPhoto)
-		Task {
-			for (provider, identifier) in zip(providers, identifiers) {
-				do {
-					let type = DocumentImport.preferredType(among: provider.registeredContentTypes) ?? .image
-					let copy = try await Self.copyPicture(from: provider, as: type)
-					try await submit(
-						copy,
-						type: type,
-						suggestedName: provider.suggestedName,
-						origin: .importedPhoto,
-						preparedAs: identifier
-					)
-				} catch {
-					if submissions.abandon(identifier) {
-						alert("A Photo Could Not Be Added", error.localizedDescription)
-					}
-				}
-			}
-		}
-	}
-
+extension DocumentCapture: UIDocumentPickerDelegate {
 	func documentPicker(_: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-		let chosen = Array(urls.prefix(Self.selectionLimit))
-		let identifiers = prepare(chosen.map(\.lastPathComponent), origin: .importedFile)
+		guard urls.count <= Self.selectionLimit else {
+			alert("Too Many PDFs", "Choose up to 20 PDFs at a time.")
+			return
+		}
+		let chosen = urls
+		let identifiers = prepare(chosen.map(\.lastPathComponent))
 		Task {
 			for (url, identifier) in zip(chosen, identifiers) {
 				do {
 					guard let type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType else {
 						throw DocumentImport.ImportFailure.unacceptedKind(url.lastPathComponent)
 					}
-					try await submit(url, type: type, suggestedName: nil, origin: .importedFile, preparedAs: identifier)
+					let imported = try DocumentImport.prepare(file: url, type: type, suggestedName: nil)
+					try await submissions.submit(
+						document: imported.file,
+						fileName: imported.fileName,
+						kind: imported.kind,
+						origin: .importedFile,
+						contents: Self.read(imported),
+						preparedAs: identifier
+					)
 				} catch {
 					if submissions.abandon(identifier) {
 						alert("\(url.lastPathComponent) Could Not Be Added", error.localizedDescription)
@@ -237,68 +210,20 @@ extension DocumentCapture: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
 		}
 	}
 
-	private func prepare(_ fileNames: [String?], origin: SubmissionOrigin) -> [UUID] {
+	private func prepare(_ fileNames: [String]) -> [UUID] {
 		let chosenAt = Date.now
 		return fileNames.enumerated().map { index, fileName in
 			submissions.prepare(
-				origin: origin,
+				origin: .importedFile,
 				fileName: fileName,
 				startedAt: chosenAt.addingTimeInterval(-Double(index) / 1000)
 			)
 		}
 	}
 
-	private func submit(
-		_ file: URL,
-		type: UTType,
-		suggestedName: String?,
-		origin: SubmissionOrigin,
-		preparedAs identifier: UUID
-	) async throws {
-		let imported = try await Self.convert(file, type: type, suggestedName: suggestedName)
-		try await submissions.submit(
-			document: imported.file,
-			fileName: imported.fileName,
-			kind: imported.kind,
-			origin: origin,
-			contents: Self.read(imported),
-			preparedAs: identifier
-		)
-	}
-
 	@concurrent
 	private static func read(_ imported: DocumentImport.ImportedDocument) async -> DocumentContents? {
 		imported.kind.contents(of: imported.file, recognizing: true)
-	}
-
-	@concurrent
-	private static func convert(
-		_ file: URL,
-		type: UTType,
-		suggestedName: String?
-	) async throws -> DocumentImport.ImportedDocument {
-		try DocumentImport.prepare(file: file, type: type, suggestedName: suggestedName)
-	}
-
-	/// Copies the picture a provider offers as `type` into a file the application owns, because the
-	/// provider's file exists only during its callback.
-	private static func copyPicture(from provider: NSItemProvider, as type: UTType) async throws -> URL {
-		let directory = try DocumentImport.workingDirectory()
-		return try await withCheckedThrowingContinuation { continuation in
-			_ = provider.loadFileRepresentation(for: type, openInPlace: false) { url, _, error in
-				guard let url else {
-					continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown))
-					return
-				}
-				let copy = directory.appending(path: url.lastPathComponent)
-				do {
-					try FileManager.default.copyItem(at: url, to: copy)
-					continuation.resume(returning: copy)
-				} catch {
-					continuation.resume(throwing: error)
-				}
-			}
-		}
 	}
 
 	private func alert(_ title: String, _ message: String) {

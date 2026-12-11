@@ -5,7 +5,7 @@ import LibraryPresentation
 enum ConnectionWording {
 	static let guidance = ConnectionGuidance(device: IphoneDevice.wording)
 	static let welcomeTitle = "Connect Your Archive"
-	static let welcomeSentence = "Scan a letter or share a file, and Schublade sends it to your own archive. "
+	static let welcomeSentence = "Scan a letter or share a PDF, and Schublade sends it to your own archive. "
 		+ "Every document stays at hand on this iPhone, even offline."
 	/// Under the fields: where the address and the token come from.
 	static let firstConnectionNote = "\(guidance.addressNote) \(guidance.tokenNote)"

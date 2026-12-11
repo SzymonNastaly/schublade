@@ -5,7 +5,7 @@ import { claimContent, lookupContents, sha256Hexadecimal } from "./content_ident
 import { recordIngestionStartFailure, startDocumentIngestion } from "./document_ingestion"
 import {
 	UNACCEPTED_FILE_KIND,
-	identifySourceFile,
+	identifyUpload,
 	originalObjectKey,
 	submittedTextObjectKey,
 	submittedThumbnailObjectKey,
@@ -48,7 +48,7 @@ export interface DerivedRepresentations {
 export interface ContentSubmission {
 	content: Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array>
 	byteSize: number
-	sourceFile: SourceFile
+	sourceFile: Extract<SourceFile, { kind: "pdf" }>
 	sha256: string
 	derived?: DerivedRepresentations
 }
@@ -167,7 +167,7 @@ export async function acceptDocumentUpload(
 	}
 	// R2 rejects a stream of unknown length, so the upload is buffered.
 	const content = new Uint8Array(await file.arrayBuffer())
-	const sourceFile = identifySourceFile(content)
+	const sourceFile = identifyUpload(content)
 	if (!sourceFile) return { kind: "rejected", fileName: file.name, reason: UNACCEPTED_FILE_KIND }
 	const archival = await archiveContent(
 		environment,

@@ -259,6 +259,7 @@ function pad(text: string, width: number): string {
 const expectation = expectationSchema.parse(
 	JSON.parse(await readFile(new URL("expected_extraction.json", fixtureDirectory), "utf8")),
 )
+const pdfDocuments = expectation.documents.filter((document) => document.media_type === "application/pdf")
 await seedHouseholdMembers(expectation.household_members)
 const preexistingCount = (await listDocuments()).length
 if (preexistingCount > 0) {
@@ -268,7 +269,7 @@ if (preexistingCount > 0) {
 }
 
 const startedAt = Date.now()
-const documentIds = await uploadDocuments(expectation.documents)
+const documentIds = await uploadDocuments(pdfDocuments)
 const { settledAt, listing } = await awaitSettlement(
 	[...documentIds.values()],
 	startedAt,
@@ -292,7 +293,7 @@ const fieldTotals = new Map(comparedFields.map((field) => [field, { matched: 0, 
 const mismatches: Array<string> = []
 const failures: Array<string> = []
 let models: string | undefined
-for (const expected of expectation.documents) {
+for (const expected of pdfDocuments) {
 	const documentId = documentIds.get(expected.file_name) ?? ""
 	const actual = listing.find((document) => document.id === documentId)
 	if (!actual) throw new Error(`The listing lacks ${expected.file_name}`)

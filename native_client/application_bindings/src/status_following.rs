@@ -433,16 +433,19 @@ mod tests {
                         ]
                     )
                 ),
-                ("/Desktop", awaiting(3, &[(SkipReason::EmptyFile, 1)])),
+                (
+                    "/Desktop",
+                    awaiting(2, &[(SkipReason::UnrecognizedContent, 1), (SkipReason::EmptyFile, 1)])
+                ),
                 ("/Documents/Scans", awaiting(10, &[])),
-                ("/Cloud Storage", awaiting(6, &[])),
+                ("/Cloud Storage", awaiting(5, &[(SkipReason::UnrecognizedContent, 1)])),
             ]
         );
         assert_eq!(
             last.progress,
             CollectionProgress {
                 documents_in_archive: 0,
-                documents_awaiting_submission: 33,
+                documents_awaiting_submission: 31,
                 documents_skipped: 0,
                 files_under_examination: 0,
             }

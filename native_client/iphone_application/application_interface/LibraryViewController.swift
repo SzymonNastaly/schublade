@@ -176,6 +176,7 @@ final class LibraryViewController: UIViewController {
 	private var emptyStateActions: LibraryEmptyStates.Actions {
 		LibraryEmptyStates.Actions(
 			scan: { [weak self] in self?.capture.scan(animated: true) },
+			chooseFiles: { [weak self] in self?.capture.chooseFiles() },
 			searchAllDocuments: { [weak self] in
 				self?.choose(.allDocuments)
 			},

@@ -4,7 +4,7 @@ export type SourceFile =
 	| { kind: "pdf"; mediaType: "application/pdf"; extension: "pdf" }
 	| { kind: "image"; mediaType: RecognizableImageType; extension: "jpg" | "png" | "webp" }
 
-const acceptedSourceFiles: ReadonlyArray<SourceFile> = [
+const storedSourceFiles: ReadonlyArray<SourceFile> = [
 	{ kind: "pdf", mediaType: "application/pdf", extension: "pdf" },
 	{ kind: "image", mediaType: "image/jpeg", extension: "jpg" },
 	{ kind: "image", mediaType: "image/png", extension: "png" },
@@ -14,15 +14,19 @@ const acceptedSourceFiles: ReadonlyArray<SourceFile> = [
 /** A stored email awaiting its rendering. It is not an accepted upload. */
 export const MAIL_MEDIA_TYPE = "message/rfc822"
 
-export const UNACCEPTED_FILE_KIND = "Only PDF, JPEG, PNG, and WebP files can be archived."
+export const UNACCEPTED_FILE_KIND = "Only PDF files can be archived."
 
-export const acceptedMediaTypes = acceptedSourceFiles.map((sourceFile) => sourceFile.mediaType)
-
-export function parseSourceFile(mediaType: string): SourceFile | undefined {
-	return acceptedSourceFiles.find((sourceFile) => sourceFile.mediaType === mediaType)
+/** Pictures already in the archive remain readable. Only a PDF may enter it. */
+export function identifyUpload(content: Uint8Array) {
+	const sourceFile = identifySourceFile(content)
+	return sourceFile?.kind === "pdf" ? sourceFile : undefined
 }
 
-// Browsers report no type for some PDFs and accept HEIC photographs, so an upload is
+export function parseSourceFile(mediaType: string): SourceFile | undefined {
+	return storedSourceFiles.find((sourceFile) => sourceFile.mediaType === mediaType)
+}
+
+// Browsers report no type for some PDFs, so an upload is
 // identified by its leading bytes rather than by the type the browser reports.
 const fileSignatures: Record<SourceFile["mediaType"], ReadonlyArray<{ offset: number; bytes: Array<number> }>> = {
 	"application/pdf": [{ offset: 0, bytes: [0x25, 0x50, 0x44, 0x46, 0x2d] }],
@@ -35,7 +39,7 @@ const fileSignatures: Record<SourceFile["mediaType"], ReadonlyArray<{ offset: nu
 }
 
 export function identifySourceFile(content: Uint8Array): SourceFile | undefined {
-	return acceptedSourceFiles.find((sourceFile) =>
+	return storedSourceFiles.find((sourceFile) =>
 		fileSignatures[sourceFile.mediaType].every(({ offset, bytes }) =>
 			bytes.every((byte, index) => content[offset + index] === byte),
 		),

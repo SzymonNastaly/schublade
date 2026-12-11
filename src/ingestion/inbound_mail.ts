@@ -14,8 +14,6 @@ type MailEnvironment = UploadEnvironment & Pick<Env, "INGESTION_EMAIL_ADDRESS" |
 
 type InboundMessage = Pick<ForwardableEmailMessage, "from" | "to" | "raw" | "rawSize" | "setReject">
 
-// Mail clients embed signature logos and social icons as small inline images.
-const INLINE_IMAGE_MINIMUM_BYTES = 15_000
 // Email Routing accepts messages up to 25 MiB, and the handler holds the message and its decoded
 // attachments in a 128 MB isolate at once.
 const MAXIMUM_MESSAGE_BYTES = 25 * 1024 * 1024
@@ -165,15 +163,6 @@ function attachmentBytes(content: ArrayBuffer | Uint8Array | string): Uint8Array
 	return typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content)
 }
 
-/** A signature graphic is an image that is not an explicit attachment and is smaller than 15 KB. */
-function isSignatureGraphic(disposition: string | null, content: Uint8Array): boolean {
-	return (
-		disposition !== "attachment" &&
-		identifySourceFile(content)?.kind === "image" &&
-		content.byteLength < INLINE_IMAGE_MINIMUM_BYTES
-	)
-}
-
 /**
  * Stores a message without a usable attachment as a document whose workflow renders its body into
  * a PDF. The D1 row is claimed before writing R2 so a concurrent duplicate cannot overwrite it.
@@ -203,7 +192,7 @@ async function storeMessageForRendering(
 }
 
 /**
- * The email() handler: archives every PDF, JPEG, PNG, or WebP attachment of mail from an allowed,
+ * The email() handler: archives each PDF attachment of mail from an allowed,
  * DMARC authenticated sender with the subject, sender, and plain-text body as classification
  * context. Only the headers are parsed before the sender is authenticated. A retried delivery of
  * a message adds no document. Storage errors propagate, so Email Routing reports the delivery as
@@ -237,9 +226,23 @@ export async function receiveInboundMail(message: InboundMessage, environment: M
 	const senderAddress = normalizeAddress(message.from)
 
 	const mailContext = mailContextOf(email, senderAddress)
-	const documentAttachments = email.attachments
-		.map((attachment, index) => ({ attachment, index, content: attachmentBytes(attachment.content) }))
-		.filter(({ attachment, content }) => !isSignatureGraphic(attachment.disposition, content))
+	const attachments = email.attachments.map((attachment, index) => {
+		const content = attachmentBytes(attachment.content)
+		return { attachment, index, content, kind: identifySourceFile(content)?.kind }
+	})
+	const documentAttachments = attachments.filter(({ kind }) => kind === "pdf")
+	// Do not turn a rejected photograph into a document by printing its covering message.
+	// An inline logo, on the other hand, is part of an ordinary email receipt.
+	if (
+		documentAttachments.length === 0 &&
+		attachments.some(
+			({ attachment, kind }) =>
+				attachment.disposition === "attachment" && (kind === "image" || attachment.mimeType.startsWith("image/")),
+		)
+	) {
+		message.setReject("Send the document as a PDF attachment. Images cannot be archived.")
+		return
+	}
 	if (documentAttachments.length > MAXIMUM_ATTACHMENTS) {
 		message.setReject(`The message has more than ${MAXIMUM_ATTACHMENTS} attachments. Send them in several messages.`)
 		return

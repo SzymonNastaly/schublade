@@ -545,6 +545,7 @@ fn backlog_summary(backlog: collection_core::BacklogSummary) -> BacklogSummary {
             DisregardReason::PackageDirectory => SkipReason::PackageDirectory,
             DisregardReason::SymbolicLink => SkipReason::SymbolicLink,
             DisregardReason::SpecialFile => SkipReason::SpecialFile,
+            DisregardReason::ImageFile => SkipReason::UnrecognizedContent,
         },
         count,
     });

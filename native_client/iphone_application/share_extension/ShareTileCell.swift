@@ -13,7 +13,6 @@ struct ShareTile: Hashable {
 
 	/// The file's name, which only a document shows under its picture, nil until it is known.
 	var name: String?
-	let isPicture: Bool
 	var picture: UIImage?
 	var mark = Mark.none
 }
@@ -95,8 +94,8 @@ final class ShareTileCell: UICollectionViewCell {
 	func show(_ tile: ShareTile, large: Bool) {
 		pictureWidth.constant = large ? ShareTileSize.single.width : ShareTileSize.several.width
 		pictureView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: large ? .largeTitle : .title2)
-		pictureView.showPage(tile.picture, placeholder: tile.isPicture ? "photo" : "doc.richtext")
-		nameLabel.text = tile.isPicture ? nil : tile.name
+		pictureView.showPage(tile.picture, placeholder: "doc.richtext")
+		nameLabel.text = tile.name
 		let markSize = UIImage.SymbolConfiguration(pointSize: large ? 28 : 22, weight: .semibold)
 		switch tile.mark {
 		case .none:

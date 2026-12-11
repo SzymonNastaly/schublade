@@ -115,7 +115,7 @@ fn the_reception_answers_bytes_of_no_accepted_kind_and_a_revoked_token() {
     assert_eq!(
         server.submit(b"plain notes", &nothing, TOKEN),
         SubmissionAnswer::Rejected {
-            reason: "Only PDF, JPEG, PNG, and WebP files can be archived.".to_owned()
+            reason: "Only PDF files can be archived.".to_owned()
         }
     );
     assert_eq!(

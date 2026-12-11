@@ -79,8 +79,9 @@ const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(reso
 const expectation = expectationSchema.parse(
 	JSON.parse(await readFile(new URL("expected_extraction.json", fixtureDirectory), "utf8")),
 )
+const pdfDocuments = expectation.documents.filter((document) => document.media_type === "application/pdf")
 const fixtures = await Promise.all(
-	expectation.documents.map(async (document) => ({
+	pdfDocuments.map(async (document) => ({
 		...document,
 		byteSize: (await stat(new URL(document.file_name, fixtureDirectory))).size,
 	})),

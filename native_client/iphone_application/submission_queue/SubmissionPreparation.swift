@@ -66,6 +66,10 @@ public extension SubmissionQueue {
 					?? .rejected(reason: "The file is no longer on this iPhone.", answeredAt: .now)
 			)
 		}
+		// An older installation may have left an image waiting for a connection.
+		guard entry.manifest.kind == .pdf, DocumentImport.hasPDFSignature(document) else {
+			return .answered(.rejected(reason: "Only PDF files can be archived.", answeredAt: .now))
+		}
 		var pageTexts = pageTexts(of: entry.id)
 		if pageTexts == nil, let contents = entry.manifest.kind.contents(of: document, recognizing: true) {
 			try? store(contents, for: entry.id)

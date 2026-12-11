@@ -5,6 +5,7 @@ import UIKit
 enum LibraryEmptyStates {
 	struct Actions {
 		let scan: () -> Void
+		let chooseFiles: () -> Void
 		let searchAllDocuments: () -> Void
 		/// Reads a listing that failed again.
 		let readAgain: () -> Void
@@ -45,24 +46,33 @@ enum LibraryEmptyStates {
 			}
 			return configuration
 		case .emptyArchive:
-			var configuration = UIContentUnavailableConfiguration.empty()
-			configuration.image = UIImage(named: "DrawerGlyph")
-			configuration.imageProperties.maximumSize = CGSize(width: 64, height: 64)
-			configuration.imageProperties.tintColor = .tertiaryLabel
-			configuration.text = "No Documents Yet"
-			configuration.secondaryText = sendingPermitted
-				? "Scan a letter, or share a PDF or photo with Schublade. Your archive reads it, names it, and files it."
-				: "Documents added to your archive in the browser appear here."
-			if sendingPermitted {
-				configuration.button = .filled()
-				configuration.button.title = "Scan"
-				configuration.button.image = UIImage(systemName: "doc.viewfinder")
-				configuration.button.imagePadding = 8
-				configuration.button.cornerStyle = .capsule
-				configuration.buttonProperties.primaryAction = UIAction { _ in actions.scan() }
-			}
-			return configuration
+			return emptyArchive(sendingPermitted: sendingPermitted, actions: actions)
 		}
+	}
+
+	private static func emptyArchive(sendingPermitted: Bool, actions: Actions) -> UIContentUnavailableConfiguration {
+		var configuration = UIContentUnavailableConfiguration.empty()
+		configuration.image = UIImage(named: "DrawerGlyph")
+		configuration.imageProperties.maximumSize = CGSize(width: 64, height: 64)
+		configuration.imageProperties.tintColor = .tertiaryLabel
+		configuration.text = "No Documents Yet"
+		configuration.secondaryText = sendingPermitted
+			? "Scan a paper document or choose a PDF. In Mail, open a PDF and tap Share to send it to Schublade."
+			: "Documents added to your archive in the browser appear here."
+		if sendingPermitted {
+			configuration.button = .filled()
+			configuration.button.title = "Scan Document"
+			configuration.button.image = UIImage(systemName: "doc.viewfinder")
+			configuration.button.imagePadding = 8
+			configuration.button.cornerStyle = .capsule
+			configuration.buttonProperties.primaryAction = UIAction { _ in actions.scan() }
+			configuration.secondaryButton = .plain()
+			configuration.secondaryButton.title = "Import PDFs from Files"
+			configuration.secondaryButton.image = UIImage(systemName: "folder")
+			configuration.secondaryButton.imagePadding = 6
+			configuration.secondaryButtonProperties.primaryAction = UIAction { _ in actions.chooseFiles() }
+		}
+		return configuration
 	}
 
 	private static func addPlainButton(

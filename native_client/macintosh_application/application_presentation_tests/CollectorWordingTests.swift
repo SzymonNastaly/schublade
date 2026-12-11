@@ -124,7 +124,7 @@ struct CollectorWordingTests {
 			rules: FolderRules(excludedDirectories: ["Books"], modifiedSince: nil, maximumPages: nil)
 		)
 		#expect(CollectorWording.folderState(Self.collectingDownloads).detail
-			== "New PDF, JPEG, PNG, and WebP files upload automatically.")
+			== "New PDFs upload automatically.")
 		#expect(CollectorWording.folderState(ruled).detail
 			== "New files this folder's rules let through upload automatically.")
 	}

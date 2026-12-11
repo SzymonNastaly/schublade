@@ -106,6 +106,7 @@ const forwardedInvoice = composeMessage({
 	text: "Anbei die Rechnung der Stadtwerke Talbrück.",
 	parts: [
 		{ contentType: "image/png", disposition: "inline", fileName: "logo.png", content: signatureImage },
+		{ contentType: "image/png", disposition: "attachment", fileName: "scan.png", content: signatureImage },
 		{
 			contentType: "application/pdf",
 			disposition: "attachment",
@@ -171,7 +172,7 @@ async function storedDocuments() {
 		.from(documents)
 }
 
-test("receiveInboundMail archives the PDF of mail from an allowed sender and skips its signature image", async () => {
+test("receiveInboundMail archives the PDF of mail from an allowed sender and skips both inline and attached images", async () => {
 	const { environment, workflowInstances } = await prepareArchive()
 
 	const rejections = await deliver(environment, forwardedInvoice)
@@ -202,6 +203,21 @@ test("receiveInboundMail archives the PDF of mail from an allowed sender and ski
 			},
 		],
 	})
+})
+
+test("an image attachment alone is refused without printing its covering note", async () => {
+	const { environment, workflowInstances } = await prepareArchive()
+	const message = composeMessage({
+		...paymentRequest,
+		parts: [
+			{ contentType: "application/pdf", disposition: "attachment", fileName: "scan.pdf", content: signatureImage },
+		],
+	})
+	expect(await deliver(environment, message)).toEqual([
+		"Send the document as a PDF attachment. Images cannot be archived.",
+	])
+	expect(await storedDocuments()).toEqual([])
+	expect(workflowInstances).toEqual([])
 })
 
 test("receiveInboundMail stores mail without a usable attachment as awaiting rendering", async () => {
@@ -399,10 +415,10 @@ test("receiveInboundMail archives a delivery in the layout Email Routing deliver
 		text: "Kassenbon vom Wochenmarkt.",
 		parts: [
 			{
-				contentType: "image/jpeg",
+				contentType: "application/pdf",
 				disposition: "attachment",
-				fileName: "kassenbon.jpg",
-				content: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]),
+				fileName: "kassenbon.pdf",
+				content: new TextEncoder().encode("%PDF-1.7 receipt"),
 			},
 		],
 	})
@@ -426,7 +442,7 @@ test("receiveInboundMail archives a delivery in the layout Email Routing deliver
 		headerLayout: logged.filter((line) => line.startsWith("Inbound mail header layout")),
 	}).toEqual({
 		rejections: { receipt: [], failedDmarc: ["This sender may not deliver documents to this archive"] },
-		documents: [{ mimeType: "image/jpeg", status: "processing" }],
+		documents: [{ mimeType: "application/pdf", status: "processing" }],
 		workflowInstances: [
 			{
 				id: document?.id,
@@ -455,10 +471,10 @@ test("receiveInboundMail rejects mail from an allowed sender with more than 20 a
 		subject: "Kassenbons September",
 		text: "Alle Kassenbons aus dem September.",
 		parts: Array.from({ length: 21 }, (_, index) => ({
-			contentType: "image/jpeg",
+			contentType: "application/pdf",
 			disposition: "attachment" as const,
-			fileName: `kassenbon-${index + 1}.jpg`,
-			content: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]),
+			fileName: `kassenbon-${index + 1}.pdf`,
+			content: new TextEncoder().encode("%PDF-1.7 receipt"),
 		})),
 	})
 

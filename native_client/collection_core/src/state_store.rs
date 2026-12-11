@@ -32,6 +32,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0002_submission_pause.sql"),
     include_str!("migrations/0003_upload_arrangement.sql"),
     include_str!("migrations/0004_folder_rules.sql"),
+    include_str!("migrations/0005_recheck_pending_documents.sql"),
 ];
 
 /// A waiting content as the store holds it; the coordinator adds the absolute path and whether a
@@ -1498,16 +1499,16 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("collector.sqlite");
         let store = StateStore::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 4);
+        assert_eq!(store.schema_version().unwrap(), 5);
         drop(store);
         let again = StateStore::open(&path).unwrap();
-        assert_eq!(again.schema_version().unwrap(), 4);
+        assert_eq!(again.schema_version().unwrap(), 5);
         again.connection.pragma_update(None, "user_version", 99).unwrap();
         drop(again);
         match StateStore::open(&path) {
             Err(StoreOpenFailure::NewerSchema {
                 found: 99,
-                supported: 4,
+                supported: 5,
             }) => {}
             other => panic!("expected NewerSchema, found {other:?}"),
         }
