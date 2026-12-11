@@ -1,13 +1,14 @@
 import { FilesIcon, UploadSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react"
 import { Link, useLoaderData, useRouterState } from "@tanstack/react-router"
 import { archiveSectionOfPath } from "./archive_sections"
-import { DocumentFilePicker } from "./document_file_picker"
+import { useDocumentPicker } from "./document_file_picker"
 
 const destination =
 	"flex h-[62px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-t-4 text-[11px] text-on-accent"
 
 /** The sections and the upload, within reach of a thumb. It sets no z-index, so a dialog covers it. */
 export function PhoneNavigationBar() {
+	const open = useDocumentPicker()
 	const { failedDocumentCount } = useLoaderData({ from: "__root__" })
 	const section = useRouterState({ select: (state) => archiveSectionOfPath(state.location.pathname) })
 	return (
@@ -39,14 +40,11 @@ export function PhoneNavigationBar() {
 				</span>
 				Failed documents
 			</Link>
-			<DocumentFilePicker>
-				{(open) => (
-					<button type="button" onClick={open} className={`${destination} border-transparent`}>
-						<UploadSimpleIcon size={22} className="text-primary" />
-						Upload
-					</button>
-				)}
-			</DocumentFilePicker>
+
+			<button type="button" onClick={open} className={`${destination} border-transparent`}>
+				<UploadSimpleIcon size={22} className="text-primary" />
+				Upload
+			</button>
 		</nav>
 	)
 }

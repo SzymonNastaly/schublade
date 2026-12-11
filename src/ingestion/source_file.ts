@@ -1,5 +1,9 @@
 import type { RecognizableImageType } from "../inference/text_recognizer"
 
+// A Worker isolate has 128 MB of memory. Text extraction holds an original twice at once, in the
+// R2 read and the Blob for Markdown conversion, so 25 MB per file keeps that step near 50 MB.
+export const MAXIMUM_DOCUMENT_BYTES = 25_000_000
+
 export type SourceFile =
 	| { kind: "pdf"; mediaType: "application/pdf"; extension: "pdf" }
 	| { kind: "image"; mediaType: RecognizableImageType; extension: "jpg" | "png" | "webp" }

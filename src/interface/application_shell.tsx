@@ -6,7 +6,7 @@ import { archiveSectionOfPath } from "./archive_sections"
 import { useCommittedText } from "./committed_text"
 import { ActionButton } from "./controls/action_button"
 import { ProgressSpinner } from "./controls/progress_spinner"
-import { DocumentFilePicker } from "./document_file_picker"
+import { useDocumentPicker } from "./document_file_picker"
 import type { ArchiveSection } from "./archive_sections"
 import type { ReactNode } from "react"
 
@@ -229,6 +229,7 @@ function ArchiveSearchField({ onArchive }: { onArchive: boolean }) {
 }
 
 function ApplicationToolbar({ onArchive }: { onArchive: boolean }) {
+	const open = useDocumentPicker()
 	return (
 		// On the archive the filter bar continues this band and draws its lower border.
 		<div
@@ -236,13 +237,9 @@ function ApplicationToolbar({ onArchive }: { onArchive: boolean }) {
 		>
 			<ArchiveSearchField onArchive={onArchive} />
 			<div className="flex items-center border-l border-toolbar-divider px-5 py-2.5 max-md:hidden">
-				<DocumentFilePicker>
-					{(open) => (
-						<ActionButton variant="primary" icon={UploadSimpleIcon} onClick={open}>
-							Upload documents
-						</ActionButton>
-					)}
-				</DocumentFilePicker>
+				<ActionButton variant="primary" icon={UploadSimpleIcon} onClick={open}>
+					Upload documents
+				</ActionButton>
 			</div>
 		</div>
 	)

@@ -60,7 +60,7 @@ function ArchiveOverview() {
 							<EmptyState
 								icon={<FilesIcon size={32} />}
 								title="No documents"
-								description="Upload a PDF to archive it. Each file can be up to 25 MB."
+								description="Drop a PDF or a saved email here, or choose Upload documents to select files."
 							/>
 						)
 					) : (

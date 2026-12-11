@@ -4,6 +4,7 @@ import { contents, documents } from "../database/schema"
 import { claimContent, lookupContents, sha256Hexadecimal } from "./content_identity"
 import { recordIngestionStartFailure, startDocumentIngestion } from "./document_ingestion"
 import {
+	MAXIMUM_DOCUMENT_BYTES,
 	UNACCEPTED_FILE_KIND,
 	identifyUpload,
 	originalObjectKey,
@@ -17,10 +18,6 @@ export type UploadEnvironment = Pick<
 	Env,
 	"ARCHIVE_COORDINATOR" | "DATABASE" | "DOCUMENT_STORAGE" | "DOCUMENT_INGESTION_WORKFLOW"
 >
-
-// A Worker isolate has 128 MB of memory. Text extraction holds an original twice at once, in the
-// R2 read and the Blob for Markdown conversion, so 25 MB per file keeps that step near 50 MB.
-export const MAXIMUM_DOCUMENT_BYTES = 25_000_000
 
 /**
  * An accepted file became a new document. An already archived file's bytes belong to a document

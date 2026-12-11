@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import applicationStylesheet from "../styles.css?url"
 import { ApplicationShell } from "../interface/application_shell"
 import { PhoneNavigationBar } from "../interface/phone_navigation_bar"
+import { DocumentFilePicker } from "../interface/document_file_picker"
 import { DocumentUploadsProvider, UploadTray } from "../interface/upload_tray"
 import { retrieveFailedDocumentCount, retrieveReleaseStanding } from "../utilities/server_functions"
 import type { ReactNode } from "react"
@@ -46,9 +47,11 @@ function RootDocument({ children }: { children: ReactNode }) {
 			{/* The padding keeps a page clear of the navigation bar and, in landscape, of the sensor housing. */}
 			<body className="bg-page-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] font-body text-body leading-normal text-foreground antialiased max-md:pb-[calc(3.875rem+env(safe-area-inset-bottom))]">
 				<DocumentUploadsProvider>
-					<ApplicationShell>{children}</ApplicationShell>
-					<UploadTray />
-					<PhoneNavigationBar />
+					<DocumentFilePicker>
+						<ApplicationShell>{children}</ApplicationShell>
+						<UploadTray />
+						<PhoneNavigationBar />
+					</DocumentFilePicker>
 				</DocumentUploadsProvider>
 				<Scripts />
 			</body>

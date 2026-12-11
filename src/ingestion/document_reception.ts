@@ -6,9 +6,10 @@ import { documents } from "../database/schema"
 import { lookupContents } from "./content_identity"
 import { recordIngestionStartFailure, startDocumentIngestion } from "./document_ingestion"
 import { holdsUsableText } from "./document_text"
-import { MAXIMUM_DOCUMENT_BYTES, archiveContent } from "./document_upload"
+import { archiveContent } from "./document_upload"
 import { parseReceptionHeaders } from "./reception_headers"
 import {
+	MAXIMUM_DOCUMENT_BYTES,
 	UNACCEPTED_FILE_KIND,
 	identifyUpload,
 	submittedTextObjectKey,
