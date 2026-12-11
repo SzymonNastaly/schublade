@@ -57,7 +57,7 @@ enum LibraryEmptyStates {
 		configuration.imageProperties.tintColor = .tertiaryLabel
 		configuration.text = "No Documents Yet"
 		configuration.secondaryText = sendingPermitted
-			? "Scan a paper document or choose a PDF. In Mail, open a PDF and tap Share to send it to Schublade."
+			? "Have a photo of a document? Tap More, then Scan from Photos, to turn it into a PDF."
 			: "Documents added to your archive in the browser appear here."
 		if sendingPermitted {
 			configuration.button = .filled()

@@ -1,11 +1,12 @@
 import DocumentReading
+import PhotosUI
 import ScanRequest
 import SubmissionQueue
 import UIKit
 import UniformTypeIdentifiers
 import VisionKit
 
-/// Scans a paper document or imports PDFs from Files.
+/// Scans paper or selected photos into a PDF, or imports PDFs from Files.
 final class DocumentCapture: NSObject {
 	/// "Scan 2026-11-22 21.30": sortable, and free of the colon that Files shows as a slash.
 	private static let scanNameFormatter: DateFormatter = {
@@ -92,6 +93,10 @@ extension DocumentCapture: VNDocumentCameraViewControllerDelegate {
 	) {
 		let pages = (0 ..< scan.pageCount).map { scan.imageOfPage(at: $0) }
 		camera.dismiss(animated: true)
+		saveScan(pages)
+	}
+
+	private func saveScan(_ pages: [UIImage]) {
 		let savedAt = Date.now
 		let name = "Scan \(Self.scanNameFormatter.string(from: savedAt))"
 		Task {
@@ -184,10 +189,9 @@ extension DocumentCapture: UIDocumentPickerDelegate {
 			alert("Too Many PDFs", "Choose up to 20 PDFs at a time.")
 			return
 		}
-		let chosen = urls
-		let identifiers = prepare(chosen.map(\.lastPathComponent))
+		let identifiers = prepare(urls.map(\.lastPathComponent))
 		Task {
-			for (url, identifier) in zip(chosen, identifiers) {
+			for (url, identifier) in zip(urls, identifiers) {
 				do {
 					guard let type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType else {
 						throw DocumentImport.ImportFailure.unacceptedKind(url.lastPathComponent)
@@ -230,5 +234,31 @@ extension DocumentCapture: UIDocumentPickerDelegate {
 		let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
 		alert.addAction(UIAlertAction(title: "OK", style: .default))
 		presentOnTop(alert, animated: true)
+	}
+}
+
+extension DocumentCapture: PHPickerViewControllerDelegate {
+	func scanPhotos() {
+		var configuration = PHPickerConfiguration()
+		configuration.filter = .images
+		configuration.selection = .ordered
+		configuration.selectionLimit = Self.selectionLimit
+		let picker = PHPickerViewController(configuration: configuration)
+		picker.delegate = self
+		presentOnTop(picker, animated: true)
+	}
+
+	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+		picker.dismiss(animated: true) { [weak self] in
+			guard let self, !results.isEmpty else {
+				return
+			}
+			let review = PhotoScanViewController(providers: results.map(\.itemProvider)) { [weak self] pages in
+				self?.saveScan(pages)
+			}
+			let navigation = UINavigationController(rootViewController: review)
+			navigation.modalPresentationStyle = .fullScreen
+			presentOnTop(navigation, animated: true)
+		}
 	}
 }

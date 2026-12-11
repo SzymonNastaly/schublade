@@ -89,6 +89,9 @@ final class LibraryCommands: NSObject {
 
 	private func importActions() -> [UIMenuElement] {
 		[
+			UIAction(title: "Scan from Photos", image: UIImage(systemName: "photo.on.rectangle")) { [weak self] _ in
+				self?.capture.scanPhotos()
+			},
 			UIAction(title: "Import PDFs from Files", image: UIImage(systemName: "folder")) { [weak self] _ in
 				self?.capture.chooseFiles()
 			},
