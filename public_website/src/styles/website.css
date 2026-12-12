@@ -21,12 +21,7 @@
 	--color-wordmark: #0b2447;
 	--color-drawer: #ffb53d;
 	--color-on-drawer: #4a2a00;
-	--color-available: #e4f1c4;
-	--color-available-text: #3f5a0c;
-	--color-available-border: #bbd27e;
-	--color-coming-soon: #fff1de;
-	--color-coming-soon-text: #7a3e00;
-	--color-coming-soon-border: #e9b46f;
+
 	--color-code-background: #0f1b2d;
 	--color-code-text: #e4effd;
 	--color-tag: #eaf2fc;
@@ -59,12 +54,7 @@
 		--color-primary-hover: #7db6f2;
 		--color-on-primary: #071a33;
 		--color-wordmark: #ffffff;
-		--color-available: #24321a;
-		--color-available-text: #cfe7a0;
-		--color-available-border: #4a6324;
-		--color-coming-soon: #3a2711;
-		--color-coming-soon-text: #ffd49b;
-		--color-coming-soon-border: #7a5220;
+
 		--color-code-background: #0a111c;
 		--color-tag: #1b2d47;
 		--color-tag-text: #b8d8fb;
@@ -306,7 +296,6 @@ main {
 }
 
 .page-header,
-.feature-list,
 .related,
 .article,
 .comparison-cards,
@@ -374,29 +363,6 @@ main {
 
 .arrow-link:hover {
 	text-decoration: underline;
-}
-
-.availability-badge {
-	display: inline-block;
-	padding: 2px 10px;
-	border: 1px solid;
-	border-radius: 999px;
-	font-size: 13px;
-	font-weight: 600;
-	line-height: 1.6;
-	white-space: nowrap;
-}
-
-.availability-badge--available {
-	border-color: var(--color-available-border);
-	background: var(--color-available);
-	color: var(--color-available-text);
-}
-
-.availability-badge--coming_soon {
-	border-color: var(--color-coming-soon-border);
-	background: var(--color-coming-soon);
-	color: var(--color-coming-soon-text);
 }
 
 /* An Apple application's picture already holds the device, so only its shadow is drawn here. */
@@ -872,89 +838,111 @@ main {
 	margin-top: 16px;
 }
 
-.availability-note {
-	margin-top: 12px;
+.application-note {
+	max-width: 46ch;
+	margin: 16px auto 0;
 	color: var(--color-muted);
+	font-size: 0.94rem;
+	line-height: 1.5;
+	text-wrap: balance;
+}
+
+.application-hero .hero__showcase {
+	padding-block: 0;
+}
+
+.application-hero--iphone .hero__showcase {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4%;
+}
+
+.application-hero--iphone picture:first-child {
+	width: min(45%, 240px);
+}
+
+.application-hero--iphone picture + picture {
+	width: min(41%, 220px);
+	margin-top: 7%;
+}
+
+.application-hero--iphone .hero__inner,
+.application-hero--web .hero__inner {
+	gap: 42px;
+}
+
+.application-hero--web .hero__showcase {
+	width: 100%;
+}
+
+@media (min-width: 900px) {
+	.application-note {
+		margin-inline: 0;
+		text-wrap: pretty;
+	}
+
+	.application-hero .hero__inner {
+		padding-block: 54px;
+		gap: 0;
+	}
+
+	.application-hero--iphone .hero__showcase {
+		width: 100%;
+	}
+
+	.application-hero--web .hero__showcase {
+		width: 96%;
+		margin-right: 0;
+	}
+
+	.application-hero .hero__text {
+		padding-right: 16px;
+	}
+}
+
+.application-features li {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	--preview-background: color-mix(in srgb, #4a97e3 14%, var(--color-page));
+}
+
+.application-features li:nth-child(2) {
+	--preview-background: color-mix(in srgb, var(--color-drawer) 16%, var(--color-page));
+}
+
+.application-features li:nth-child(3) {
+	--preview-background: color-mix(in srgb, #4aba9b 14%, var(--color-page));
+}
+
+.application-features figure {
+	order: -1;
+	margin-bottom: 8px;
+}
+
+.application-features h2 {
+	font-size: clamp(1.38rem, 2.2vw, 1.68rem);
+	color: var(--color-wordmark);
+}
+
+.application-features p {
+	font-size: 1rem;
+	color: var(--color-muted);
+	line-height: 1.5;
+	max-width: 38ch;
+}
+
+@media (max-width: 719px) {
+	.application-features {
+		gap: 36px;
+	}
 }
 
 .page-header .arrow-link {
 	display: inline-block;
 	margin-top: 16px;
-}
-
-.feature-list {
-	display: flex;
-	flex-direction: column;
-	gap: 72px;
-	padding-block: 32px 88px;
-}
-
-.feature-list--text {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 48px 56px;
-}
-
-@media (min-width: 860px) {
-	.feature-list--text {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
-.feature__text {
-	max-width: var(--reading-width);
-}
-
-.feature__text h2 {
-	margin-bottom: 16px;
-	font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.8rem);
-}
-
-.feature__text p + p {
-	margin-top: 12px;
-}
-
-.feature--tall {
-	display: grid;
-	gap: 32px;
-	justify-items: center;
-}
-
-.feature--tall .device-mockup,
-.feature--tall .browser-frame {
-	width: min(300px, 72vw);
-}
-
-@media (min-width: 720px) {
-	.feature--tall {
-		grid-template-columns: 1fr 300px;
-		align-items: center;
-		gap: 64px;
-	}
-
-	.feature--tall:nth-child(even) {
-		grid-template-columns: 300px 1fr;
-	}
-
-	.feature--tall:nth-child(even) .feature__text {
-		order: 2;
-	}
-}
-
-.feature--wide {
-	display: grid;
-	gap: 32px;
-}
-
-.command {
-	margin: 20px 0 0;
-	padding: 16px 18px;
-	overflow-x: auto;
-	border-radius: 10px;
-	background: var(--color-code-background);
-	color: var(--color-code-text);
-	font-size: 14px;
-	line-height: 1.5;
 }
 
 .related {

@@ -79,6 +79,11 @@ const displayWidth = Math.min(tall ? 360 : 1160, image.width)
 		bottom: auto;
 		max-height: none;
 	}
+	/* Keep the relevant control in the cropped phone preview. The expanded image stays whole. */
+	.screen-example--iphone_scan_shortcuts .screen-example__open :global(img) { transform: translateY(-44%); }
+	.screen-example--iphone_share_sheet .screen-example__open :global(img) { transform: translateY(-37%); }
+	.screen-example--iphone_search_category .screen-example__open :global(img) { transform: translateY(-17%); }
+	.screen-example--dialog .screen-example__open :global(img) { border-radius: 12px; }
 	.screen-example--browser_phone .screen-example__open :global(img) {
 		border-radius: 9px;
 	}

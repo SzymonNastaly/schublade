@@ -1,22 +1,13 @@
 ---
-import AvailabilityBadge from "../../components/availability_badge.astro"
+import MarkedText from "../../components/marked_text.astro"
 import PageLayout from "../../components/page_layout.astro"
-import PostList from "../../components/post_list.astro"
+import ScreenshotDetail from "../../components/screenshot_detail.astro"
 import ScreenshotPicture from "../../components/screenshot_picture.astro"
-import { readBlogPosts, readComparisons } from "../../content_entries.ts"
 import { INTERFACE_TEXT } from "../../localization/interface_text.ts"
 import { localeParameters, localizedPath, type Locale } from "../../localization/locales.ts"
-import { PLATFORM_SECTIONS } from "../../platform_presentation.ts"
-import { screenshotShape, type ScreenshotName } from "../../screenshots.ts"
-import {
-	APP_STORE_URL,
-	DEPLOYMENT_GUIDE_URL,
-	PLATFORM_ORDER,
-	PLATFORMS,
-	REPOSITORY_URL,
-	type Platform,
-} from "../../site_configuration.ts"
 import { LATEST_MACINTOSH_RELEASE } from "../../macintosh_releases.ts"
+import { PLATFORM_SECTIONS } from "../../platform_presentation.ts"
+import { APP_STORE_URL, DEPLOYMENT_GUIDE_URL, PLATFORM_ORDER, PLATFORMS, REPOSITORY_URL, type Platform } from "../../site_configuration.ts"
 import { softwareApplication } from "../../structured_data.ts"
 
 export function getStaticPaths() {
@@ -33,30 +24,14 @@ interface Props {
 	platform: Platform
 }
 
-const RELATED_POST_COUNT = 3
-
 const { locale, platform } = Astro.props
 const text = INTERFACE_TEXT[locale]
 const pageText = text.platformPages[platform]
-const sectionTexts: Record<string, { heading: string; paragraphs: ReadonlyArray<string>; command?: string }> =
-	pageText.sections
-const sections = PLATFORM_SECTIONS[platform].map((section) => ({
-	...sectionTexts[section.section]!,
-	screenshot: "screenshot" in section ? (section.screenshot as ScreenshotName) : undefined,
-}))
-const { availability, path: pagePath, label } = PLATFORMS[platform]
+const { path: pagePath } = PLATFORMS[platform]
+const descriptions: Record<string, { heading: string; description: string }> = pageText.sections
 if (platform === "mac" && !LATEST_MACINTOSH_RELEASE) {
-	throw new Error("The Mac page offers a download, but macintosh_releases.json lists no release.")
+	throw new Error("The Mac page requires a published disk image.")
 }
-
-const postsOfLocale = (await readBlogPosts()).filter((post) => post.locale === locale)
-const isAboutPlatform = (tags: ReadonlyArray<string>) =>
-	tags.some((tag) => tag.toLowerCase() === label.toLowerCase())
-const relatedPosts = [
-	...postsOfLocale.filter((post) => isAboutPlatform(post.entry.data.tags)),
-	...postsOfLocale.filter((post) => !isAboutPlatform(post.entry.data.tags)),
-].slice(0, RELATED_POST_COUNT)
-const comparisons = (await readComparisons()).filter((comparison) => comparison.locale === locale)
 ---
 
 <PageLayout
@@ -66,103 +41,58 @@ const comparisons = (await readComparisons()).filter((comparison) => comparison.
 	pagePath={pagePath}
 	structuredData={[softwareApplication(locale, pagePath, pageText.description, [platform])]}
 >
-	<header class="page-header">
-		<AvailabilityBadge locale={locale} availability={availability} />
-		<h1>{pageText.heading}</h1>
-		<p class="lead">{pageText.introduction}</p>
-		<p class="availability-note">{pageText.availabilityNote}</p>
-		<div class="actions">
-			{
-				platform === "iphone" ? (
-					<>
+	<section class:list={["hero", "application-hero", `application-hero--${platform}`]}>
+		<div class="hero__inner">
+			<div class="hero__text">
+				<h1>Schublade <MarkedText>{pageText.heading}</MarkedText></h1>
+				<p class="lead">{pageText.introduction}</p>
+				<div class="actions">
+					{platform === "iphone" && (
 						<a class="app-store-badge" href={APP_STORE_URL}>
 							<img src="/app_store_badge.svg" alt={text.platformPage.appStoreAction} width="150" height="50" />
 						</a>
-						<a class="button button--secondary" href={DEPLOYMENT_GUIDE_URL}>
-							{text.platformPage.deployArchiveAction}
-						</a>
-					</>
-				) : platform === "mac" && LATEST_MACINTOSH_RELEASE ? (
-					<>
+					)}
+					{platform === "mac" && LATEST_MACINTOSH_RELEASE && (
 						<a class="button button--primary" href={LATEST_MACINTOSH_RELEASE.diskImageUrl}>
 							{text.platformPage.macintoshDownloadAction} {LATEST_MACINTOSH_RELEASE.version}
 						</a>
-						<a class="button button--secondary" href={DEPLOYMENT_GUIDE_URL}>
-							{text.platformPage.deployArchiveAction}
-						</a>
+					)}
+					<a class={platform === "web" ? "button button--primary" : "arrow-link"} href={DEPLOYMENT_GUIDE_URL}>
+						{text.landing.deployAction}
+					</a>
+					{platform === "web" && <a class="arrow-link" href={REPOSITORY_URL}>{text.footer.sourceCode}</a>}
+				</div>
+				<p class="application-note">{pageText.availabilityNote}</p>
+			</div>
+			<div class="hero__showcase">
+				{platform === "iphone" ? (
+					<>
+						<ScreenshotPicture locale={locale} name="iphone_library_arriving" displayWidth={240} sizes="(min-width: 620px) 240px, 42vw" priority />
+						<ScreenshotPicture locale={locale} name="iphone_document_details" displayWidth={220} sizes="(min-width: 620px) 220px, 38vw" priority />
 					</>
-				) : availability === "available" ? (
-					<a class="button button--primary" href={DEPLOYMENT_GUIDE_URL}>
-						{text.platformPage.deployAction}
-					</a>
 				) : (
-					<a class="button button--secondary" href={REPOSITORY_URL}>
-						{text.landing.sourceAction}
-					</a>
-				)
-			}
+					<ScreenshotPicture locale={locale} name={platform === "mac" ? "mac_library_reader" : "web_archive_filter"}
+						displayWidth={740} sizes="(min-width: 1240px) 740px, (min-width: 900px) 59vw, 94vw" priority />
+				)}
+			</div>
 		</div>
-	</header>
-
-	<div class:list={["feature-list", sections.every((section) => !section.screenshot) && "feature-list--text"]}>
-		{
-			sections.map((section) => (
-				<section
-					class:list={[
-						"feature",
-						section.screenshot && `feature--${screenshotShape(section.screenshot)}`,
-					]}
-				>
-					<div class="feature__text">
-						<h2>{section.heading}</h2>
-						{section.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
-						{section.command && (
-							<pre class="command"><code>{section.command}</code></pre>
-						)}
-					</div>
-					{section.screenshot &&
-						(screenshotShape(section.screenshot) === "wide" ? (
-							<ScreenshotPicture
-								locale={locale}
-								name={section.screenshot}
-								displayWidth={1040}
-								sizes="(min-width: 1120px) 1040px, calc(100vw - 32px)"
-							/>
-						) : (
-							<ScreenshotPicture
-								locale={locale}
-								name={section.screenshot}
-								displayWidth={300}
-								sizes="(min-width: 720px) 300px, 72vw"
-							/>
-						))}
-				</section>
-			))
-		}
-	</div>
-
-	{
-		(relatedPosts.length > 0 || comparisons.length > 0) && (
-			<aside class="related">
-				{relatedPosts.length > 0 && (
-					<section>
-						<h2>{text.platformPage.relatedPostsHeading}</h2>
-						<PostList locale={locale} posts={relatedPosts} headingLevel="h3" />
-					</section>
-				)}
-				{comparisons.length > 0 && (
-					<section>
-						<h2>{text.platformPage.comparisonsHeading}</h2>
-						<ul class="link-list">
-							{comparisons.map((comparison) => (
-								<li>
-									<a href={localizedPath(locale, comparison.pagePath)}>{comparison.entry.data.title}</a>
-								</li>
-							))}
-						</ul>
-					</section>
-				)}
-			</aside>
-		)
-	}
+	</section>
+	<ul class="platforms application-features">
+		{PLATFORM_SECTIONS[platform].map(({ section, screenshot }) => {
+			const feature = descriptions[section]!
+			return (
+				<li>
+					<h2>{feature.heading}</h2>
+					<p>{feature.description}</p>
+					<ScreenshotDetail id={section} name={screenshot} locale={locale} label={feature.heading} />
+				</li>
+			)
+		})}
+	</ul>
+	<nav class="hosting" aria-label={text.footer.resourcesHeading}>
+		<a href={localizedPath(locale, "support/")}>{text.platformPage.support}</a>
+		<a href={localizedPath(locale, "changelog/")}>{text.changelog.heading}</a>
+		<a href={localizedPath(locale, "compare/")}>{text.navigation.comparisons}</a>
+		<a href={localizedPath(locale, "blog/")}>{text.navigation.blog}</a>
+	</nav>
 </PageLayout>

@@ -1,14 +1,7 @@
 import type { PlatformSectionName } from "../platform_presentation.ts"
 import type { ScreenshotName } from "../screenshots.ts"
-import type { Platform, PlatformAvailability } from "../site_configuration.ts"
+import type { Platform } from "../site_configuration.ts"
 import type { Locale } from "./locales.ts"
-
-interface SectionText {
-	heading: string
-	paragraphs: ReadonlyArray<string>
-	/** A shell command shown below the paragraphs, identical in every locale. */
-	command?: string
-}
 
 interface PageMetadataText {
 	title: string
@@ -20,7 +13,7 @@ interface PlatformPageText<P extends Platform> extends PageMetadataText {
 	introduction: string
 	availabilityNote: string
 	landingSummary: string
-	sections: Record<PlatformSectionName<P>, SectionText>
+	sections: Record<PlatformSectionName<P>, { heading: string; description: string }>
 }
 
 export interface InterfaceText {
@@ -33,7 +26,6 @@ export interface InterfaceText {
 		blog: string
 		languageLabel: string
 	}
-	availability: Record<PlatformAvailability, string>
 	changelog: PageMetadataText & {
 		heading: string
 		all: string
@@ -53,13 +45,10 @@ export interface InterfaceText {
 	}
 	platformPages: { [P in Platform]: PlatformPageText<P> }
 	platformPage: {
-		deployAction: string
+		support: string
 		appStoreAction: string
 		/** The Mac page's download button, followed by the version it downloads. */
 		macintoshDownloadAction: string
-		deployArchiveAction: string
-		relatedPostsHeading: string
-		comparisonsHeading: string
 	}
 	enlargeScreenshot: string
 	closeScreenshot: string
@@ -102,7 +91,6 @@ const english: InterfaceText = {
 		blog: "Blog",
 		languageLabel: "Language",
 	},
-	availability: { available: "Available now", coming_soon: "Coming soon" },
 	changelog: {
 		title: "Schublade changelog",
 		description:
@@ -132,55 +120,23 @@ const english: InterfaceText = {
 			title: "Schublade for the web: your document archive in the browser",
 			description:
 				"Deploy Schublade on your own Cloudflare account. Upload files, forward email, or post from a script, then find any document with search across languages.",
-			heading: "Your archive in the browser",
+			heading: "on the web",
 			introduction:
-				"The web app is the archive itself. You deploy it to your own Cloudflare account, and everyone in your household signs in to the same documents.",
-			availabilityNote: "Open source. You deploy it yourself, from the source code on GitHub.",
+				"Upload PDFs or forward a bill. Everyone in your household can search the same archive by keyword, sender, or amount.",
+			availabilityNote: "You host your archive on the Cloudflare Workers Paid plan.",
 			landingSummary: "Find a bill by sender, amount, or keyword.",
 			sections: {
 				arrival: {
-					heading: "Four ways in",
-					paragraphs: [
-						"Upload up to 20 PDFs at once in the browser, 25 MB each and 50 MB in total. You can also scan paper into a PDF on your phone.",
-						"Forward mail from an allowed address to the address you set up. Schublade archives PDF attachments and prints a message without one to a PDF.",
-						"Issue a token in Settings, and a scanner or a script sends files to your archive with it. The routes are described in the repository.",
-						"A collector watches your folders, asks the archive which files it lacks, and sends only those.",
-					],
+					heading: "Pick the attachments",
+					description: "Drop a saved email into your browser. Choose which PDFs to send before anything uploads.",
 				},
 				reading: {
-					heading: "It reads every page",
-					paragraphs: [
-						"Schublade gives each document a title, a date, a sender, a category, and a person, and it extracts fields such as amounts and IBANs.",
-						"A PDF with a readable text layer is read from that layer. Scans are read by a vision model on Workers AI. A page that comes out sideways is read in all four rotations, and Schublade keeps the best reading.",
-					],
+					heading: "Read the fine print",
+					description: "Check dates, amounts, and account numbers alongside the original PDF.",
 				},
-				search: {
-					heading: "Search across languages",
-					paragraphs: [
-						"Search combines keywords with meaning, so a search finds a document even when its words differ from yours. Filter the archive by sender, category, or tag, and rename or merge them when your filing changes.",
-					],
-				},
-				identity: {
-					heading: "Each file is kept once",
-					paragraphs: [
-						"Schublade names every file by the SHA-256 of its bytes. Send the same file again, by any route, and you get the document that already holds it. A renamed or moved copy is the same file. Another scan of the same letter is a new one.",
-						"After you delete a document, Schublade remembers its file, so a collector never sends it back.",
-					],
-				},
-				access: {
-					heading: "Sign-in and AI clients",
-					paragraphs: [
-						"Cloudflare Access handles sign-in. One deployment serves one household, and everyone who can sign in sees every document.",
-						"Add your archive as a connector in Claude or another MCP client. A consent page lets you allow the whole archive or only the categories, senders, and tags you choose. The client gets four read-only tools.",
-					],
-				},
-				requirements: {
-					heading: "What you need",
-					paragraphs: [
-						"A Cloudflare account on the Workers Paid plan with Cloudflare Zero Trust enabled. The Zero Trust free plan covers 50 users. On your computer you need Node.js 24.22 or later and pnpm.",
-						"One command asks who may sign in and who lives in the household, creates every resource on your account, deploys the Worker behind Cloudflare Access, and can set up a custom domain.",
-					],
-					command: "pnpm run provision",
+				mobile: {
+					heading: "Find it on your phone",
+					description: "Open the archive in a mobile browser to look up a receipt at the counter.",
 				},
 			},
 		},
@@ -188,45 +144,22 @@ const english: InterfaceText = {
 			title: "Schublade for iPhone: scan paper straight into your archive",
 			description:
 				"Scan a letter with your iPhone and it lands in your Schublade archive. Share files from any app, and read and search your documents offline.",
-			heading: "Scan paper where it arrives",
-			introduction:
-				"Paper reaches you on the kitchen table, not at a desk. The iPhone app turns a letter into an archived document in one step and carries your whole archive with you.",
-			availabilityNote:
-				"Free on the App Store. The app connects to an archive you deployed yourself, and it has no account or server of its own.",
+			heading: "for iPhone",
+			introduction: "Scan a letter with the camera. Tap Save to send every page to your archive as one searchable PDF.",
+			availabilityNote: "Free for iOS 18 or later. Connect your own Schublade archive.",
 			landingSummary: "Scan a whole letter into one PDF with the camera.",
 			sections: {
-				scan: {
-					heading: "Scan a letter in one step",
-					paragraphs: [
-						"Scan opens the system's document camera. Save sends all pages as one PDF. A finished scan needs no name, no folder, and no second confirmation.",
-						"The scan appears under Arriving while the archive reads it, and turns into a document with a title moments later.",
-					],
-				},
 				shortcuts: {
-					heading: "Start a scan without opening the app",
-					paragraphs: [
-						"Start scanning from the Home Screen icon, a Control Center or Lock Screen control, the Action button, or Siri.",
-					],
+					heading: "Start a scan",
+					description: "Use the Lock Screen, Control Center, Action button, or Siri to open the scanner.",
 				},
 				share: {
-					heading: "Send from any app",
-					paragraphs: [
-						"Share a PDF from Mail, Files, or Safari. Starting in version 1.1, choose Scan from Photos in the More menu to straighten and crop a photo before saving it as a PDF.",
-						"A scan taken without a network reaches the archive later, without you opening the app again.",
-					],
+					heading: "Send from Mail",
+					description: "Share a PDF from Mail, Files, or Safari. Offline uploads wait until you reconnect.",
 				},
 				library: {
-					heading: "Your archive, also offline",
-					paragraphs: [
-						"The app keeps a copy of your archive's records on the phone. Browse by category, sender, or person, and search titles, details, and text, also without a network.",
-					],
-				},
-				details: {
-					heading: "Read the original and its details",
-					paragraphs: [
-						"Open a document to see the original page with its date, amount, due date, and IBAN below it. Tap a fact to copy it, to pay a bill for example.",
-						"Editing, deleting, and retrying stay in the browser.",
-					],
+					heading: "Search offline",
+					description: "Look up a bill by category or search the text of your documents, even without a signal.",
 				},
 			},
 		},
@@ -234,50 +167,32 @@ const english: InterfaceText = {
 			title: "Schublade for Mac: a native library for your archive",
 			description:
 				"A native Mac app for your Schublade archive. Read and search every document offline, and let it collect the folders where your PDFs and scans land.",
-			heading: "Your archive as a Mac library",
+			heading: "for Mac",
 			introduction:
-				"The Mac app is a native window onto your archive, with a sidebar, a list, a reader, and an inspector. It also collects the folders where your paperwork lands.",
-			availabilityNote:
-				"A free download for macOS 14 or later. It updates itself, and it connects to an archive you deployed yourself.",
+				"Automatically file new PDFs from folders on your Mac. Search the archive offline and press Space for Quick Look.",
+			availabilityNote: "Free for macOS 14 or later. Connect your own Schublade archive.",
 			landingSummary: "Collect new PDFs from the folders you choose.",
 			sections: {
-				library: {
-					heading: "Find a document and read it",
-					paragraphs: [
-						"Browse by person, category, tag, or sender. Walk the list with the arrow keys and the reader follows. Press Space for Quick Look.",
-						"The inspector shows the date, amount, due date, and IBAN, ready to copy. Drag a document into Mail or the Finder.",
-					],
+				mail: {
+					heading: "Choose PDFs from Mail",
+					description: "Drag in a message and select the attachments you want. The email stays on your Mac.",
+				},
+				categories: {
+					heading: "Review categories",
+					description:
+						"Select documents or right-click Other to review suggestions. Only checked changes are applied. Requires archive 5.",
 				},
 				search: {
-					heading: "Search as you type",
-					paragraphs: [
-						"Search answers on every keystroke from a copy of your archive on the Mac, also offline. Matches in the text show the sentence around the word you typed.",
-					],
-				},
-				collection: {
-					heading: "It collects your folders",
-					paragraphs: [
-						"Choose folders such as Downloads or the one your scanner writes to. Schublade watches them, asks the archive which files it lacks, and sends only those.",
-						"Schublade asks before sending the PDFs already in a folder. From then on it collects new PDFs automatically.",
-						"Drag a message from Mail into Schublade or choose a saved .eml file. Review the PDFs on your Mac and send only the ones you want. The email stays on your Mac.",
-					],
-				},
-				menuBar: {
-					heading: "Quiet in the menu bar",
-					paragraphs: [
-						"A drawer in the menu bar shows uploads in progress and the five newest documents. Schublade speaks up only when a folder needs a decision or the archive refuses its token.",
-					],
+					heading: "Find the exact line",
+					description: "Search as you type. Open a match to see the words around it in the document.",
 				},
 			},
 		},
 	},
 	platformPage: {
-		deployAction: "Deploy it",
+		support: "Support",
 		appStoreAction: "Download on the App Store",
 		macintoshDownloadAction: "Download for Mac",
-		deployArchiveAction: "Deploy your archive",
-		relatedPostsHeading: "From the blog",
-		comparisonsHeading: "Compare Schublade",
 	},
 	enlargeScreenshot: "Enlarge screenshot",
 	closeScreenshot: "Close screenshot",
@@ -363,7 +278,6 @@ const german: InterfaceText = {
 		blog: "Blog",
 		languageLabel: "Sprache",
 	},
-	availability: { available: "Jetzt verfügbar", coming_soon: "Bald verfügbar" },
 	changelog: {
 		title: "Neues in Schublade",
 		description:
@@ -393,55 +307,24 @@ const german: InterfaceText = {
 			title: "Schublade im Browser: dein Dokumentenarchiv im Web",
 			description:
 				"Richte Schublade auf deinem eigenen Cloudflare-Konto ein. Lade Dateien hoch, leite E-Mails weiter oder schick sie per Skript und finde jedes Dokument wieder.",
-			heading: "Dein Archiv im Browser",
+			heading: "im Browser",
 			introduction:
-				"Die Web-App ist das Archiv selbst. Du richtest sie auf deinem eigenen Cloudflare-Konto ein, und alle in deinem Haushalt melden sich bei denselben Dokumenten an.",
-			availabilityNote: "Open Source. Du richtest es selbst ein, mit dem Quellcode von GitHub.",
+				"Lade PDFs hoch oder leite eine Rechnung weiter. Alle im Haushalt können das Archiv nach Begriffen, Absendern und Beträgen durchsuchen.",
+			availabilityNote: "Dein Archiv läuft auf deinem Cloudflare-Konto im Tarif Workers Paid.",
 			landingSummary: "Finde Rechnungen nach Absender, Betrag oder Stichwort.",
 			sections: {
 				arrival: {
-					heading: "Vier Wege ins Archiv",
-					paragraphs: [
-						"Lade im Browser bis zu 20 PDFs auf einmal hoch, je 25 MB und zusammen 50 MB. Papier kannst du auf dem Handy als PDF scannen.",
-						"Leite Post von einer erlaubten Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert PDF-Anhänge und druckt eine Nachricht ohne Anhang als PDF.",
-						"Erstell in den Einstellungen ein Token, mit dem ein Scanner oder ein Skript Dateien an dein Archiv schickt. Die Schnittstelle ist im Repository beschrieben.",
-						"Ein Sammler beobachtet deine Ordner, fragt das Archiv, welche Dateien ihm fehlen, und schickt nur diese.",
-					],
+					heading: "Anhänge auswählen",
+					description:
+						"Ziehe eine gespeicherte E-Mail ins Browserfenster. Du entscheidest vor dem Hochladen, welche PDFs ins Archiv kommen.",
 				},
 				reading: {
-					heading: "Schublade liest jede Seite",
-					paragraphs: [
-						"Jedes Dokument bekommt Titel, Datum, Absender, Kategorie und Person, dazu Felder wie Beträge und IBANs.",
-						"Ein PDF mit lesbarer Textebene wird aus dieser Ebene gelesen. Scans liest ein Bildmodell auf Workers AI. Liegt eine Seite quer, liest Schublade sie in allen vier Drehungen und behält die beste Lesung.",
-					],
+					heading: "Details prüfen",
+					description: "Vergleiche Datum, Betrag und Kontonummer direkt mit dem Original.",
 				},
-				search: {
-					heading: "Suche über Sprachen hinweg",
-					paragraphs: [
-						"Die Suche verbindet Stichworte mit Bedeutung. So findest du einen Kontoauszug auch dann, wenn darin andere Worte stehen als in deiner Suche. Filtere nach Absender, Kategorie oder Schlagwort und benenne sie um oder führe sie zusammen, wenn sich deine Ablage ändert.",
-					],
-				},
-				identity: {
-					heading: "Jede Datei liegt nur einmal da",
-					paragraphs: [
-						"Schublade erkennt jede Datei an der SHA-256-Prüfsumme ihrer Bytes. Schickst du dieselbe Datei noch einmal, auf welchem Weg auch immer, bekommst du das Dokument, das sie schon enthält. Eine umbenannte oder verschobene Kopie ist dieselbe Datei. Ein neuer Scan desselben Briefs ist eine neue.",
-						"Löschst du ein Dokument, merkt sich Schublade die Datei. Ein Sammler schickt sie dann nie wieder.",
-					],
-				},
-				access: {
-					heading: "Anmeldung und KI-Clients",
-					paragraphs: [
-						"Die Anmeldung übernimmt Cloudflare Access. Eine Installation ist für einen Haushalt, und alle, die sich anmelden dürfen, sehen alle Dokumente.",
-						"Verbinde dein Archiv als Connector mit Claude oder einem anderen MCP-Client. Auf einer Zustimmungsseite erlaubst du das ganze Archiv oder nur die Kategorien, Absender und Schlagworte, die du auswählst. Der Client bekommt vier Werkzeuge, die nur lesen.",
-					],
-				},
-				requirements: {
-					heading: "Was du brauchst",
-					paragraphs: [
-						"Ein Cloudflare-Konto mit dem Workers-Paid-Tarif und aktiviertem Cloudflare Zero Trust. Der kostenlose Zero-Trust-Tarif reicht für 50 Personen. Auf deinem Rechner brauchst du Node.js 24.22 oder neuer und pnpm.",
-						"Ein Befehl fragt, wer sich anmelden darf und wer zum Haushalt gehört, legt alle Ressourcen auf deinem Konto an, stellt den Worker hinter Cloudflare Access bereit und richtet auf Wunsch eine eigene Domain ein.",
-					],
-					command: "pnpm run provision",
+				mobile: {
+					heading: "Unterwegs nachsehen",
+					description: "Öffne dein Archiv im Handy-Browser und finde den Kassenbon noch an der Ladentheke.",
 				},
 			},
 		},
@@ -449,45 +332,24 @@ const german: InterfaceText = {
 			title: "Schublade fürs iPhone: Papier direkt ins Archiv scannen",
 			description:
 				"Scanne einen Brief mit dem iPhone, und er landet in deinem Schublade-Archiv. Teile Dateien aus jeder App und lies und durchsuche deine Dokumente offline.",
-			heading: "Scanne Papier dort, wo es ankommt",
+			heading: "fürs iPhone",
 			introduction:
-				"Post landet auf dem Küchentisch, nicht am Schreibtisch. Die iPhone-App macht aus einem Brief in einem Schritt ein archiviertes Dokument und hat dein ganzes Archiv dabei.",
-			availabilityNote:
-				"Kostenlos im App Store. Die App verbindet sich mit einem Archiv, das du selbst eingerichtet hast, und hat kein eigenes Konto und keinen eigenen Server.",
+				"Scanne einen Brief mit der Kamera. Tippe auf „Sichern“, um alle Seiten als ein durchsuchbares PDF ins Archiv zu senden.",
+			availabilityNote: "Kostenlos ab iOS 18. Du brauchst ein eigenes Schublade-Archiv.",
 			landingSummary: "Scanne mehrere Seiten als ein PDF.",
 			sections: {
-				scan: {
-					heading: "Einen Brief in einem Schritt scannen",
-					paragraphs: [
-						"Scannen öffnet die Dokumentenkamera des Systems. Sichern schickt alle Seiten als ein PDF. Ein fertiger Scan braucht keinen Namen, keinen Ordner und keine zweite Bestätigung.",
-						"Der Scan erscheint unter „Arriving“, während das Archiv ihn liest, und wird kurz darauf zu einem Dokument mit Titel.",
-					],
-				},
 				shortcuts: {
-					heading: "Scannen, ohne die App zu öffnen",
-					paragraphs: [
-						"Starte einen Scan vom Symbol auf dem Home-Bildschirm, mit einem Steuerelement im Kontrollzentrum oder auf dem Sperrbildschirm, mit der Aktionstaste oder mit Siri.",
-					],
+					heading: "Scan starten",
+					description: "Öffne den Scanner über den Sperrbildschirm, das Kontrollzentrum, die Aktionstaste oder Siri.",
 				},
 				share: {
-					heading: "Aus jeder App senden",
-					paragraphs: [
-						"Teile ein PDF aus Mail, Dateien oder Safari. Ab Version 1.1 kannst du mit „Scan from Photos“ im Menü „More“ ein Foto begradigen, zuschneiden und als PDF speichern.",
-						"Ein Scan ohne Netz erreicht das Archiv später, ohne dass du die App noch einmal öffnen musst.",
-					],
+					heading: "Aus Mail senden",
+					description:
+						"Teile ein PDF aus Mail, Dateien oder Safari. Ohne Netz wartet der Upload, bis du wieder online bist.",
 				},
 				library: {
-					heading: "Dein Archiv, auch offline",
-					paragraphs: [
-						"Die App hält eine Kopie der Einträge deines Archivs auf dem iPhone. Stöbere nach Kategorie, Absender oder Person und durchsuche Titel, Details und Text, auch ohne Netz.",
-					],
-				},
-				details: {
-					heading: "Original und Details lesen",
-					paragraphs: [
-						"Öffne ein Dokument, und du siehst die Originalseite, darunter Datum, Betrag, Fälligkeit und IBAN. Tipp auf eine Angabe, um sie zu kopieren, etwa um eine Rechnung zu bezahlen.",
-						"Bearbeiten, Löschen und erneutes Verarbeiten bleiben im Browser.",
-					],
+					heading: "Offline suchen",
+					description: "Finde Rechnungen nach Kategorie oder durchsuche den Text deiner Dokumente auch ohne Empfang.",
 				},
 			},
 		},
@@ -495,50 +357,33 @@ const german: InterfaceText = {
 			title: "Schublade für den Mac: eine native Bibliothek für dein Archiv",
 			description:
 				"Eine native Mac-App für dein Schublade-Archiv. Lies und durchsuche jedes Dokument offline und lass sie die Ordner einsammeln, in denen PDFs und Scans landen.",
-			heading: "Dein Archiv als Mac-Bibliothek",
+			heading: "für den Mac",
 			introduction:
-				"Die Mac-App ist ein natives Fenster auf dein Archiv, mit Seitenleiste, Liste, Leseansicht und Informationen. Außerdem sammelt sie die Ordner ein, in denen dein Papierkram landet.",
-			availabilityNote:
-				"Kostenlos für macOS 14 oder neuer. Sie aktualisiert sich selbst und verbindet sich mit einem Archiv, das du selbst eingerichtet hast.",
+				"Lass neue PDFs aus deinen Ordnern automatisch ablegen. Durchsuche dein Archiv offline und öffne die Vorschau mit der Leertaste.",
+			availabilityNote: "Kostenlos ab macOS 14. Du brauchst ein eigenes Schublade-Archiv.",
 			landingSummary: "Lege PDFs aus deinen Ordnern automatisch ab.",
 			sections: {
-				library: {
-					heading: "Ein Dokument finden und lesen",
-					paragraphs: [
-						"Stöbere nach Person, Kategorie, Schlagwort oder Absender. Geh mit den Pfeiltasten durch die Liste, und die Leseansicht folgt. Die Leertaste öffnet die Übersicht.",
-						"Die Informationen zeigen Datum, Betrag, Fälligkeit und IBAN, bereit zum Kopieren. Zieh ein Dokument in Mail oder in den Finder.",
-					],
+				mail: {
+					heading: "PDFs aus Mail wählen",
+					description: "Ziehe eine Nachricht in die App und wähle die Anhänge aus. Die E-Mail bleibt auf deinem Mac.",
+				},
+				categories: {
+					heading: "Kategorien prüfen",
+					description:
+						"Wähle Dokumente aus oder klicke mit der rechten Maustaste auf „Other“. Du übernimmst nur markierte Vorschläge. Ab Archiv 5.",
 				},
 				search: {
-					heading: "Suche beim Tippen",
-					paragraphs: [
-						"Die Suche antwortet bei jedem Tastendruck aus einer Kopie deines Archivs auf dem Mac, auch offline. Treffer im Text zeigen den Satz rund um dein Suchwort.",
-					],
-				},
-				collection: {
-					heading: "Schublade sammelt deine Ordner ein",
-					paragraphs: [
-						"Wähle Ordner wie Downloads oder den, in den dein Scanner schreibt. Schublade beobachtet sie, fragt das Archiv, welche Dateien ihm fehlen, und schickt nur diese.",
-						"Schublade fragt, bevor es die vorhandenen PDFs schickt. Danach sammelt es neue PDFs automatisch ein.",
-						"Zieh eine Nachricht aus Mail in Schublade oder wähle eine gespeicherte .eml-Datei aus. Du entscheidest, welche PDFs ins Archiv kommen. Die Nachricht bleibt auf dem Mac.",
-					],
-				},
-				menuBar: {
-					heading: "Leise in der Menüleiste",
-					paragraphs: [
-						"Eine Schublade in der Menüleiste zeigt laufende Uploads und die fünf neuesten Dokumente. Schublade meldet sich nur, wenn ein Ordner eine Entscheidung braucht oder das Archiv sein Token ablehnt.",
-					],
+					heading: "Textstellen finden",
+					description:
+						"Schon beim Tippen siehst du Treffer. Öffne einen davon, um die Stelle im Zusammenhang zu lesen.",
 				},
 			},
 		},
 	},
 	platformPage: {
-		deployAction: "Selbst einrichten",
+		support: "Hilfe",
 		appStoreAction: "Laden im App Store",
 		macintoshDownloadAction: "Für Mac laden",
-		deployArchiveAction: "Archiv einrichten",
-		relatedPostsHeading: "Aus dem Blog",
-		comparisonsHeading: "Schublade im Vergleich",
 	},
 	enlargeScreenshot: "Bildschirmfoto vergrößern",
 	closeScreenshot: "Bildschirmfoto schließen",
