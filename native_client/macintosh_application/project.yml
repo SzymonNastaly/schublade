@@ -19,8 +19,8 @@ settings:
     # Every name a person sees derives from this name and the two bundle identifiers below.
     APPLICATION_DISPLAY_NAME: Schublade
     # The version the About panel shows, in the scheme of the iPhone application.
-    MARKETING_VERSION: "1.2"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.3"
+    CURRENT_PROJECT_VERSION: "4"
     ARCHS: arm64
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
