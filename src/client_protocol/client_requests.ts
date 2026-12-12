@@ -2,6 +2,7 @@ import { authenticateApiToken } from "../authentication/api_tokens"
 import { isRestrictedScope, permits } from "../authorization/caller_authorization"
 import { connectDatabase } from "../database/client"
 import { receiveDocument } from "../ingestion/document_reception"
+import { serveCategoryReview } from "./category_review_requests"
 import { levelRefusals, restrictedScopeRefusals } from "./client_paths"
 import { documentStatusResponse, serveContentLookup } from "./collection_requests"
 import { serveDocumentDeletion } from "./document_deletion_requests"
@@ -18,7 +19,11 @@ import type { ClientRouteMatch } from "./client_paths"
  * so the answer reveals no token. Every answer but a route's success is a problem details
  * document, and no answer may be stored, because each one is for the token that asked.
  */
-type ClientRequestEnvironment = UploadEnvironment & Pick<Env, "ARCHIVE_VERSION_RECORD">
+type ClientRequestEnvironment = UploadEnvironment &
+	Pick<
+		Env,
+		"ARCHIVE_VERSION_RECORD" | "AI_RUNTIME" | "AI_GATEWAY_IDENTIFIER" | "PERSON_ASSIGNMENT_MODEL" | "SEARCH_INDEX"
+	>
 
 export async function serveClientRequest(
 	environment: ClientRequestEnvironment,
@@ -70,6 +75,8 @@ async function answerClientRequest(
 				return await receiveDocument(environment, request, { route: route.reception, sha256: route.sha256 })
 			case "document_status":
 				return await documentStatusResponse(database, route.documentId)
+			case "category_review":
+				return await serveCategoryReview(environment, database, request, route.documentId, caller)
 			case "document_deletion":
 				return await serveDocumentDeletion(environment, database, route.documentId, caller)
 		}

@@ -178,6 +178,7 @@ test("every client route answers 401 without a token, 405 to another method, and
 		aroundThePattern: ["Access denied: assertion_missing", "Access denied: assertion_missing"],
 	})
 	const readingRefused = "The API token does not permit reading the archive"
+	const categoryChangeRefused = "The API token does not permit changing categories"
 	const deletingRefused = "The API token does not permit deleting documents"
 	const restrictedRefused =
 		"This API token is restricted to a part of the archive. A collector needs an unrestricted token."
@@ -232,6 +233,13 @@ test("every client route answers 401 without a token, 405 to another method, and
 			readToken: 404,
 			appToken: 404,
 			restrictedToken: restrictedRefused,
+		},
+		[`POST /api/v1/documents/${DOCUMENT_IDENTIFIER}/category_review`]: {
+			...shared("POST"),
+			ingestToken: categoryChangeRefused,
+			readToken: categoryChangeRefused,
+			appToken: 400,
+			restrictedToken: categoryChangeRefused,
 		},
 		[`DELETE /api/v1/documents/${DOCUMENT_IDENTIFIER}`]: {
 			...shared("GET, DELETE"),

@@ -20,12 +20,14 @@ type ClientRoute =
 	| { kind: "content_lookup" }
 	| { kind: "document_reception"; reception: ReceptionRoute; sha256: string }
 	| { kind: "document_status"; documentId: string }
+	| { kind: "category_review"; documentId: string }
 	| { kind: "document_deletion"; documentId: string }
 
 type ClientMethod = "GET" | "POST" | "PUT" | "DELETE"
 
 /** The levels a route can require, each with the refusal of a token below it. */
 export const levelRefusals = {
+	modify: "The API token does not permit changing categories",
 	administer: "The API token does not permit deleting documents",
 	read: "The API token does not permit reading the archive",
 	ingest: "The API token does not permit ingesting documents",
@@ -35,6 +37,7 @@ export const levelRefusals = {
 export const restrictedScopeRefusals = {
 	collector: "This API token is restricted to a part of the archive. A collector needs an unrestricted token.",
 	submission: "This API token is restricted to a part of the archive. Adding documents needs an unrestricted token.",
+	categoryReview: "Reviewing categories needs an unrestricted token.",
 	deletion: "This API token is restricted to a part of the archive. Deleting documents needs an unrestricted token.",
 } as const
 
@@ -115,6 +118,13 @@ export const clientRouteDefinitions: ReadonlyArray<RouteDefinition> = [
 		restrictedScope: "collector",
 		pattern: new RegExp(`^${CLIENT_PATH_PREFIX}/documents/(${DOCUMENT_IDENTIFIER})$`),
 		route: ([, documentId = ""]) => ({ kind: "document_status", documentId }),
+	},
+	{
+		method: "POST",
+		level: "modify",
+		restrictedScope: "categoryReview",
+		pattern: new RegExp(`^${CLIENT_PATH_PREFIX}/documents/(${DOCUMENT_IDENTIFIER})/category_review$`),
+		route: ([, documentId = ""]) => ({ kind: "category_review", documentId }),
 	},
 	// The level of the web's deletion, deleteDocument in caller_authorization.ts.
 	{

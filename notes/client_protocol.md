@@ -45,9 +45,10 @@ The order follows how much of the household's papers a level exposes. Adding a d
 | ------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `ingest`     | "Adds documents"                       | `GET /api/v1/authorization`, the collector's routes, and `submitted_documents`                            |
 | `read`       | "Reads and adds documents"             | Every route of `ingest`, and `GET /api/v1/changes`, `/original`, `/text`, and `/thumbnail` of a document |
-| `administer` | "Reads, adds, and deletes documents"   | Every route of `read`, and `DELETE /api/v1/documents/{id}`                                                |
+| `modify`     | Not issued by Settings                 | Every route of `read`, and `POST /api/v1/documents/{id}/category_review`                                   |
+| `administer` | "Reads, adds, and deletes documents"   | Every route of `modify`, and `DELETE /api/v1/documents/{id}`                                                |
 
-A token of level `ingest` never reads a title, a summary, a text, or an original. The document status route and the lookup answer it only an identifier, a status, and a failure reason. Since 2026-11-29 Settings issues only app tokens. An app token issued from then on has the level `administer`, so the Mac and iPhone apps can delete a document; one issued before has the level `read` and keeps it, so deleting needs a new token. An `ingest` token issued before keeps working. No route for a token needs `modify`, and Settings issues neither `modify` nor `ingest`.
+A token of level `ingest` never reads a title, a summary, a text, or an original. The document status route and the lookup answer it only an identifier, a status, and a failure reason. Since 2026-11-29 Settings issues only app tokens. An app token issued from then on has the level `administer`, so the Mac and iPhone apps can delete a document; one issued before has the level `read` and keeps it, so deleting needs a new token. An `ingest` token issued before keeps working. Settings issues neither `modify` nor `ingest`.
 
 A token issued before 2026-11-22 has the level `ingest`. It keeps uploading and cannot read, so a native application that shows the library needs a new token of the level `read`.
 
@@ -447,6 +448,28 @@ The state of each content, in the order asked. The body is at most 128,000 bytes
 ```
 
 404 answers an identifier no document has.
+
+## POST /api/v1/documents/{id}/category_review
+
+An unrestricted token with at least `modify` permission can request a category suggestion for an archived document. Each request covers one document. The app asks for suggestions only after the user starts a review.
+
+```json
+{ "action": "suggest", "only_other": true }
+```
+
+With `only_other` set, the archive skips any document that has already left Other. Missing documents, documents in ingestion or trash, and documents without usable stored text also return `{"result":"skipped"}`. The classifier reads the stored text once and answers only the category question. The archive writes nothing. A matching category returns `{"result":"unchanged"}`. A different category returns a suggestion with the current document revision in seconds. Both title and current category can be null.
+
+```json
+{ "result": "suggestion", "title": "Midterm 2025", "current": "Other", "proposed": "Education", "revision": 1800000000 }
+```
+
+After approval the app returns the two category names and the revision.
+
+```json
+{ "action": "apply", "current": "Other", "proposed": "Education", "revision": 1800000000 }
+```
+
+The archive checks the revision, current category and destination in the write. It returns `{"result":"skipped"}` when a document has changed or a custom destination has disappeared. A successful change returns `{"result":"applied"}`, updates the journal and search index and announces the change. Applying a suggestion makes no classification request. An oversized request returns 413, an invalid request 400 and a category list exceeding the model limit 422.
 
 ## DELETE /api/v1/documents/{id}
 
