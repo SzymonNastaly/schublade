@@ -1,7 +1,6 @@
 import { z } from "zod"
-import { standardCategories } from "./document_classification"
+import { offeredCategoryNames, standardCategories } from "./document_classification"
 import { firstPageText } from "./document_text"
-import { normalizeTaxonomyName } from "./taxonomy_resolution"
 
 /** The email that delivered a document, as context for its classification. */
 export const mailContextSchema = z.strictObject({
@@ -68,7 +67,7 @@ export function buildFieldExtractionRequest(modelName: string, context: Classifi
  */
 export const DESCRIBED_PAGE_CHARACTERS = 6_000
 export function buildDescriptionRequest(context: ClassificationContext) {
-	const categoryNames = mergeCategoryNames(context.categoryNames)
+	const categoryNames = offeredCategoryNames(context.categoryNames)
 	const definitions = new Map(standardCategories.map((category) => [category.name, category.definition]))
 	const system = [
 		"You file one document of a household archive. Read the first page of its text and answer in JSON.",
@@ -154,15 +153,6 @@ export function buildPersonAssignmentRequest(modelName: string, context: Classif
 /** Both models take the short model name, such as clairic-flash, in the body. */
 function modelSelector(modelName: string): string {
 	return modelName.slice(modelName.lastIndexOf("/") + 1)
-}
-
-/** Existing names first, then each standard name that no existing name already denotes. */
-function mergeCategoryNames(existingNames: ReadonlyArray<string>): Array<string> {
-	const existingKeys = new Set(existingNames.map(normalizeTaxonomyName))
-	const standardNames = standardCategories
-		.map((category) => category.name)
-		.filter((name) => !existingKeys.has(normalizeTaxonomyName(name)))
-	return [...existingNames, ...standardNames]
 }
 
 /**

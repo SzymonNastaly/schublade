@@ -2,7 +2,7 @@ import { FloppyDiskIcon } from "@phosphor-icons/react"
 import { useMutation } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { useId, useState } from "react"
-import { extractedFieldKeys, extractedFieldTypes } from "../ingestion/document_classification"
+import { extractedFieldKeys, extractedFieldTypes, offeredCategoryNames } from "../ingestion/document_classification"
 import { submitDocumentRevision } from "../utilities/server_functions"
 import { ActionButton } from "./controls/action_button"
 import { FailureMessage, SelectionField, TextField } from "./controls/form_fields"
@@ -149,8 +149,8 @@ export function DocumentRevisionForm({ document, facets, onConcluded }: Document
 				))}
 			</datalist>
 			<datalist id={`${listIdentifier}-categories`}>
-				{facets.categories.map((category) => (
-					<option key={category.id} value={category.name} />
+				{offeredCategoryNames(facets.categories.map((category) => category.name)).map((name) => (
+					<option key={name} value={name} />
 				))}
 			</datalist>
 			{revision.isError && <FailureMessage>{revision.error.message}</FailureMessage>}
