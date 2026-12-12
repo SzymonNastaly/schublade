@@ -8,10 +8,9 @@ final class DocumentRowTests: XCTestCase {
 	/// lines, which used to leave only the first digits of the amount visible.
 	@MainActor
 	func testTheFullDateLeavesRoomForTheAmountAtTheLargestTextSize() throws {
-		let host = UIViewController()
-		let window = try TestWindow.showing(host)
-		defer { window.close() }
-		window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+		let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+		let host = UIWindow(windowScene: scene)
+		host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
 		let content = DocumentRowContent(
 			identity: "invoice",
 			row: DocumentRowPresentation(
@@ -28,20 +27,21 @@ final class DocumentRowTests: XCTestCase {
 			spokenValue: nil,
 			updatesFrequently: false
 		)
-		window.traitCollection.performAsCurrent {
+		host.traitCollection.performAsCurrent {
 			let row = content.makeContentView()
-			host.view.addSubview(row)
+			host.addSubview(row)
 			row.translatesAutoresizingMaskIntoConstraints = false
 			NSLayoutConstraint.activate([
-				row.topAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.topAnchor),
-				row.leadingAnchor.constraint(equalTo: host.view.leadingAnchor),
+				row.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor),
+				row.leadingAnchor.constraint(equalTo: host.leadingAnchor),
 				row.widthAnchor.constraint(equalToConstant: 375),
 			])
-			window.layoutIfNeeded()
+			host.layoutIfNeeded()
 		}
 
-		let labels = Self.labels(in: host.view)
+		let labels = Self.labels(in: host)
 		let amount = try XCTUnwrap(labels.first { $0.text?.contains("72.09") == true })
+		XCTAssertEqual(amount.traitCollection.preferredContentSizeCategory, .accessibilityExtraExtraExtraLarge)
 		XCTAssertFalse(amount.isHidden)
 		XCTAssertTrue(labels.contains { !$0.isHidden && $0.text?.contains("22 Sep 2026") == true })
 		let fullText = UILabel()
