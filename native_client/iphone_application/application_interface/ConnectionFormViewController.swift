@@ -153,6 +153,9 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 			statusBarBackdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 			statusBarBackdrop.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
 		])
+		registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (form: Self, _) in
+			form.requestTokenPosition()
+		}
 	}
 
 	/// The backdrop fades in over the first points the content travels under the status bar.
@@ -184,12 +187,22 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 		}
 	}
 
+	/// Focus or a change in text size can move the field without changing the keyboard height.
+	private func requestTokenPosition() {
+		tokenEditingHeight = nil
+		view.setNeedsLayout()
+	}
+
 	/// Position the field on focus and as the keyboard changes the available height. Leave a
 	/// person's own scroll alone. Include Connect only when both rows fit above the keyboard.
 	private func revealToken() {
 		let height = collectionView.bounds.inset(by: collectionView.adjustedContentInset).height
-		guard height != tokenEditingHeight, !collectionView.isDragging,
-		      let tokenPath = dataSource?.indexPath(for: .token),
+		guard height != tokenEditingHeight, !collectionView.isDragging else {
+			return
+		}
+		// After a text size change the header and footer still have their estimated heights.
+		collectionView.layoutIfNeeded()
+		guard let tokenPath = dataSource?.indexPath(for: .token),
 		      let token = collectionView.layoutAttributesForItem(at: tokenPath)?.frame,
 		      let buttonPath = dataSource?.indexPath(for: .connect),
 		      let button = collectionView.layoutAttributesForItem(at: buttonPath)?.frame
@@ -345,8 +358,7 @@ private extension ConnectionFormViewController {
 extension ConnectionFormViewController: UITextFieldDelegate {
 	func textFieldDidBeginEditing(_ textField: UITextField) {
 		if textField === tokenField {
-			tokenEditingHeight = nil
-			view.setNeedsLayout()
+			requestTokenPosition()
 		}
 	}
 

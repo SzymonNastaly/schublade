@@ -34,6 +34,15 @@ final class ConnectionFormTests: XCTestCase {
 		let visible = list.bounds.inset(by: list.adjustedContentInset)
 		XCTAssertTrue(token.isFirstResponder)
 		XCTAssertTrue(visible.contains(token.convert(token.bounds, to: list)))
+
+		window.traitOverrides.preferredContentSizeCategory = .large
+		window.layoutIfNeeded()
+		try await Task.sleep(for: .milliseconds(500))
+		let connect = try XCTUnwrap(form.dataSource?.indexPath(for: .connect))
+		let button = try XCTUnwrap(list.layoutAttributesForItem(at: connect)?.frame)
+		let resized = list.bounds.inset(by: list.adjustedContentInset)
+		XCTAssertTrue(resized.contains(token.convert(token.bounds, to: list)))
+		XCTAssertTrue(resized.contains(button))
 	}
 
 	@MainActor
