@@ -16,10 +16,13 @@ const { id, name, locale, label } = Astro.props
 const { image, frame } = SCREENSHOTS[name]
 const tall = screenshotShape(name) === "tall"
 const text = INTERFACE_TEXT[locale]
+// The two Retina sheets have the same 64-pixel corners at different source sizes.
+// Express the radii against each axis so the frame follows every responsive size.
+const frameStyle = frame === "dialog" ? `--corner-x: ${6400 / image.width}%; --corner-y: ${6400 / image.height}%` : undefined
 const displayWidth = Math.min(tall ? 360 : 1160, image.width)
 ---
 
-<figure class:list={["screen-example", `screen-example--${frame}`, `screen-example--${name}`]}>
+<figure style={frameStyle} class:list={["screen-example", `screen-example--${frame}`, `screen-example--${name}`]}>
 	<button class="screen-example__open" type="button" popovertarget={id} aria-label={`${text.enlargeScreenshot} · ${label}`}>
 		<Picture src={image} alt="" formats={["avif"]} fallbackFormat="webp" widths={[400, 800].filter((width) => width <= image.width)} sizes="(min-width: 980px) 360px, 85vw" loading="lazy" />
 		<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -83,7 +86,20 @@ const displayWidth = Math.min(tall ? 360 : 1160, image.width)
 	.screen-example--iphone_scan_shortcuts .screen-example__open :global(img) { transform: translateY(-44%); }
 	.screen-example--iphone_share_sheet .screen-example__open :global(img) { transform: translateY(-37%); }
 	.screen-example--iphone_search_category .screen-example__open :global(img) { transform: translateY(-17%); }
-	.screen-example--dialog .screen-example__open :global(img) { border-radius: 12px; }
+	/* Clip the white surround before drawing the shadow, including in the full-size view. */
+	.screen-example--dialog :global(img) {
+		clip-path: inset(1px round var(--corner-x) / var(--corner-y));
+	}
+	.screen-example--dialog .screen-example__open :global(picture) {
+		position: absolute;
+		inset: 0;
+		filter: drop-shadow(0 6px 10px rgb(11 36 71 / 22%));
+	}
+	.screen-example--dialog .screen-example__open :global(img) {
+		max-height: none;
+		filter: none;
+	}
+	.screen-example--mac_attachment_review .screen-example__open :global(img) { width: 68%; }
 	.screen-example--browser_phone .screen-example__open :global(img) {
 		border-radius: 9px;
 	}
@@ -146,4 +162,8 @@ const displayWidth = Math.min(tall ? 360 : 1160, image.width)
 	.screen-example__detail :global(.browser-frame--browser_phone) { width: min(95%, 330px, 36dvh); }
 	.screen-example--iphone .screen-example__detail, .screen-example--browser_phone .screen-example__detail { max-width: 380px; }
 	.screen-example--dialog .screen-example__detail { max-width: 820px; }
+	.screen-example--dialog .screen-example__detail :global(img) {
+		width: auto;
+		max-width: 100%;
+	}
 </style>
