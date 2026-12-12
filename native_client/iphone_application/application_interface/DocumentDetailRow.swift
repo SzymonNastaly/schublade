@@ -67,7 +67,7 @@ enum DocumentDetailRow: Equatable {
 	/// `copied` shows a fact's value as "Copied", for the second after its tap.
 	func configure(_ cell: UICollectionViewListCell, copied: Bool) {
 		cell.accessories = []
-		cell.backgroundConfiguration = nil
+		cell.backgroundConfiguration = cell.defaultBackgroundConfiguration()
 		cell.accessibilityTraits = []
 		cell.accessibilityHint = nil
 		cell.accessibilityIdentifier = nil
