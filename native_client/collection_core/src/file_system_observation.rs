@@ -402,13 +402,21 @@ fn hints_of(event: &notify::Event, roots: &BTreeMap<PathBuf, FolderIdentifier>) 
         let Some((root, folder)) = roots.iter().find(|(root, _)| path.starts_with(root)) else {
             continue;
         };
-        let directory = match path.strip_prefix(root).ok().and_then(Path::parent) {
-            Some(parent) => DirectoryKey::from_relative_path(parent),
-            None => DirectoryKey::root(),
-        };
+        let parent = path
+            .strip_prefix(root)
+            .ok()
+            .and_then(Path::parent)
+            .unwrap_or(Path::new(""));
+        // A recursive watcher can report changes inside a package or hidden directory
+        // that the initial survey would never enter. Apply the same rule to every ancestor.
+        if parent.iter().any(|component| {
+            classify_entry_name(&EntryName::new(component), EntryKind::Directory) != NameDisposition::Admitted
+        }) {
+            continue;
+        }
         let hint = DirectoryHint {
             folder: *folder,
-            directory,
+            directory: DirectoryKey::from_relative_path(parent),
             recursive: false,
         };
         if !hints.contains(&hint) {
@@ -678,6 +686,24 @@ mod tests {
         while let Ok(late) = receiver.recv_timeout(Duration::from_millis(300)) {
             assert_ne!(late.directory.as_str(), "", "no hint for the write after the unwatch");
         }
+    }
+
+    #[test]
+    fn events_inside_disregarded_directories_do_not_schedule_a_listing() {
+        let roots = BTreeMap::from([(PathBuf::from("/Downloads"), FOLDER)]);
+        let event = notify::Event::new(notify::EventKind::Any)
+            .add_path(PathBuf::from("/Downloads/bill.pdf.download/bill.pdf"))
+            .add_path(PathBuf::from("/Downloads/Invoices/.temporary/2026/bill.pdf"))
+            .add_path(PathBuf::from("/Downloads/Reader.app/Contents/Guide.pdf"))
+            .add_path(PathBuf::from("/Downloads/Invoices/bill.pdf"));
+        assert_eq!(
+            hints_of(&event, &roots),
+            vec![DirectoryHint {
+                folder: FOLDER,
+                directory: DirectoryKey::from_relative_path(Path::new("Invoices")),
+                recursive: false,
+            }]
+        );
     }
 
     #[test]
