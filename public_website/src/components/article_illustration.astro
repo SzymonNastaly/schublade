@@ -1,0 +1,127 @@
+---
+import { DRAWER_EMBLEM_MARKUP, DRAWER_EMBLEM_VIEW_BOX } from "../brand_drawings.ts"
+
+interface Props {
+	subject: string
+}
+
+const { subject } = Astro.props
+const shades: Record<string, string> = {
+	"email-forwarding": "#62a7f5",
+	"claude-connector": "#b2a1f7",
+	"paperless-routine": "#50c5a5",
+	"content-identity": "#ffb53d",
+	"reading-receipts": "#f39771",
+	"own-account": "#64a6fd",
+	"google-drive": "#ffb53d",
+	"paperless-ngx": "#57c4aa",
+}
+---
+
+<div class="illustration" aria-hidden="true" style={`--tint: ${shades[subject] ?? "#69abf5"}`}>
+	<svg viewBox="0 0 240 168" fill="none" stroke="#0b2447" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+		<ellipse cx="121" cy="146" rx="76" ry="7" fill="#3268a4" opacity=".14" stroke="none" />
+		<path d="M37 39v14m-7-7h14m155 76v10m-5-5h10" stroke="#518bc4" />
+		<path d="M190 27v18m-9-9h18" stroke="#ed9b27" />
+		<circle cx="27" cy="112" r="3" fill="#54b99e" stroke="none" />
+		<circle cx="212" cy="79" r="3.5" fill="#518bc4" stroke="none" />
+		{subject === "email-forwarding" ? (
+			<g transform="rotate(-6 120 90)">
+				<path d="M52 72l61-46q7-6 14 0l61 46v60a7 7 0 0 1-7 7H59a7 7 0 0 1-7-7Z" fill="#e69a29"/>
+				<rect x="73" y="21" width="94" height="100" rx="6" fill="white"/>
+				<path d="M88 39h37" stroke="#0b5cbf" stroke-width="7"/>
+				<path d="M88 56h62M88 67h49M88 78h36" stroke="#89a5c9" stroke-width="4"/>
+				<path d="M52 72l68 39 68-39v60q0 7-7 7H59q-7 0-7-7Z" fill="#ffb53d"/>
+				<path d="m55 136 59-36q6-4 12 0l59 36" fill="#ffd26b"/>
+				<circle cx="163" cy="48" r="21" fill="#62d6b1"/>
+				<path d="m153 48 7 7 13-15" stroke-width="5"/>
+			</g>
+		) : subject === "google-drive" ? (
+			<g>
+				<path d="M74 111a28 28 0 0 1-1-56 39 39 0 0 1 74-8 33 33 0 1 1 19 64Z" fill="white"/>
+				<path d="M73 109h99" stroke="#a7ccff" stroke-width="6"/>
+				<g transform="rotate(-6 128 111)">
+					<path d="M74 134V77q0-6 6-6h29l10 11h49q6 0 6 6v46Z" fill="#ed9822"/>
+					<path d="M75 132l-6-34q-1-5 5-5h104q6 0 5 5l-7 34q-1 6-7 6H82q-6 0-7-6Z" fill="#ffca59"/>
+					<path d="M119 107h33" stroke="white" stroke-width="6"/>
+				</g>
+			</g>
+		) : subject === "devonthink" ? (
+			<g>
+				<path d="M105 108h30l8 29H97Z" fill="#accfff"/>
+				<path d="M86 139h68" stroke-width="5"/>
+				<rect x="46" y="35" width="148" height="90" rx="10" fill="#87baff"/>
+				<rect x="54" y="43" width="132" height="71" rx="4" fill="white"/>
+				<path d="M56 46h37v65H56Z" fill="#dbeaff" stroke="none"/>
+				<path d="M65 57h18m-18 12h13m-13 12h18" stroke="#7199c9"/>
+				<rect x="108" y="24" width="60" height="79" rx="5" fill="#ffda87" transform="rotate(8 138 64)" />
+				<rect x="97" y="21" width="59" height="76" rx="5" fill="white" transform="rotate(-5 128 57)" />
+				<path d="m110 39 30-3m-29 16 24-2m-23 15 34-3" stroke="#548fd4" stroke-width="5"/>
+			</g>
+		) : subject === "paperless-ngx" ? (
+			<g>
+				<path d="M66 74V58l54-40 54 40v16" fill="white"/>
+				<path d="m54 60 66-49 66 49" stroke-width="6"/>
+				<rect x="59" y="62" width="122" height="38" rx="8" fill="#8fe0cc"/>
+				<rect x="59" y="102" width="122" height="38" rx="8" fill="#58c2a8"/>
+				<path d="M77 81h42m-42 40h42" stroke-width="5"/>
+				<circle cx="160" cy="81" r="6" fill="white"/><circle cx="160" cy="121" r="6" fill="#ffcb61"/>
+			</g>
+		) : subject === "claude-connector" ? (
+			<g>
+				<path d="M114 66h61a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10h-5v14l-20-14h-36a10 10 0 0 1-10-10V76a10 10 0 0 1 10-10Z" fill="#ffca59"/>
+				<path d="M61 33h73a11 11 0 0 1 11 11v48a11 11 0 0 1-11 11h-39l-23 17v-17H61a11 11 0 0 1-11-11V44a11 11 0 0 1 11-11Z" fill="white"/>
+				<path d="M98 45q3 20 24 22-21 4-24 23-5-19-24-23 19-2 24-22Z" fill="#ad9af5"/>
+				<path d="M129 115h37" stroke-width="5"/>
+			</g>
+		) : subject === "paperless-routine" ? (
+			<g transform="rotate(-6 120 80)">
+				<rect x="62" y="35" width="114" height="102" rx="9" fill="white"/>
+				<path d="M62 64V44a9 9 0 0 1 9-9h96a9 9 0 0 1 9 9v20Z" fill="#65c8b3"/>
+				<path d="M87 23v23m64-23v23" stroke-width="7"/>
+				<path d="M84 84h7m19 0h7m19 0h7m-59 24h7m19 0h7" stroke="#719acf" stroke-width="9"/>
+				<circle cx="164" cy="115" r="25" fill="#ffca59"/>
+				<path d="m153 114 8 9 15-17" stroke-width="5"/>
+			</g>
+		) : subject === "own-account" ? (
+			<g>
+				<path d="M84 78V56a36 36 0 0 1 72 0v22" stroke-width="17"/>
+				<path d="M84 78V56a36 36 0 0 1 72 0v22" stroke="#c3ddff" stroke-width="11"/>
+				<rect x="66" y="66" width="108" height="73" rx="10" fill="#ffc352"/>
+				<path d="M115 105a10 10 0 1 1 10 0l2 15h-14Z" fill="#0b2447"/>
+			</g>
+		) : subject === "reading-receipts" || subject === "content-identity" ? (
+			<g>
+				{subject === "content-identity" && <rect x="88" y="28" width="83" height="110" rx="6" fill="#ffca59" transform="rotate(10 130 83)"/>}
+				<g transform="rotate(-8 108 80)">
+					<path d="M67 21h82v114l-10-7-10 7-10-7-10 7-10-7-10 7-10-7-12 7Z" fill="white"/>
+					<path d="M82 42h27" stroke="#3476c5" stroke-width="7"/>
+					<path d="M82 62h49M82 76h35M82 90h49M82 105h22" stroke="#91acd0" stroke-width="5"/>
+				</g>
+				{subject === "reading-receipts" ? (
+					<g><path d="m158 108 24 26" stroke-width="12"/><circle cx="143" cy="90" r="27" fill="#b9ddff" fill-opacity=".92"/><path d="M129 86q3-10 13-11" stroke="white" stroke-width="6"/></g>
+				) : (
+					<g><circle cx="158" cy="108" r="23" fill="#69d0b1"/><path d="m147 107 8 8 15-16" stroke-width="5"/></g>
+				)}
+			</g>
+		) : (
+			<svg x="49" y="12" width="156" height="142" viewBox={DRAWER_EMBLEM_VIEW_BOX} set:html={DRAWER_EMBLEM_MARKUP} />
+		)}
+	</svg>
+</div>
+
+<style>
+	.illustration {
+		display: grid;
+		place-items: center;
+		background-color: color-mix(in srgb, var(--tint) 20%, var(--color-page));
+		background-image: radial-gradient(circle, color-mix(in srgb, var(--tint) 35%, transparent) 1px, transparent 1.3px);
+		background-size: 15px 15px;
+		border-radius: 18px;
+	}
+	.illustration > svg {
+		display: block;
+		width: 88%;
+		max-height: 88%;
+	}
+</style>

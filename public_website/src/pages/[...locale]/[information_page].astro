@@ -1,5 +1,6 @@
 ---
 import { render } from "astro:content"
+import MarkedText from "../../components/marked_text.astro"
 import PageLayout from "../../components/page_layout.astro"
 import { readInformationPages, type InformationPageEntry } from "../../content_entries.ts"
 import { INTERFACE_TEXT } from "../../localization/interface_text.ts"
@@ -24,8 +25,8 @@ const { Content } = await render(page.entry)
 ---
 
 <PageLayout locale={locale} title={data.title} description={data.description} pagePath={pagePath}>
-	<article class="article">
-		<h1>{data.title}</h1>
+	<article class="article information-page">
+		<h1><MarkedText>{data.title}</MarkedText></h1>
 		<p class="article-meta">
 			<time datetime={data.updatedOn.toISOString().slice(0, 10)}>
 				{INTERFACE_TEXT[locale].blogPost.updatedOn(formatDate(locale, data.updatedOn))}

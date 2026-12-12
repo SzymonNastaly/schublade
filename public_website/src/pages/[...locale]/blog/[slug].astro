@@ -1,5 +1,6 @@
 ---
 import { render } from "astro:content"
+import ArticleIllustration from "../../../components/article_illustration.astro"
 import BreadcrumbTrail from "../../../components/breadcrumb_trail.astro"
 import PageLayout from "../../../components/page_layout.astro"
 import PostList from "../../../components/post_list.astro"
@@ -34,7 +35,6 @@ const { locale, pagePath } = post
 const data = post.entry.data
 const text = INTERFACE_TEXT[locale]
 const { Content } = await render(post.entry)
-const otherVersions = translations.filter((translation) => translation.locale !== locale)
 const breadcrumbs = [
 	{ name: text.breadcrumbHome, path: localizedPath(locale, "") },
 	{ name: text.blogIndex.heading, path: localizedPath(locale, "blog/") },
@@ -57,42 +57,34 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 >
 	<article class="article">
 		<BreadcrumbTrail label={text.navigation.breadcrumbLabel} items={breadcrumbs} />
-		<h1>{data.title}</h1>
-		<p class="article-meta">
-			<time datetime={isoDate(data.publishedOn)}>{formatDate(locale, data.publishedOn)}</time>
-			{
-				data.updatedOn && (
-					<>
-						<span aria-hidden="true">·</span>
-						<time datetime={isoDate(data.updatedOn)}>{text.blogPost.updatedOn(formatDate(locale, data.updatedOn))}</time>
-					</>
-				)
-			}
-			<span aria-hidden="true">·</span>
-			<span>{text.blogPost.readingTime(readingMinutes(post))}</span>
-		</p>
-		{
-			data.tags.length > 0 && (
-				<ul class="tag-list" aria-label={text.blogPost.tagsLabel}>
-					{data.tags.map((tag) => (
-						<li>{tag}</li>
-					))}
-				</ul>
-			)
-		}
-		{
-			otherVersions.map((version) => (
-				<p class="other-language">
-					<a
-						href={localizedPath(version.locale, version.pagePath)}
-						hreflang={LOCALES[version.locale].languageTag}
-						lang={LOCALES[version.locale].languageTag}
-					>
-						{INTERFACE_TEXT[version.locale].blogPost.readInThisLanguage}
-					</a>
+		<header class="article-heading">
+			<div>
+				<h1>{data.title}</h1>
+				<p class="article-meta">
+					<time datetime={isoDate(data.publishedOn)}>{formatDate(locale, data.publishedOn)}</time>
+					{
+						data.updatedOn && (
+							<>
+								<span aria-hidden="true">·</span>
+								<time datetime={isoDate(data.updatedOn)}>{text.blogPost.updatedOn(formatDate(locale, data.updatedOn))}</time>
+							</>
+						)
+					}
+					<span aria-hidden="true">·</span>
+					<span>{text.blogPost.readingTime(readingMinutes(post))}</span>
 				</p>
-			))
-		}
+				{
+					data.tags.length > 0 && (
+						<ul class="tag-list" aria-label={text.blogPost.tagsLabel}>
+							{data.tags.map((tag) => (
+								<li>{tag}</li>
+							))}
+						</ul>
+					)
+				}
+			</div>
+			<ArticleIllustration subject={data.translationKey} />
+		</header>
 		<div class="prose">
 			<Content />
 		</div>

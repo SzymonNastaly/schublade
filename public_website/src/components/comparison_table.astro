@@ -1,0 +1,34 @@
+---
+import type { Comparison } from "../content_entries.ts"
+import { INTERFACE_TEXT } from "../localization/interface_text.ts"
+
+interface Props {
+	comparison: Comparison
+	aspects: Comparison["entry"]["data"]["aspects"]
+}
+
+const { comparison, aspects } = Astro.props
+const data = comparison.entry.data
+const text = INTERFACE_TEXT[comparison.locale].comparison
+---
+
+<div class="table-frame">
+	<table class="comparison-table">
+		<thead>
+			<tr>
+				<th scope="col">{text.aspectColumn}</th>
+				<th scope="col">{text.schubladeColumn}</th>
+				<th scope="col">{data.competitor}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{aspects.map((aspect) => (
+				<tr>
+					<th scope="row">{aspect.aspect}</th>
+					<td><strong class="mobile-label">{text.schubladeColumn}</strong>{aspect.schublade}</td>
+					<td><strong class="mobile-label">{data.competitor}</strong>{aspect.competitor}</td>
+				</tr>
+			))}
+		</tbody>
+	</table>
+</div>

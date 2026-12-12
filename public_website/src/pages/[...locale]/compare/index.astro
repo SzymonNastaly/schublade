@@ -1,4 +1,6 @@
 ---
+import ArticleIllustration from "../../../components/article_illustration.astro"
+import MarkedText from "../../../components/marked_text.astro"
 import PageLayout from "../../../components/page_layout.astro"
 import { readComparisons } from "../../../content_entries.ts"
 import { INTERFACE_TEXT } from "../../../localization/interface_text.ts"
@@ -18,24 +20,27 @@ const comparisons = (await readComparisons()).filter((comparison) => comparison.
 ---
 
 <PageLayout locale={locale} title={text.title} description={text.description} pagePath="compare/">
-	<header class="page-header">
-		<h1>{text.heading}</h1>
-		<p class="lead">{text.introduction}</p>
-	</header>
-	{
-		comparisons.length === 0 ? (
-			<p class="empty-note">{text.empty}</p>
-		) : (
-			<ul class="comparison-cards">
-				{comparisons.map((comparison) => (
-					<li class="comparison-card">
-						<h2>
-							<a href={localizedPath(locale, comparison.pagePath)}>{comparison.entry.data.title}</a>
-						</h2>
-						<p>{comparison.entry.data.summary}</p>
-					</li>
-				))}
-			</ul>
-		)
-	}
+	<div class="collection">
+		<header class="section-heading">
+			<h1><MarkedText>{text.heading}</MarkedText></h1>
+			<p class="lead">{text.introduction}</p>
+		</header>
+		{
+			comparisons.length === 0 ? (
+				<p class="empty-note">{text.empty}</p>
+			) : (
+				<ul class="comparison-cards">
+					{comparisons.map((comparison) => (
+						<li class="comparison-card">
+							<a href={localizedPath(locale, comparison.pagePath)}>
+								<ArticleIllustration subject={comparison.competitorSlug} />
+								<h2>{comparison.entry.data.competitor} <span aria-hidden="true">→</span></h2>
+								<p>{comparison.entry.data.summary}</p>
+							</a>
+						</li>
+					))}
+				</ul>
+			)
+		}
+	</div>
 </PageLayout>

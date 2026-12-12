@@ -55,18 +55,17 @@ export interface InterfaceText {
 	screenshotDescriptions: Record<ScreenshotName, string>
 	comparisonIndex: PageMetadataText & { heading: string; introduction: string; empty: string }
 	comparison: {
+		additionalAspects: string
 		aspectColumn: string
 		schubladeColumn: string
 		sourcesHeading: string
 		checkedOn: (date: string) => string
 	}
-	blogIndex: PageMetadataText & { heading: string; introduction: string; empty: string; feedLabel: string }
+	blogIndex: PageMetadataText & { heading: string; empty: string; feedLabel: string }
 	blogPost: {
 		readingTime: (minutes: number) => string
 		updatedOn: (date: string) => string
 		tagsLabel: string
-		/** The link to this locale's version of a post, written in this locale. */
-		readInThisLanguage: string
 		morePostsHeading: string
 	}
 	breadcrumbHome: string
@@ -223,23 +222,22 @@ const english: InterfaceText = {
 		title: "Schublade compared with other document archives",
 		description:
 			"How Schublade differs from other ways to keep household paperwork: where each one runs, how it reads documents, and what it costs to operate.",
-		heading: "Schublade compared",
-		introduction:
-			"Each comparison lists what we checked about the other product, the sources, and the day we checked them.",
+		heading: "Compare",
+		introduction: "See how Schublade compares on filing, sharing, and hosting.",
 		empty: "Comparisons are on their way.",
 	},
 	comparison: {
+		additionalAspects: "Compare apps, search, email, and more",
 		aspectColumn: "Aspect",
 		schubladeColumn: "Schublade",
 		sourcesHeading: "Sources",
-		checkedOn: (date) => `Checked on ${date}.`,
+		checkedOn: (date) => `Competitor details checked ${date}`,
 	},
 	blogIndex: {
 		title: "Schublade blog: paperwork, scanning, and self-hosting",
 		description:
 			"Articles about keeping household paperwork in order: scanning and text recognition, searching documents, and running your own archive on Cloudflare.",
 		heading: "Blog",
-		introduction: "Notes on paperwork, scanning, and running your own document archive.",
 		empty: "The first posts are on their way.",
 		feedLabel: "RSS feed",
 	},
@@ -247,7 +245,6 @@ const english: InterfaceText = {
 		readingTime: (minutes) => `${minutes} min read`,
 		updatedOn: (date) => `Updated ${date}`,
 		tagsLabel: "Tags",
-		readInThisLanguage: "Read this article in English",
 		morePostsHeading: "More from the blog",
 	},
 	breadcrumbHome: "Home",
@@ -414,23 +411,22 @@ const german: InterfaceText = {
 		title: "Schublade im Vergleich mit anderen Dokumentenarchiven",
 		description:
 			"Worin sich Schublade von anderen Wegen unterscheidet, Papierkram aufzubewahren: wo es läuft, wie es Dokumente liest und was der Betrieb kostet.",
-		heading: "Schublade im Vergleich",
-		introduction:
-			"Jeder Vergleich nennt, was wir über das andere Produkt geprüft haben, die Quellen und den Tag der Prüfung.",
+		heading: "Vergleiche",
+		introduction: "Vergleiche Schublade bei Ablage, Freigaben und Betrieb.",
 		empty: "Die Vergleiche folgen bald.",
 	},
 	comparison: {
+		additionalAspects: "Apps, Suche, E-Mail und mehr vergleichen",
 		aspectColumn: "Punkt",
 		schubladeColumn: "Schublade",
 		sourcesHeading: "Quellen",
-		checkedOn: (date) => `Geprüft am ${date}.`,
+		checkedOn: (date) => `Angaben zum anderen Anbieter geprüft am ${date}`,
 	},
 	blogIndex: {
 		title: "Schublade-Blog: Papierkram, Scannen und eigenes Hosting",
 		description:
 			"Artikel rund um Ordnung im Papierkram: Scannen und Texterkennung, Dokumente durchsuchen und dein eigenes Archiv auf Cloudflare betreiben.",
 		heading: "Blog",
-		introduction: "Über Papierkram, Scannen und dein eigenes Dokumentenarchiv.",
 		empty: "Die ersten Artikel folgen bald.",
 		feedLabel: "RSS-Feed",
 	},
@@ -438,7 +434,6 @@ const german: InterfaceText = {
 		readingTime: (minutes) => `${minutes} Min. Lesezeit`,
 		updatedOn: (date) => `Aktualisiert am ${date}`,
 		tagsLabel: "Schlagworte",
-		readInThisLanguage: "Diesen Artikel auf Deutsch lesen",
 		morePostsHeading: "Mehr aus dem Blog",
 	},
 	breadcrumbHome: "Start",

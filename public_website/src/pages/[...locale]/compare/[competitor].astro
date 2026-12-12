@@ -1,5 +1,7 @@
 ---
 import { render } from "astro:content"
+import ArticleIllustration from "../../../components/article_illustration.astro"
+import ComparisonTable from "../../../components/comparison_table.astro"
 import BreadcrumbTrail from "../../../components/breadcrumb_trail.astro"
 import PageLayout from "../../../components/page_layout.astro"
 import { readComparisons, type Comparison } from "../../../content_entries.ts"
@@ -29,6 +31,7 @@ const { comparison, alternates } = Astro.props
 const { locale, pagePath } = comparison
 const data = comparison.entry.data
 const text = INTERFACE_TEXT[locale]
+const primaryAspectCount = 4
 const { Content } = await render(comparison.entry)
 const breadcrumbs = [
 	{ name: text.breadcrumbHome, path: localizedPath(locale, "") },
@@ -47,36 +50,27 @@ const breadcrumbs = [
 >
 	<article class="article">
 		<BreadcrumbTrail label={text.navigation.breadcrumbLabel} items={breadcrumbs} />
-		<h1>{data.title}</h1>
-		<p class="lead">{data.summary}</p>
-		<div class="table-frame">
-			<table class="comparison-table">
-				<thead>
-					<tr>
-						<th scope="col">{text.comparison.aspectColumn}</th>
-						<th scope="col">{text.comparison.schubladeColumn}</th>
-						<th scope="col"><a href={data.competitorUrl}>{data.competitor}</a></th>
-					</tr>
-				</thead>
-				<tbody>
-					{
-						data.aspects.map((aspect) => (
-							<tr>
-								<th scope="row">{aspect.aspect}</th>
-								<td>{aspect.schublade}</td>
-								<td>{aspect.competitor}</td>
-							</tr>
-						))
-					}
-				</tbody>
-			</table>
-		</div>
+		<header class="article-heading">
+			<div>
+				<h1>{data.title}</h1>
+				<p class="lead">{data.summary}</p>
+			</div>
+			<ArticleIllustration subject={comparison.competitorSlug} />
+		</header>
+		<ComparisonTable comparison={comparison} aspects={data.aspects.slice(0, primaryAspectCount)} />
+		{data.aspects.length > primaryAspectCount && (
+			<details class="additional-aspects">
+				<summary>{text.comparison.additionalAspects}</summary>
+				<ComparisonTable comparison={comparison} aspects={data.aspects.slice(primaryAspectCount)} />
+			</details>
+		)}
 		<div class="prose">
 			<Content />
 		</div>
-		<section class="sources">
-			<h2>{text.comparison.sourcesHeading}</h2>
+		<details class="sources">
+			<summary>{text.comparison.sourcesHeading} · {text.comparison.checkedOn(formatDate(locale, data.verifiedOn))}</summary>
 			<ul>
+				<li><a href={data.competitorUrl}>{data.competitor}</a></li>
 				{
 					data.sources.map((source) => (
 						<li>
@@ -85,9 +79,6 @@ const breadcrumbs = [
 					))
 				}
 			</ul>
-			<p class="checked-on">
-				<time datetime={data.verifiedOn.toISOString().slice(0, 10)}>{text.comparison.checkedOn(formatDate(locale, data.verifiedOn))}</time>
-			</p>
-		</section>
+		</details>
 	</article>
 </PageLayout>

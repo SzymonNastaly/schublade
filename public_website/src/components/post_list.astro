@@ -1,6 +1,8 @@
 ---
-import type { BlogPost } from "../content_entries.ts"
+import { readingMinutes, type BlogPost } from "../content_entries.ts"
+import { INTERFACE_TEXT } from "../localization/interface_text.ts"
 import { formatDate, localizedPath, type Locale } from "../localization/locales.ts"
+import ArticleIllustration from "./article_illustration.astro"
 
 interface Props {
 	locale: Locale
@@ -9,24 +11,26 @@ interface Props {
 }
 
 const { locale, posts, headingLevel: Heading } = Astro.props
+const featured = Heading === "h2"
 ---
 
-<ul class="post-list">
-	{
-		posts.map((post) => (
-			<li>
-				<article>
-					<Heading class="post-list__title">
-						<a href={localizedPath(locale, post.pagePath)}>{post.entry.data.title}</a>
-					</Heading>
-					<p class="post-list__date">
+<ul class:list={["post-list", featured && "post-list--featured"]}>
+	{posts.map((post, index) => (
+		<li>
+			<a href={localizedPath(locale, post.pagePath)}>
+				<ArticleIllustration subject={post.entry.data.translationKey} />
+				<div>
+					<p class="article-meta">
 						<time datetime={post.entry.data.publishedOn.toISOString().slice(0, 10)}>
 							{formatDate(locale, post.entry.data.publishedOn)}
 						</time>
+						<span aria-hidden="true">·</span>
+						<span>{INTERFACE_TEXT[locale].blogPost.readingTime(readingMinutes(post))}</span>
 					</p>
-					<p>{post.entry.data.description}</p>
-				</article>
-			</li>
-		))
-	}
+					<Heading>{post.entry.data.title}</Heading>
+					{featured && index === 0 && <p class="post-summary">{post.entry.data.description}</p>}
+				</div>
+			</a>
+		</li>
+	))}
 </ul>
