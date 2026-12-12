@@ -3,7 +3,6 @@ import { Picture } from "astro:assets"
 import portrait from "../../assets/szymon_nastaly.webp"
 import macLibrary from "../../assets/screenshots/mac_library_reader.png"
 import webArchive from "../../assets/screenshots/web_archive_filter.png"
-import MarkedText from "../../components/marked_text.astro"
 import PageLayout from "../../components/page_layout.astro"
 import ScreenshotPicture from "../../components/screenshot_picture.astro"
 import { INTERFACE_TEXT } from "../../localization/interface_text.ts"
@@ -39,7 +38,7 @@ const landing = text.landing
 			<div class="hero__text">
 				<h1>
 					{landing.headline}
-					<MarkedText>{landing.headlineEmphasis}</MarkedText>
+					<span>{landing.headlineEmphasis}</span>
 				</h1>
 				<p class="lead">{landing.subheadline}</p>
 				<div class="actions">
@@ -134,7 +133,7 @@ const landing = text.landing
 			/>
 		</div>
 		<div>
-			<h2 id="about-heading"><span>{landing.greeting}</span> <MarkedText>Szymon Nastaly</MarkedText></h2>
+			<h2 id="about-heading"><span>{landing.greeting}</span> <span class="about__name">Szymon Nastaly</span></h2>
 			<p>{landing.introduction}</p>
 			<div class="about__links">
 				<a href="https://szymonnastaly.com/" rel="author">
@@ -168,20 +167,8 @@ const landing = text.landing
 	}
 
 	.about__portrait {
-		position: relative;
-		isolation: isolate;
 		width: 136px;
 		justify-self: center;
-	}
-
-	.about__portrait::before {
-		content: "";
-		position: absolute;
-		inset: 0;
-		background: var(--color-drawer);
-		border-radius: 20px;
-		transform: rotate(-7deg);
-		z-index: -1;
 	}
 
 	.about__portrait picture {
@@ -207,10 +194,7 @@ const landing = text.landing
 
 	.about h2 > span { white-space: nowrap; }
 
-	.about :global(.marked-text) {
-		display: inline-block;
-		margin: 0;
-	}
+	.about__name { color: var(--color-primary); }
 
 	.about p {
 		margin: 20px 0 14px;

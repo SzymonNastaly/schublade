@@ -1,7 +1,6 @@
 ---
 import ScreenshotDetail from "../../../components/screenshot_detail.astro"
 import PageLayout from "../../../components/page_layout.astro"
-import MarkedText from "../../../components/marked_text.astro"
 import { INTERFACE_TEXT } from "../../../localization/interface_text.ts"
 import { formatDate, localeParameters, type Locale } from "../../../localization/locales.ts"
 import { RELEASE_PRODUCTS, releaseHistory } from "../../../release_history.ts"
@@ -23,7 +22,7 @@ const labels = { all: text.all, archive: text.archive, mac: PLATFORMS.mac.label,
 <PageLayout locale={locale} title={text.title} description={text.description} pagePath="changelog/">
 	<div class="release-history">
 		<header class="section-heading">
-			<h1><MarkedText>{text.heading}</MarkedText></h1>
+			<h1>{text.heading}</h1>
 			<a class="arrow-link" href={`${REPOSITORY_URL}#upgrade`}>{text.upgrade}</a>
 		</header>
 		<fieldset class="release-filter" aria-label={text.filter}>

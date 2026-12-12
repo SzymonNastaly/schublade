@@ -1,5 +1,4 @@
 ---
-import MarkedText from "../../components/marked_text.astro"
 import PageLayout from "../../components/page_layout.astro"
 import ScreenshotDetail from "../../components/screenshot_detail.astro"
 import ScreenshotPicture from "../../components/screenshot_picture.astro"
@@ -44,7 +43,7 @@ if (platform === "mac" && !LATEST_MACINTOSH_RELEASE) {
 	<section class:list={["hero", "application-hero", `application-hero--${platform}`]}>
 		<div class="hero__inner">
 			<div class="hero__text">
-				<h1>Schublade <MarkedText>{pageText.heading}</MarkedText></h1>
+				<h1>Schublade <span>{pageText.heading}</span></h1>
 				<p class="lead">{pageText.introduction}</p>
 				<div class="actions">
 					{platform === "iphone" && (

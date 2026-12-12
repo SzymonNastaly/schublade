@@ -120,7 +120,7 @@ const english: InterfaceText = {
 		licenseAction: "AGPL-3.0 license",
 		greeting: "Hi, I’m",
 		introduction:
-			"I study computer science at ETH Zürich and build Schublade. I use it to find a bill without having to remember whether it came by email or in the post.",
+			"I study computer science at ETH Zürich and build Schublade. I use it to find old PDFs and other documents, even when I can’t remember where they came from.",
 		emailAction: "Email me",
 	},
 	platformPages: {
@@ -310,7 +310,7 @@ const german: InterfaceText = {
 		licenseAction: "Lizenz AGPL-3.0",
 		greeting: "Hallo, ich bin",
 		introduction:
-			"Ich studiere Informatik an der ETH Zürich und entwickle Schublade. Wenn ich eine Rechnung suche, will ich nicht erst überlegen, ob sie per Post oder per E-Mail kam.",
+			"Ich studiere Informatik an der ETH Zürich und entwickle Schublade. Damit finde ich alte PDFs und andere Dokumente wieder, auch wenn ich nicht mehr weiß, woher sie stammen.",
 		emailAction: "Schreib mir",
 	},
 	platformPages: {

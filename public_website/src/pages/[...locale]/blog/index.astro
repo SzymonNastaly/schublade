@@ -1,5 +1,4 @@
 ---
-import MarkedText from "../../../components/marked_text.astro"
 import PageLayout from "../../../components/page_layout.astro"
 import PostList from "../../../components/post_list.astro"
 import { readBlogPosts } from "../../../content_entries.ts"
@@ -22,7 +21,7 @@ const posts = (await readBlogPosts()).filter((post) => post.locale === locale)
 <PageLayout locale={locale} title={text.title} description={text.description} pagePath="blog/">
 	<div class="collection">
 		<header class="section-heading">
-			<h1><MarkedText>{text.heading}</MarkedText></h1>
+			<h1>{text.heading}</h1>
 			<a class="arrow-link" href={localizedPath(locale, "blog/rss.xml")}>{text.feedLabel}</a>
 		</header>
 		{posts.length === 0 ? <p class="empty-note">{text.empty}</p> : <PostList locale={locale} posts={posts} headingLevel="h2" />}
