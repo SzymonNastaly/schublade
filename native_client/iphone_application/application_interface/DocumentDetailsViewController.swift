@@ -88,7 +88,10 @@ final class DocumentDetailsViewController: UIViewController, UICollectionViewDat
 		super.viewDidLoad()
 		view.backgroundColor = Self.sheetBackground
 		collectionView.backgroundColor = .clear
-		collectionView.contentInsetAdjustmentBehavior = .never
+		// Let the list account for the toolbar. With .never its safe area reached the cells
+		// instead, so a row crossing the toolbar changed its own height on every layout pass.
+		collectionView.contentInsetAdjustmentBehavior = .always
+		collectionView.verticalScrollIndicatorInsets.top = Self.grabberClearance + Self.fadeLength
 		collectionView.frame = view.bounds
 		collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 		// A registration made during the first dequeue fails an assertion.
@@ -100,19 +103,6 @@ final class DocumentDetailsViewController: UIViewController, UICollectionViewDat
 		if #available(iOS 26, *) {
 			view.layer.mask = grabberFade
 		}
-	}
-
-	/// The sheet's toolbar is the only inset the list takes from the system.
-	override func viewSafeAreaInsetsDidChange() {
-		super.viewSafeAreaInsetsDidChange()
-		let bottom = view.safeAreaInsets.bottom
-		collectionView.contentInset.bottom = bottom
-		collectionView.verticalScrollIndicatorInsets = UIEdgeInsets(
-			top: Self.grabberClearance + Self.fadeLength,
-			left: 0,
-			bottom: bottom,
-			right: 0
-		)
 	}
 
 	/// A sheet opened again starts at its head, not where the person left the last one.
