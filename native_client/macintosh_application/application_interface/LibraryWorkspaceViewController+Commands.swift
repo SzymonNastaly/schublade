@@ -15,7 +15,8 @@ extension LibraryWorkspaceViewController: NSMenuItemValidation {
 			return allowsDocuments && hasSelection
 		case #selector(openSelectedDocumentInBrowser(_:)), #selector(copyArchiveLinkAction(_:)):
 			return allowsDocuments && selectedArchivePage != nil
-		case #selector(deleteSelectedDocumentAction(_:)):
+		case #selector(deleteSelectedDocumentsAction(_:)):
+			menuItem.title = DocumentDeletionWording.commandTitle(count: listController.tableView.numberOfSelectedRows)
 			return offersDocumentDeletion
 		case #selector(toggleInspector(_:)):
 			return allowsDocuments && super.validateUserInterfaceItem(menuItem)
@@ -207,6 +208,8 @@ extension LibraryWorkspaceViewController {
 					navigateToScope(sender)
 				}
 			}
+		case let .delete(documents):
+			requestDeletion(of: documents)
 		case .openInBrowser:
 			Task {
 				if let page = try? await queries.document(document)?.archivePage, let url = URL(string: page) {

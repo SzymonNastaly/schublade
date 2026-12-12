@@ -41,6 +41,7 @@ final class ApplicationEndToEndTests: XCTestCase, InterfaceProbing {
 			token: validToken
 		)
 		verifyWindowReopen(window: window, tableView: tableView, controller: controller)
+		try await verifyDocumentDeletion(in: window, controller: controller)
 		try await verifyToolbarFollowsANewSplitView(in: window, controller: controller)
 		try await verifyMailImport(in: window, controller: controller, server: server, token: validToken)
 	}
@@ -176,6 +177,8 @@ private extension ApplicationEndToEndTests {
 		server: ScriptedArchiveProcess
 	) async throws {
 		let workspace = try XCTUnwrap(controller.mainWindowController.workspaceController)
+		tableView.selectRowIndexes(IndexSet([3, 5]), byExtendingSelection: true)
+		XCTAssertEqual(tableView.selectedRowIndexes, IndexSet([1, 3, 5]))
 		let updatesBefore = workspace.listController.incrementalUpdateCount
 		let existingRowCell = try XCTUnwrap(tableView.view(atColumn: 0, row: 1, makeIfNecessary: false))
 
@@ -192,6 +195,7 @@ private extension ApplicationEndToEndTests {
 		try await waitForCondition("the incremental update for October statement") { tableView.numberOfRows == 8 }
 		window.contentView?.layoutSubtreeIfNeeded()
 		XCTAssertEqual(workspace.listController.incrementalUpdateCount, updatesBefore + 1)
+		XCTAssertEqual(tableView.selectedRowIndexes, IndexSet([3, 5, 7]))
 		XCTAssertTrue(tableView.view(atColumn: 0, row: 3, makeIfNecessary: false) === existingRowCell)
 
 		let searchField = try XCTUnwrap(findSearchField(in: window))

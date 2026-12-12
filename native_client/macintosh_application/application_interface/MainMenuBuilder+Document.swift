@@ -45,7 +45,7 @@ extension MainMenuBuilder {
 			.separator(),
 			item(
 				"Delete Document…",
-				#selector(Workspace.deleteSelectedDocumentAction(_:)),
+				#selector(Workspace.deleteSelectedDocumentsAction(_:)),
 				key: deleteKey,
 				symbol: "trash"
 			),

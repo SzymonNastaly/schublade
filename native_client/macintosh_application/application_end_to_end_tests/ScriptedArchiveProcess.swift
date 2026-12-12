@@ -24,7 +24,7 @@ final class ScriptedArchiveProcess {
 			"--token",
 			token,
 			"--permission",
-			"read",
+			"administer",
 			"--seed",
 			String(seedCount),
 		]

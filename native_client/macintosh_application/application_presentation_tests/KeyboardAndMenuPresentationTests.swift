@@ -84,22 +84,36 @@ struct KeyboardAndMenuPresentationTests {
 			)
 		}
 		let document = DocumentIdentifier(value: "d1")
-		#expect(DocumentDeletionStep.resolve(selection: nil, archive: archive(deletes: true)) == nil)
+		#expect(DocumentDeletionStep.resolve(selection: [], archive: archive(deletes: true)) == nil)
 		#expect(DocumentDeletionStep
-			.resolve(selection: document, archive: archive(deletes: true)) == .confirm(document))
-		#expect(DocumentDeletionStep.resolve(selection: document, archive: archive(deletes: false))
+			.resolve(selection: [document], archive: archive(deletes: true)) == .confirm([document]))
+		#expect(DocumentDeletionStep.resolve(selection: [document], archive: archive(deletes: false))
 			== .explainTokenCannotDelete)
-		#expect(DocumentDeletionStep.resolve(selection: document, archive: .notConfigured) == .explainTokenCannotDelete)
+		#expect(DocumentDeletionStep
+			.resolve(selection: [document], archive: .notConfigured) == .explainTokenCannotDelete)
 	}
 
 	@Test func theConfirmationNamesTheDocumentAndWhatStays() {
 		let confirmation = DocumentDeletionWording.confirmation(title: "Rechnung März")
 		#expect(confirmation.message == "Delete “Rechnung März”?")
-		#expect(confirmation.information == "The document is removed from the archive and from every device "
-			+ "that shows it. A file of it in a folder on this Mac stays there and is not uploaded again. "
-			+ "This cannot be undone.")
+		#expect(confirmation.information.contains("stays in place and won’t upload again"))
+		#expect(confirmation.information.contains("This cannot be undone."))
+		#expect(DocumentDeletionWording.confirmation(count: 12).message == "Delete 12 documents?")
 		#expect(confirmation.deleteTitle == "Delete")
 		#expect(confirmation.cancelTitle == "Cancel")
+	}
+
+	@Test func aPartialDeletionReportsEachReasonAndTheUnattemptedCount() throws {
+		var result = DocumentDeletionResult(count: 5)
+		result.recordDeletion()
+		result.recordRefusal(.StillIngesting, title: "Invoice")
+		result.recordRefusal(.TokenRefused, title: "Ticket")
+		let notice = try #require(result.notice)
+		#expect(notice.message == "Deleted 1 of 5 Documents")
+		#expect(notice.information.contains("still reading “Invoice”"))
+		#expect(notice.information.contains("Stopped at “Ticket”"))
+		#expect(notice.information.contains("remaining 2"))
+		#expect(notice.offersTokenReplacement)
 	}
 
 	@Test func eachRefusalHasItsOwnSentence() {

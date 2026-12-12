@@ -34,7 +34,7 @@ extension ApplicationEndToEndTests {
 
 		let rowMenu = NSMenu()
 		try XCTUnwrap(tableView.menu?.delegate).menuNeedsUpdate?(rowMenu)
-		XCTAssertEqual(rowMenu.items.last?.title, "Open in Browser")
+		XCTAssertEqual(rowMenu.items.last?.title, "Delete Document…")
 
 		XCTAssertEqual(
 			delegate.control?(

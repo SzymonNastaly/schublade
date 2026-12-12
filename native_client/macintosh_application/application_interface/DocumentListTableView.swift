@@ -16,7 +16,7 @@ final class DocumentListTableView: NSTableView {
 
 	var onQuickLook: (() -> Void)?
 	var onOpenSelectedDocument: (() -> Void)?
-	var onDeleteSelectedDocument: (() -> Void)?
+	var onDeleteSelectedDocuments: (() -> Void)?
 	var onCancel: (() -> Void)?
 
 	override func keyDown(with event: NSEvent) {
@@ -27,7 +27,7 @@ final class DocumentListTableView: NSTableView {
 		case (KeyCode.returnKey, []), (KeyCode.enter, []), (KeyCode.downArrow, .command):
 			onOpenSelectedDocument?()
 		case (KeyCode.delete, []), (KeyCode.delete, .command), (KeyCode.forwardDelete, []):
-			onDeleteSelectedDocument?()
+			onDeleteSelectedDocuments?()
 		case (KeyCode.escape, []):
 			onCancel?()
 		default:

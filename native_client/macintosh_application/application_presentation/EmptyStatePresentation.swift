@@ -21,9 +21,11 @@ public enum EmptyStateAction: Equatable, Sendable {
 	case showUploads
 	case resumeUploads
 	case clearFilters
+	case deleteSelection
 
 	public var title: String {
 		switch self {
+		case .deleteSelection: "Delete Documents…"
 		case .clearFilters: ListingFilterPresentation.clearingTitle
 		case .addFolder: "Add Folder…"
 		case .reviewFolder: "Review Folder"
@@ -49,6 +51,15 @@ public struct EmptyStatePresentation: Equatable, Sendable {
 		self.title = title
 		self.detail = detail
 		self.action = action
+	}
+
+	public static func selectedDocuments(_ count: Int) -> EmptyStatePresentation {
+		EmptyStatePresentation(
+			picture: .symbol("doc.on.doc"),
+			title: "\(DocumentFormatting.groupedNumber(UInt64(count))) Documents Selected",
+			detail: "Command-click to add or remove a document. Shift-click to select a range.",
+			action: .deleteSelection
+		)
 	}
 
 	/// The archive holds no document at all. While this Mac's folders are bringing the first ones,

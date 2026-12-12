@@ -46,7 +46,7 @@ extension LibraryWorkspaceViewController {
 					?? []
 			}
 		)
-		list.tableView.onDeleteSelectedDocument = { target()?.requestDeletionOfSelectedDocument() }
+		list.tableView.onDeleteSelectedDocuments = { target()?.requestDeletionOfSelectedDocuments() }
 		list.tableView.onCancel = { target()?.endSearchFromList() }
 		return list
 	}

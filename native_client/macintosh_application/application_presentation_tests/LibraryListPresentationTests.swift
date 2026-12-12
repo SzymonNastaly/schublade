@@ -186,16 +186,22 @@ struct LibraryListPresentationTests {
 				suggestedFileName: "document.pdf"
 			)
 		}
-		#expect(DocumentRowCommand.groups(for: row(.archived, contentKnown: false, sender: "Nordbank AG")) == [
+		let invoice = row(.archived, contentKnown: false, sender: "Nordbank AG")
+		#expect(DocumentRowCommand.groups(for: invoice) == [
 			[.openOriginal, .quickLook],
 			[.share, .copy, .exportOriginal],
 			[.moreFromSender(name: "Nordbank AG")],
 			[.openInBrowser],
+			[.delete([invoice.document])],
 		])
 		#expect(DocumentRowCommand.groups(for: row(
 			.inIngestion(stage: .awaitingRendering),
 			contentKnown: false,
 			sender: nil
-		)) == [[.openInBrowser]])
+		)) == [[.openInBrowser], [.delete([invoice.document])]])
+		let selection = [invoice.document, DocumentIdentifier(value: "another")]
+		#expect(DocumentRowCommand.groups(for: invoice, selection: selection) == [[.delete(selection)]])
+		let others = [DocumentIdentifier(value: "third"), DocumentIdentifier(value: "fourth")]
+		#expect(DocumentRowCommand.groups(for: invoice, selection: others).last == [.delete([invoice.document])])
 	}
 }

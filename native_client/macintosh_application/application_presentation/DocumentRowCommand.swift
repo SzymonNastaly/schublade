@@ -10,6 +10,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 	/// Shows the documents of the sender the row names.
 	case moreFromSender(name: String)
 	case openInBrowser
+	case delete([DocumentIdentifier])
 
 	public var title: String {
 		switch self {
@@ -20,6 +21,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 		case .exportOriginal: "Export Original…"
 		case let .moreFromSender(name): "More from \(name)"
 		case .openInBrowser: "Open in Browser"
+		case let .delete(documents): DocumentDeletionWording.commandTitle(count: documents.count)
 		}
 	}
 
@@ -32,6 +34,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 		case .exportOriginal: "square.and.arrow.down"
 		case .moreFromSender: "building.2"
 		case .openInBrowser: "safari"
+		case .delete: "trash"
 		}
 	}
 
@@ -39,7 +42,13 @@ public enum DocumentRowCommand: Equatable, Sendable {
 	/// The original's commands need an original: an archived document has one, and a document in
 	/// ingestion or failed has one once the archive recorded its content. An email still awaiting
 	/// its rendering has none.
-	public static func groups(for row: DocumentRow) -> [[DocumentRowCommand]] {
+	public static func groups(
+		for row: DocumentRow,
+		selection: [DocumentIdentifier] = []
+	) -> [[DocumentRowCommand]] {
+		if selection.count > 1, selection.contains(row.document) {
+			return [[.delete(selection)]]
+		}
 		let holdsOriginal = if case .archived = row.condition {
 			true
 		} else {
@@ -54,6 +63,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 			groups.append([.moreFromSender(name: sender)])
 		}
 		groups.append([.openInBrowser])
+		groups.append([.delete([row.document])])
 		return groups
 	}
 }

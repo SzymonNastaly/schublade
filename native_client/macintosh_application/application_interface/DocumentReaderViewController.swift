@@ -25,6 +25,8 @@ final class DocumentReaderViewController: NSViewController {
 	private let onShowTextForMatch: (DocumentIdentifier) -> Void
 	let onOpenOriginal: () -> Void
 	private let onReplaceToken: () -> Void
+	var onDeleteSelection: (() -> Void)?
+	private var selectionCount = 0
 
 	let pdfView = PDFView()
 	let renderedPdfView = RenderedPortableDocumentView()
@@ -33,6 +35,7 @@ final class DocumentReaderViewController: NSViewController {
 	let textView = ExtractedTextView()
 	private(set) lazy var placeholderView = EmptyStateView { [weak self] action in
 		switch action {
+		case .deleteSelection: self?.onDeleteSelection?()
 		case .replaceToken: self?.onReplaceToken()
 		case .tryAgain: self?.reloadCurrentDocumentRepresentations()
 		case .addFolder, .searchAllDocuments, .reviewFolder, .showUploads, .resumeUploads, .clearFilters: break
@@ -59,11 +62,7 @@ final class DocumentReaderViewController: NSViewController {
 	private var loadingNoticeDue = false
 	private var loadingNoticeTimer: Task<Void, Never>?
 
-	private lazy var marks = ReaderSearchMarks(
-		pdfView: pdfView,
-		textView: textView,
-		showsFindIndicator: renderMode == .interactive
-	)
+	private lazy var marks = ReaderSearchMarks(pdfView: pdfView, textView: textView)
 	/// The document and search for which the reader already chose the tab that shows the matches.
 	private var tabChosenForMatches: ReaderSearchMarks.Placement?
 
@@ -105,6 +104,7 @@ final class DocumentReaderViewController: NSViewController {
 
 	func render(
 		document: DocumentIdentifier?,
+		selectionCount: Int,
 		detail: DocumentDetailPresentation?,
 		tab: ReaderTab,
 		searchTerms: [String]
@@ -113,6 +113,7 @@ final class DocumentReaderViewController: NSViewController {
 		let tabChanged = tab != activeTab
 
 		activeDocument = document
+		self.selectionCount = selectionCount
 		activeDetail = detail
 		activeTab = tab
 		activeSearchTerms = searchTerms
@@ -223,7 +224,7 @@ final class DocumentReaderViewController: NSViewController {
 
 	func updateDisplayedContent() {
 		guard activeDocument != nil else {
-			showPlaceholder(.noDocumentSelected)
+			showPlaceholder(selectionCount > 1 ? .selectedDocuments(selectionCount) : .noDocumentSelected)
 			return
 		}
 		if activeTab == .text {

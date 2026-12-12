@@ -38,6 +38,7 @@ public final class LibraryWorkspaceViewController: NSSplitViewController {
 	private(set) var latestStatuses = ApplicationStatuses()
 	private(set) var latestWorkspace: LibraryWorkspacePresentation?
 	let detailLoader: SelectedDocumentDetailLoader
+	var deletionInProgress = false
 	private var showingPage = false
 	/// The inspector gave way to a window too narrow for it. The person's own choice stays in the
 	/// navigation, so the inspector returns once the window holds it again.
@@ -102,6 +103,7 @@ public final class LibraryWorkspaceViewController: NSSplitViewController {
 		)
 		super.init(nibName: nil, bundle: nil)
 		target = self
+		readerController.onDeleteSelection = { target?.requestDeletionOfSelectedDocuments() }
 		if renderMode == .interactive {
 			QuickLookCoordinator.shared.transitionSource = { target?.listController.selectedPicture() }
 		}
@@ -269,6 +271,9 @@ extension LibraryWorkspaceViewController {
 			return
 		}
 		showingPage = true
+		if listController.tableView.numberOfSelectedRows > 1 {
+			listController.restoreSelection(to: [], notify: false)
+		}
 		readerContainerController.display(pageController)
 		applyPartsLayout(animated: false)
 	}
@@ -350,6 +355,9 @@ extension LibraryWorkspaceViewController {
 
 	func handleSelectionChanged(_ document: DocumentIdentifier?) {
 		guard document != latestNavigation.selectedDocument else {
+			if document == nil {
+				renderReaderAndInspector(navigation: latestNavigation)
+			}
 			return
 		}
 		onNavigationChange? { $0.selectedDocument = document }
@@ -365,6 +373,7 @@ extension LibraryWorkspaceViewController {
 		let context = wordingContextProvider().library
 		readerController.render(
 			document: navigation.selectedDocument,
+			selectionCount: listController.tableView.numberOfSelectedRows,
 			detail: detail.map { DocumentDetailPresentation.from($0, context: context) },
 			tab: navigation.shownReaderTab,
 			searchTerms: navigation.searchTerms

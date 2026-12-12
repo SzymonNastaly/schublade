@@ -36,7 +36,7 @@ final class WorkspacePageViewController: NSViewController {
 			case let .reviewFolder(folder): onNavigate(.folder(folder), nil)
 			case .showUploads: onNavigate(.uploads, nil)
 			case .resumeUploads: onControlUploads()
-			case .tryAgain, .clearFilters: break
+			case .tryAgain, .clearFilters, .deleteSelection: break
 			}
 		}
 		notice.view = noticeView

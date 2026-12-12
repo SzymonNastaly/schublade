@@ -21,17 +21,15 @@ final class ReaderSearchMarks {
 
 	private let pdfView: PDFView
 	private let textView: ExtractedTextView
-	private let showsFindIndicator: Bool
 	private var pageMatches: [PDFSelection] = []
 	private var pagePlacement: Placement?
 	private var textMatches: [NSRange] = []
 	private var textPlacement: Placement?
 	private var position = 0
 
-	init(pdfView: PDFView, textView: ExtractedTextView, showsFindIndicator: Bool) {
+	init(pdfView: PDFView, textView: ExtractedTextView) {
 		self.pdfView = pdfView
 		self.textView = textView
-		self.showsFindIndicator = showsFindIndicator
 	}
 
 	func reset() {
@@ -124,12 +122,11 @@ final class ReaderSearchMarks {
 			))
 		case .text where textMatches.indices.contains(position):
 			let range = textMatches[position]
+			// AppKit draws showFindIndicator on a later run loop. A selection change can
+			// replace the text before then, leaving that indicator with an invalid range.
 			textView.scrollRangeToVisible(range)
 			if selecting {
 				textView.setSelectedRange(range)
-			}
-			if showsFindIndicator, textView.window != nil {
-				textView.showFindIndicator(for: range)
 			}
 		default:
 			break

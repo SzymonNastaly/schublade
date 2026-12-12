@@ -15,7 +15,7 @@ extension DocumentListViewController: NSMenuDelegate {
 		guard case let .document(row)? = model.row(at: position) else {
 			return
 		}
-		for (index, group) in DocumentRowCommand.groups(for: row).enumerated() {
+		for (index, group) in DocumentRowCommand.groups(for: row, selection: selectedDocuments).enumerated() {
 			if index > 0 {
 				menu.addItem(.separator())
 			}

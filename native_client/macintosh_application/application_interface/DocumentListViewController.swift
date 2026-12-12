@@ -43,7 +43,7 @@ final class DocumentListViewController: NSViewController {
 		case .addFolder: self?.onRequestAddFolder()
 		case .searchAllDocuments: self?.onRequestSearchAllDocuments()
 		case .clearFilters: self?.onChooseFilter(ListingFilter())
-		case .replaceToken, .tryAgain, .reviewFolder, .showUploads, .resumeUploads: break
+		case .deleteSelection, .replaceToken, .tryAgain, .reviewFolder, .showUploads, .resumeUploads: break
 		}
 	}
 
@@ -109,7 +109,7 @@ final class DocumentListViewController: NSViewController {
 	) {
 		let nextRequest = navigation.activeListingRequest
 		let requestChanged = nextRequest != activeRequest
-		let previousSelection = activeNavigation.selectedDocument
+		let selectionChanged = activeNavigation.selectedDocument != navigation.selectedDocument
 		activeNavigation = navigation
 		libraryStatus = statuses.library
 		libraryFault = statuses.libraryFault
@@ -118,6 +118,9 @@ final class DocumentListViewController: NSViewController {
 		filterPresentation = workspace.filter
 		textIndexingNotice = workspace.textIndexingNotice
 		if requestChanged {
+			if tableView.numberOfSelectedRows > 1 {
+				restoreSelection(to: [], notify: false)
+			}
 			pendingScroll = PendingScroll.after(activeRequest, changedTo: nextRequest)
 			activeRequest = nextRequest
 			if nextRequest == nil {
@@ -125,9 +128,9 @@ final class DocumentListViewController: NSViewController {
 			} else {
 				refresh()
 			}
-		} else if previousSelection != navigation.selectedDocument {
-			pendingScroll = navigation.selectedDocument != selectedDocumentIdentifier() ? .selection : .unchanged
-			restoreSelection(to: navigation.selectedDocument, notifyIfMissing: false)
+		} else if selectionChanged, navigation.selectedDocument != selectedDocumentIdentifier() {
+			pendingScroll = .selection
+			restoreSelection(to: navigation.selectedDocument.map { [$0] } ?? [], notify: false)
 		}
 		updateEmptyAndFooterViews()
 	}
@@ -143,8 +146,13 @@ final class DocumentListViewController: NSViewController {
 		model.listing == nil ? nil : model.documentCount
 	}
 
+	var selectedDocuments: [DocumentIdentifier] {
+		tableView.selectedRowIndexes.compactMap(model.documentIdentifier(at:))
+	}
+
+	/// Only a single selected row can drive the reader, inspector and original file commands.
 	func selectedDocumentIdentifier() -> DocumentIdentifier? {
-		tableView.selectedRow >= 0 ? model.documentIdentifier(at: tableView.selectedRow) : nil
+		tableView.numberOfSelectedRows == 1 ? model.documentIdentifier(at: tableView.selectedRow) : nil
 	}
 
 	/// Selects the first document while nothing is selected, as a search's Down or Return does.
@@ -187,6 +195,7 @@ private extension DocumentListViewController {
 		tableView.rowSizeStyle = .custom
 		tableView.intercellSpacing = NSSize(width: 0, height: 0)
 		tableView.allowsEmptySelection = true
+		tableView.allowsMultipleSelection = true
 		tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
 		tableView.target = self
 		tableView.doubleAction = #selector(tableDoubleClicked)
@@ -265,7 +274,8 @@ private extension DocumentListViewController {
 				return
 			}
 			listingFaultText = nil
-			let selectedBefore = activeNavigation.selectedDocument
+			let selectedBefore = tableView.numberOfSelectedRows > 1
+				? selectedDocuments : activeNavigation.selectedDocument.map { [$0] } ?? []
 			let update = model.adopt(reply, preceding: preceding)
 			apply(update, previousRowCount: previousRowCount, preservedSelection: selectedBefore)
 			updateEmptyAndFooterViews()
@@ -288,7 +298,7 @@ private extension DocumentListViewController {
 		onOpenSelected(document)
 	}
 
-	func apply(_ update: DocumentListModel.Update, previousRowCount: Int, preservedSelection: DocumentIdentifier?) {
+	func apply(_ update: DocumentListModel.Update, previousRowCount: Int, preservedSelection: [DocumentIdentifier]) {
 		onShownDocumentsChanged?(model.documentCount)
 		isApplyingTableUpdates = true
 		if tableView.numberOfRows != previousRowCount {
@@ -311,7 +321,7 @@ private extension DocumentListViewController {
 				tableView.scrollRowToVisible(0)
 			}
 		}
-		restoreSelection(to: preservedSelection, notifyIfMissing: true)
+		restoreSelection(to: preservedSelection, notify: true)
 	}
 
 	/// A revised row, such as a document that finished its ingestion, dissolves into its new state.
@@ -336,28 +346,26 @@ private extension DocumentListViewController {
 			tableView.reloadData(forRowIndexes: revised, columnIndexes: IndexSet(integer: 0))
 		}
 	}
-
-	func restoreSelection(to document: DocumentIdentifier?, notifyIfMissing: Bool) {
-		isApplyingTableUpdates = true
-		defer { isApplyingTableUpdates = false }
-		if let document, let position = model.position(of: document), position >= 0, position < model.rowCount {
-			if tableView.selectedRow != position {
-				tableView.selectRowIndexes(IndexSet(integer: position), byExtendingSelection: false)
-			}
-			if pendingScroll == .selection {
-				pendingScroll = .unchanged
-				tableView.scrollRowToVisible(position)
-			}
-			return
-		}
-		tableView.deselectAll(nil)
-		if notifyIfMissing, document != nil {
-			onSelectionChanged(nil)
-		}
-	}
 }
 
 extension DocumentListViewController {
+	/// Restore by identifier so an insertion or deletion cannot select the document at an old index.
+	func restoreSelection(to documents: [DocumentIdentifier], notify: Bool) {
+		let positions = IndexSet(documents.compactMap(model.position(of:)))
+		isApplyingTableUpdates = true
+		if tableView.selectedRowIndexes != positions {
+			tableView.selectRowIndexes(positions, byExtendingSelection: false)
+		}
+		isApplyingTableUpdates = false
+		if pendingScroll == .selection, let position = positions.first {
+			pendingScroll = .unchanged
+			tableView.scrollRowToVisible(position)
+		}
+		if notify {
+			onSelectionChanged(selectedDocumentIdentifier())
+		}
+	}
+
 	func updateEmptyAndFooterViews() {
 		if model.rowCount > 0 {
 			emptyView.isHidden = true

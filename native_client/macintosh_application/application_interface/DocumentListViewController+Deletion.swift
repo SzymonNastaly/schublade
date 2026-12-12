@@ -13,9 +13,10 @@ extension DocumentListViewController {
 		return DocumentRowPresentation.from(documentRow, context: wordingContextProvider()).title
 	}
 
-	/// Removes a deleted document's row before the listing that lacks it arrives, and selects the
-	/// document that took its place while the deleted one was still selected.
-	func concealDeletedDocument(_ document: DocumentIdentifier, wasSelected: Bool) {
+	/// Preserve the rest of a selection, including any document the archive refused to delete.
+	/// A right-click outside the selection leaves the selection alone.
+	func concealDeletedDocument(_ document: DocumentIdentifier) {
+		let selection = selectedDocuments
 		guard let row = model.conceal(document) else {
 			return
 		}
@@ -24,12 +25,13 @@ extension DocumentListViewController {
 		isApplyingTableUpdates = false
 		onShownDocumentsChanged?(model.documentCount)
 		updateEmptyAndFooterViews()
-		guard wasSelected else {
-			return
+		var remaining = selection.filter { $0 != document }
+		if selection == [document] {
+			let successor = ConcealedListingRows.selectionSuccessor(ofRemovedRow: row, rowCount: model.rowCount) {
+				!model.isHeading(at: $0)
+			}
+			remaining = successor.flatMap(model.documentIdentifier(at:)).map { [$0] } ?? []
 		}
-		let successor = ConcealedListingRows.selectionSuccessor(ofRemovedRow: row, rowCount: model.rowCount) {
-			!model.isHeading(at: $0)
-		}
-		onSelectionChanged(successor.flatMap(model.documentIdentifier(at:)))
+		restoreSelection(to: remaining, notify: true)
 	}
 }

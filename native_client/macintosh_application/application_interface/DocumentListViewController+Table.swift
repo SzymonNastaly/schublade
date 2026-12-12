@@ -49,8 +49,9 @@ extension DocumentListViewController: NSTableViewDataSource, NSTableViewDelegate
 		}
 	}
 
-	func tableView(_: NSTableView, shouldSelectRow row: Int) -> Bool {
-		row >= 0 && row < model.rowCount && !model.isHeading(at: row)
+	/// Range selection and Select All must leave the month and search headings out.
+	func tableView(_: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
+		IndexSet(proposed.filter { $0 < model.rowCount && !model.isHeading(at: $0) })
 	}
 
 	func tableView(_: NSTableView, heightOfRow row: Int) -> CGFloat {
