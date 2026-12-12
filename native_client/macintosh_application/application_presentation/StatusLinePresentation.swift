@@ -46,18 +46,26 @@ public extension StatusLinePresentation {
 		}
 	}
 
-	/// Paused while a person paused the uploads, even with a file still finishing, then uploading
-	/// while any file is counted, then examining while a folder is surveyed or a file is read.
+	/// A waiting document can still need a lookup or be waiting for its retry.
 	internal static func uploadActivity(collector: CollectorStatus?) -> UploadActivity {
 		guard let collector else {
 			return .idle
 		}
+		let waiting = collector.progress.documentsAwaitingSubmission
 		if case .paused = collector.submissions {
-			return .paused(waitingFiles: awaitingCount(collector))
+			return .paused(waitingFiles: waiting)
 		}
-		let files = uploadingCount(collector: collector)
-		if files > 0 {
-			return .uploading(files: files)
+		let submitting = collector.activities.count { activity in
+			if case .submitting = activity {
+				return true
+			}
+			return false
+		}
+		if submitting > 0 {
+			return .uploading(files: UInt64(submitting))
+		}
+		if waiting > 0 {
+			return .waiting(files: waiting)
 		}
 		var surveying = false
 		let surveyedFiles = collector.folders.reduce(into: UInt64(0)) { partial, folder in
@@ -68,30 +76,5 @@ public extension StatusLinePresentation {
 		}
 		let examined = max(surveyedFiles, collector.progress.filesUnderExamination)
 		return surveying || examined > 0 ? .examining(files: examined) : .idle
-	}
-
-	/// The files in flight, or every file awaiting its upload once each folder collects.
-	internal static func uploadingCount(collector: CollectorStatus?) -> UInt64 {
-		guard let collector else {
-			return 0
-		}
-		let submittingCount = collector.activities.reduce(into: UInt64(0)) { partial, activity in
-			if case .submitting = activity {
-				partial += 1
-			}
-		}
-		return max(submittingCount, awaitingCount(collector))
-	}
-
-	/// Every file awaiting its upload, counted only once each folder collects: before that, the
-	/// count holds the backlog a person has not decided on.
-	internal static func awaitingCount(_ collector: CollectorStatus) -> UInt64 {
-		let allCollecting = collector.folders.allSatisfy { folder in
-			if case .collecting = folder.admission {
-				return true
-			}
-			return false
-		}
-		return allCollecting ? collector.progress.documentsAwaitingSubmission : 0
 	}
 }

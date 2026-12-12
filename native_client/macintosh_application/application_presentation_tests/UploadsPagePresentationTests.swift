@@ -186,7 +186,7 @@ struct UploadsPagePresentationTests {
 		statuses.collector?.progress.documentsAwaitingSubmission = 930
 		let uploading = SidebarPresentation.resolve(statuses: statuses, facets: nil, context: context)
 		#expect(uploading.sections.first { $0.id == "folders" }?.items.first?.accessory == .count("930"))
-		#expect(uploading.statusLine.text == "Uploading 930 files")
+		#expect(uploading.statusLine.text == "930 files waiting")
 		#expect(uploading.statusLineOpensUploads)
 
 		statuses.collector?.submissions = .paused(since: Date(timeIntervalSince1970: 1_789_990_000))

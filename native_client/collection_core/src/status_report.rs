@@ -99,16 +99,16 @@ pub struct StateCounts {
     pub paths_excluded: u64,
     pub paths_unreadable: u64,
     pub contents_unresolved: u64,
-    /// Absent contents a person has not skipped.
+    /// Distinct contents with a source in a collecting folder that can upload.
     pub contents_awaiting_submission: u64,
-    /// Absent contents a person skipped; they never upload until restored.
+    /// Contents with a source in a collecting folder that a person skipped.
     pub contents_skipped: u64,
     /// Absent contents with files in collecting folders, none of which its folder's rules admit.
     pub contents_held_by_rules: u64,
     pub contents_present: u64,
     pub contents_deleted: u64,
     pub contents_refused: u64,
-    /// Absent contents with three or more submission failures.
+    /// Waiting contents with three or more submission failures.
     pub contents_failing: u64,
 }
 

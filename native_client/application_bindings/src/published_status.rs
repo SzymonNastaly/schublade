@@ -171,9 +171,7 @@ pub struct CollectionProgress {
     /// Distinct contents the collector found that the archive holds as documents, one document
     /// each however many files carry it.
     pub documents_in_archive: u64,
-    /// Distinct contents the collector found that the archive lacks, one each however many files
-    /// carry it. Each becomes one document when it is submitted, after its folder's decision
-    /// while the folder awaits one.
+    /// Distinct contents in the waiting list. A folder awaiting its decision has its own backlog.
     pub documents_awaiting_submission: u64,
     /// Distinct contents the archive lacks that a person skipped or a folder's rules hold back;
     /// they never upload until restored or the rules change.

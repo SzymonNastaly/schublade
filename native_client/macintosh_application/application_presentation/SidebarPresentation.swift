@@ -183,7 +183,7 @@ public struct SidebarPresentation: Equatable, Sendable {
 		guard let collector else {
 			return nil
 		}
-		let waiting = StatusLinePresentation.awaitingCount(collector)
+		let waiting = collector.progress.documentsAwaitingSubmission
 		let uploads = SidebarItemPresentation(
 			identifier: "uploads",
 			title: "Uploads",

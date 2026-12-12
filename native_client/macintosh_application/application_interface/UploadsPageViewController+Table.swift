@@ -20,7 +20,6 @@ extension UploadsPageViewController: NSTableViewDataSource, NSTableViewDelegate 
 			tableView.addTableColumn(tableColumn)
 		}
 		tableView.style = .inset
-		tableView.usesAlternatingRowBackgroundColors = true
 		tableView.allowsMultipleSelection = true
 		tableView.allowsColumnReordering = false
 		tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle

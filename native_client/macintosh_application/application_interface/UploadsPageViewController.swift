@@ -131,6 +131,7 @@ final class UploadsPageViewController: NSViewController {
 		if presentation.rows != rows {
 			let selected = Set(selectedRows.map(\.id))
 			rows = presentation.rows
+			tableView.usesAlternatingRowBackgroundColors = !rows.isEmpty
 			tableView.reloadData()
 			tableView.selectRowIndexes(
 				IndexSet(rows.indices.filter { selected.contains(rows[$0].id) }),

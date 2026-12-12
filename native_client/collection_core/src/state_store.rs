@@ -370,6 +370,12 @@ fn lock_beside(database: &Path) -> Result<std::fs::File, StoreOpenFailure> {
 const ARRIVAL_ORDER: &str = "CASE WHEN w.decided_at IS NOT NULL AND p.first_observed_at > w.decided_at THEN 0 ELSE 1 END, \
     p.first_observed_at";
 
+/// History, including a person's skip decisions, outlives the files. Only a current source
+/// in a collecting folder can put a content in either tab of Uploads.
+const UPLOAD_SOURCES: &str = "FROM contents c JOIN path_observations p USING (content_digest) \
+    JOIN watched_folders w USING (folder_identifier) \
+    WHERE c.archive_standing = 'absent' AND p.lifecycle = 'digested' AND w.admission = 'collecting'";
+
 /// Whether the rules of path `p`'s folder admit it as a source of content `c`. A page limit holds
 /// a content back until its pages are counted; a picture, counted without pages, passes it. A
 /// content a person asked to upload next passes every rule, because that request is explicit.
@@ -867,36 +873,39 @@ impl StateStore {
                 "SELECT COUNT(*) FROM contents WHERE archive_standing = '{standing}'"
             ))
         };
-        let held_by_rules = count(&format!(
-            "SELECT COUNT(*) FROM contents c WHERE c.archive_standing = 'absent' AND c.skipped_at IS NULL \
-             AND EXISTS (SELECT 1 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
-                 WHERE p.content_digest = c.content_digest AND p.lifecycle = 'digested' AND w.admission = 'collecting') \
-             AND NOT EXISTS (SELECT 1 FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
-                 WHERE p.content_digest = c.content_digest AND p.lifecycle = 'digested' AND w.admission = 'collecting' \
-                   AND {ADMITTED_BY_RULES})"
-        ))?;
+        let (waiting, skipped, held_by_rules, failing) = self.connection.query_row(
+            &format!(
+                "WITH uploads AS (SELECT c.skipped_at, c.submission_failures, MAX({ADMITTED_BY_RULES}) AS admitted \
+                    {UPLOAD_SOURCES} GROUP BY c.content_digest) \
+                 SELECT COUNT(*) FILTER (WHERE skipped_at IS NULL AND admitted), \
+                        COUNT(*) FILTER (WHERE skipped_at IS NOT NULL), \
+                        COUNT(*) FILTER (WHERE skipped_at IS NULL AND NOT admitted), \
+                        COUNT(*) FILTER (WHERE skipped_at IS NULL AND admitted AND submission_failures >= 3) \
+                 FROM uploads"
+            ),
+            [],
+            |row| {
+                let total = |column: usize| row.get::<_, i64>(column).map(|value| value as u64);
+                Ok((total(0)?, total(1)?, total(2)?, total(3)?))
+            },
+        )?;
         Ok(StateCounts {
             paths_stabilizing: paths("stabilizing")?,
             paths_awaiting_digest: paths("stable")?,
             paths_digested: paths("digested")?,
             paths_excluded: paths("excluded")?,
             paths_unreadable: paths("unreadable")?,
-            contents_unresolved: contents("unresolved")?,
-            contents_awaiting_submission: count(
-                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NULL",
-            )?
-            .saturating_sub(held_by_rules),
-            contents_skipped: count(
-                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NOT NULL",
+            contents_unresolved: count(
+                "SELECT COUNT(*) FROM contents c WHERE archive_standing = 'unresolved' \
+                 AND EXISTS (SELECT 1 FROM path_observations p WHERE p.content_digest = c.content_digest)",
             )?,
+            contents_awaiting_submission: waiting,
+            contents_skipped: skipped,
             contents_held_by_rules: held_by_rules,
             contents_present: contents("present")?,
             contents_deleted: contents("deleted")?,
             contents_refused: contents("refused")?,
-            contents_failing: count(
-                "SELECT COUNT(*) FROM contents WHERE archive_standing = 'absent' AND skipped_at IS NULL \
-                 AND submission_failures >= 3",
-            )?,
+            contents_failing: failing,
         })
     }
 
@@ -915,14 +924,11 @@ impl StateStore {
                            OVER (PARTITION BY p.content_digest) AS backlog, \
                        MIN(p.first_observed_at) OVER (PARTITION BY p.content_digest) AS first_observed_at, \
                        MAX(p.modification_nanoseconds) OVER (PARTITION BY p.content_digest) AS modified_nanoseconds \
-                FROM path_observations p JOIN watched_folders w USING (folder_identifier) \
-                JOIN contents c USING (content_digest) \
-                WHERE p.lifecycle = 'digested' AND w.admission = 'collecting') \
+                {UPLOAD_SOURCES}) \
              SELECT c.content_digest, c.skipped_at, c.prioritized_at, c.submission_failures, c.retry_not_before, \
                     c.page_count, d.folder_identifier, d.directory_key, d.entry_name, d.byte_size, \
                     d.modified_nanoseconds, d.copies, d.any_admitted, d.rule_exclusion \
              FROM contents c JOIN d ON d.content_digest = c.content_digest AND d.source_rank = 1 \
-             WHERE c.archive_standing = 'absent' \
              ORDER BY c.skipped_at IS NOT NULL, NOT d.any_admitted, {CONTENT_ORDER}"
         ))?;
         let records = statement.query_map([], |row| {
@@ -1047,7 +1053,8 @@ impl StateStore {
         let mut statement = self.connection.prepare(&format!(
             "SELECT c.content_digest, c.refusal_reason, c.submission_failures, {} AS relative_path FROM contents c \
              WHERE c.archive_standing = 'refused' \
-                OR (c.archive_standing = 'absent' AND c.skipped_at IS NULL AND c.submission_failures >= 3) \
+                OR c.content_digest IN (SELECT c.content_digest {UPLOAD_SOURCES} \
+                    AND c.skipped_at IS NULL AND c.submission_failures >= 3 AND {ADMITTED_BY_RULES}) \
              ORDER BY c.content_digest",
             StateStore::NEWEST_SIGHTING
         ))?;
@@ -1072,14 +1079,14 @@ impl StateStore {
     pub fn next_deadline(&self, now: Timestamp, timing: &TimingPolicy) -> rusqlite::Result<Option<Timestamp>> {
         self.connection
             .query_row(
-                "SELECT MIN(deadline) FROM (\
+                &format!("SELECT MIN(deadline) FROM (\
                     SELECT observed_at + :stabilization AS deadline FROM path_observations WHERE lifecycle = 'stabilizing' \
                     UNION ALL SELECT unreadable_since + :retry FROM path_observations WHERE lifecycle = 'unreadable' \
-                    UNION ALL SELECT retry_not_before FROM contents \
-                        WHERE archive_standing = 'absent' AND skipped_at IS NULL AND retry_not_before IS NOT NULL \
+                    UNION ALL SELECT c.retry_not_before {UPLOAD_SOURCES} \
+                        AND c.skipped_at IS NULL AND c.retry_not_before IS NOT NULL AND {ADMITTED_BY_RULES} \
                     UNION ALL SELECT COALESCE(status_read_at + :follow, received_at) FROM contents \
                         WHERE archive_standing = 'present' AND received_at IS NOT NULL AND received_at + :window > :now \
-                          AND (document_status IS NULL OR document_status NOT IN ('archived', 'failed')))",
+                          AND (document_status IS NULL OR document_status NOT IN ('archived', 'failed')))"),
                 named_params! {
                     ":stabilization": milliseconds(timing.stabilization_interval),
                     ":retry": milliseconds(timing.unreadable_retry_interval),
@@ -1512,6 +1519,101 @@ mod tests {
             }) => {}
             other => panic!("expected NewerSchema, found {other:?}"),
         }
+    }
+
+    #[test]
+    fn rechecking_pending_files_on_upgrade_counts_only_documents_with_a_current_source() {
+        let connection = Connection::open_in_memory().unwrap();
+        for migration in &MIGRATIONS[..4] {
+            connection.execute_batch(migration).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 4).unwrap();
+        let previous = StateStore {
+            connection,
+            _exclusive_lock: None,
+        };
+        let transaction = previous.begin().unwrap();
+        let folder = transaction
+            .enroll_folder(Path::new("/Downloads"), Timestamp(1))
+            .unwrap();
+        transaction
+            .store_admission(
+                folder,
+                FolderAdmission::Collecting {
+                    decided_at: Timestamp(2),
+                },
+            )
+            .unwrap();
+        let observe = |transaction: &StoreTransaction<'_>, name: &str, byte: u8| {
+            transaction
+                .apply_path(
+                    &key(folder, "", name),
+                    &PathTransition::Store(PathState::Digested {
+                        signature: readable(byte.into()),
+                        content: digest(byte),
+                    }),
+                    Timestamp(3),
+                )
+                .unwrap();
+        };
+        for (name, byte) in [
+            ("Photo.jpg", 1),
+            ("Receipt.pdf", 2),
+            ("Scan.png", 3),
+            ("Invoice.pdf", 4),
+        ] {
+            observe(&transaction, name, byte);
+            if byte != 3 {
+                transaction
+                    .store_standing(
+                        &digest(byte),
+                        &ArchiveStanding::Absent {
+                            looked_up_at: Timestamp(4),
+                            failures: if byte == 1 {
+                                SubmissionFailures {
+                                    count: 3,
+                                    retry_not_before: Some(Timestamp(600)),
+                                }
+                            } else {
+                                SubmissionFailures::default()
+                            },
+                        },
+                    )
+                    .unwrap();
+            }
+        }
+        transaction
+            .arrange_contents(&[digest(2)], UploadArrangement::Skip, Timestamp(5))
+            .unwrap();
+        transaction.commit().unwrap();
+
+        let mut upgraded = StateStore::prepare(previous.connection, None).unwrap();
+        write(&mut upgraded, |transaction| {
+            for name in ["Photo.jpg", "Scan.png"] {
+                transaction.apply_path(&key(folder, "", name), &PathTransition::Remove, Timestamp(6))?;
+            }
+            observe(transaction, "Receipt.pdf", 2);
+            observe(transaction, "Invoice.pdf", 4);
+            Ok(())
+        });
+        let counts = upgraded.state_counts().unwrap();
+        assert_eq!(counts.contents_awaiting_submission, 1);
+        assert_eq!(counts.contents_skipped, 1);
+        assert_eq!(counts.contents_unresolved, 0);
+        assert_eq!(counts.contents_failing, 0);
+        assert!(upgraded.contents_needing_attention().unwrap().is_empty());
+        assert_eq!(
+            upgraded.next_deadline(Timestamp(7), &TimingPolicy::default()).unwrap(),
+            None
+        );
+        let uploads = upgraded.waiting_uploads().unwrap();
+        assert_eq!(uploads.len(), 2);
+        assert_eq!(uploads[0].relative_path, "Invoice.pdf");
+        assert_eq!(uploads[1].skipped_at, Some(Timestamp(5)));
+        write(&mut upgraded, |transaction| {
+            transaction.apply_path(&key(folder, "", "Invoice.pdf"), &PathTransition::Remove, Timestamp(8))
+        });
+        assert_eq!(upgraded.state_counts().unwrap().contents_awaiting_submission, 0);
     }
 
     #[test]
@@ -2365,13 +2467,13 @@ mod tests {
                 paths_excluded: 0,
                 paths_unreadable: 0,
                 contents_unresolved: 4,
-                contents_awaiting_submission: 7,
+                contents_awaiting_submission: 4,
                 contents_skipped: 0,
                 contents_held_by_rules: 0,
                 contents_present: 4,
                 contents_deleted: 0,
                 contents_refused: 1,
-                contents_failing: 1,
+                contents_failing: 0,
             }
         );
         let receipts = store.recent_receipts(2).unwrap();
@@ -2402,18 +2504,11 @@ mod tests {
         );
         assert_eq!(
             store.contents_needing_attention().unwrap(),
-            vec![
-                ContentAttention {
-                    file_name: "refused.pdf".to_owned(),
-                    refusal: Some(RefusalReason::UnacceptedKind),
-                    failures: 0,
-                },
-                ContentAttention {
-                    file_name: "failing.pdf".to_owned(),
-                    refusal: None,
-                    failures: 3,
-                },
-            ]
+            vec![ContentAttention {
+                file_name: "refused.pdf".to_owned(),
+                refusal: Some(RefusalReason::UnacceptedKind),
+                failures: 0,
+            },]
         );
     }
 

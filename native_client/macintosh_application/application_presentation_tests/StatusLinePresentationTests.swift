@@ -143,10 +143,13 @@ struct StatusLinePresentationTests {
 
 		let uploadingStatus = ApplicationStatuses(
 			library: Self.makeLibraryStatus(copy: .complete(synchronizedAt: syncMoment)),
-			collector: Self.makeCollectorStatus(awaitingSubmission: 2, admission: .collecting)
+			collector: Self.makeCollectorStatus(
+				awaitingSubmission: 12,
+				activities: [.submitting(fileName: "Invoice.pdf", byteSize: 500)]
+			)
 		)
 		let uploadingLine = StatusLinePresentation.resolve(statuses: uploadingStatus, context: context)
-		#expect(uploadingLine.text == "Uploading 2 files")
+		#expect(uploadingLine.text == "Uploading 1 file")
 		#expect(uploadingLine.tone == .active)
 
 		let unconfirmedBacklog = BacklogSummary(
@@ -161,7 +164,6 @@ struct StatusLinePresentationTests {
 		let settledStatus = ApplicationStatuses(
 			library: Self.makeLibraryStatus(copy: .complete(synchronizedAt: syncMoment)),
 			collector: Self.makeCollectorStatus(
-				awaitingSubmission: 4,
 				admission: .awaitingDecision(backlog: unconfirmedBacklog)
 			)
 		)
@@ -205,7 +207,7 @@ struct StatusLinePresentationTests {
 			)),
 			context: context
 		)
-		#expect(proceeding.uploadSentence == "Uploading 2 files")
+		#expect(proceeding.uploadSentence == "2 files waiting")
 		#expect(proceeding.uploadPauseCommand == .pause)
 	}
 }

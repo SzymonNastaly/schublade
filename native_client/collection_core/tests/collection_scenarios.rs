@@ -345,7 +345,7 @@ fn the_survey_counts_the_backlog_and_submits_nothing_before_the_decision() {
         }]
     );
     assert_eq!(status.counts.contents_present, 1);
-    assert_eq!(status.counts.contents_awaiting_submission, 30);
+    assert_eq!(status.counts.contents_awaiting_submission, 0);
     let own_backlogs: Vec<(Vec<FolderIdentifier>, u64, u64)> = status
         .folders
         .iter()

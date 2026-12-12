@@ -98,6 +98,15 @@ public struct StatusLinePresentation: Equatable, Sendable {
 				allowsTokenReplacement: false,
 				allowsSynchronize: true
 			)
+		case let .waiting(files):
+			return StatusLinePresentation(
+				symbolName: "clock",
+				text: UploadActivity.waitingSentence(files: files),
+				tone: .normal,
+				progress: nil,
+				allowsTokenReplacement: false,
+				allowsSynchronize: true
+			)
 		case let .examining(files):
 			return StatusLinePresentation(
 				symbolName: "magnifyingglass.circle",
@@ -227,6 +236,7 @@ public struct StatusLinePresentation: Equatable, Sendable {
 public enum UploadActivity: Equatable, Sendable {
 	case idle
 	case uploading(files: UInt64)
+	case waiting(files: UInt64)
 	/// Files the device is reading before it decides what to upload; zero while it still lists its
 	/// folders and has counted none.
 	case examining(files: UInt64)
@@ -241,11 +251,15 @@ public enum UploadActivity: Equatable, Sendable {
 		return "Checking \(DocumentFormatting.countText(files, singular: "file"))…"
 	}
 
+	public static func waitingSentence(files: UInt64) -> String {
+		"\(DocumentFormatting.countText(files, singular: "file")) waiting"
+	}
+
 	/// "Uploads paused · 930 files waiting", or "Uploads paused" while nothing waits.
 	public static func pausedSentence(waitingFiles: UInt64) -> String {
 		guard waitingFiles > 0 else {
 			return "Uploads paused"
 		}
-		return "Uploads paused · \(DocumentFormatting.countText(waitingFiles, singular: "file")) waiting"
+		return "Uploads paused · \(waitingSentence(files: waitingFiles))"
 	}
 }
