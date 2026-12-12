@@ -1,45 +1,4 @@
-import LibraryPresentation
 import UIKit
-
-/// The text of a row's second line, and at an accessibility size of the amount's line.
-enum RowCaptionText {
-	/// The subheadline's 15 points at the default text size, with digits of one width, so the amounts
-	/// of the rows form a column.
-	static var amountFont: UIFont {
-		UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .monospacedDigitSystemFont(
-			ofSize: 15,
-			weight: .medium
-		))
-	}
-
-	/// The date in the sender's colour, then the amount, for the amount's own line.
-	static func dateAndAmount(_ row: DocumentRowPresentation) -> NSAttributedString? {
-		guard row.dateText != nil || row.amountText != nil else {
-			return nil
-		}
-		let line = NSMutableAttributedString()
-		if let date = row.dateText {
-			line.append(NSAttributedString(string: date, attributes: [
-				.font: UIFont.preferredFont(forTextStyle: .subheadline),
-				.foregroundColor: UIColor.secondaryLabel,
-			]))
-		}
-		if let amount = row.amountText {
-			// Where the line wraps, it wraps after the separator, and never inside the amount.
-			if line.length > 0 {
-				line.append(NSAttributedString(string: "\u{00A0}· ", attributes: [
-					.font: UIFont.preferredFont(forTextStyle: .subheadline),
-					.foregroundColor: UIColor.secondaryLabel,
-				]))
-			}
-			line.append(NSAttributedString(
-				string: amount.replacingOccurrences(of: " ", with: "\u{00A0}"),
-				attributes: [.font: amountFont, .foregroundColor: UIColor.label]
-			))
-		}
-		return line
-	}
-}
 
 /// The sender and the date on one line. A long sender is cut short with its ellipsis right before
 /// the date's separator, "Werkhof Ba… · 17 Oct", which a label of its own beside the date would

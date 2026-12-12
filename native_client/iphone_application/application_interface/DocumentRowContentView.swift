@@ -73,6 +73,7 @@ final class DocumentRowContentView: UIView, UIContentView {
 	private let pictureView = UIImageView()
 	private let titleLabel = UILabel()
 	private let senderLabel = SenderAndDateLabel()
+	private let dateLabel = UILabel()
 	private let amountLabel = UILabel()
 	private let thirdLabel = UILabel()
 	private let caption = UIStackView()
@@ -127,15 +128,20 @@ final class DocumentRowContentView: UIView, UIContentView {
 		pictureView.tintColor = .tertiaryLabel
 		style(titleLabel, .headline, color: .label, lines: 2)
 		style(senderLabel, .subheadline, color: .secondaryLabel, lines: 1)
+		style(dateLabel, .subheadline, color: .secondaryLabel, lines: 0)
 		style(amountLabel, .subheadline, color: .label, lines: 1)
-		amountLabel.font = RowCaptionText.amountFont
+		amountLabel.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+			for: .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
+		)
+		amountLabel.adjustsFontSizeToFitWidth = true
+		amountLabel.baselineAdjustment = .alignCenters
 		style(thirdLabel, .footnote, color: .secondaryLabel, lines: 2)
 		// The sender and the date take what the amount leaves, and the amount stays whole.
 		senderLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
 		senderLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-		amountLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-		amountLabel.setContentHuggingPriority(.required, for: .horizontal)
+		amountLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 		caption.addArrangedSubview(senderLabel)
+		caption.addArrangedSubview(dateLabel)
 		caption.addArrangedSubview(amountLabel)
 		textStack.addArrangedSubview(titleLabel)
 		textStack.addArrangedSubview(caption)
@@ -149,16 +155,15 @@ final class DocumentRowContentView: UIView, UIContentView {
 		traitCollection.preferredContentSizeCategory.isAccessibilityCategory
 	}
 
-	/// At an accessibility size the amount leaves the sender's line for a line of its own, which the
-	/// date joins, and the title and the sender take more lines.
+	/// At accessibility sizes the date can take two lines on its own. Give the amount the full
+	/// column width so the date never displaces digits or the currency.
 	private func arrangeCaption() {
 		let large = accessibilitySized
 		caption.axis = large ? .vertical : .horizontal
-		caption.alignment = large ? .leading : .firstBaseline
+		caption.alignment = large ? .fill : .firstBaseline
 		caption.spacing = large ? 3 : 8
 		titleLabel.numberOfLines = large ? 4 : 2
 		senderLabel.numberOfLines = large ? 2 : 1
-		amountLabel.numberOfLines = large ? 2 : 1
 	}
 
 	private func buildAccessory() {
@@ -264,16 +269,16 @@ final class DocumentRowContentView: UIView, UIContentView {
 		titleLabel.text = row.title
 		let large = accessibilitySized
 		senderLabel.show(sender: row.sender, date: large ? nil : row.dateText)
-		let amountLine = large ? RowCaptionText.dateAndAmount(row) : row.amountText
-			.map { NSAttributedString(string: $0) }
-		amountLabel.attributedText = amountLine
+		dateLabel.text = large ? row.dateText : nil
+		amountLabel.text = row.amountText
 		// UIKit sets a configuration inside the list's own animations, and a stack view counts each
 		// hiding made inside an animation, so a label hidden twice stays hidden in its arrangement
 		// after it shows again. Each label is therefore hidden or shown only when that changes, and
 		// without an animation.
 		UIView.performWithoutAnimation {
 			Self.show(senderLabel, !row.sender.isEmpty || !large && row.dateText != nil)
-			Self.show(amountLabel, amountLine != nil)
+			Self.show(dateLabel, large && row.dateText != nil)
+			Self.show(amountLabel, row.amountText != nil)
 			Self.show(thirdLabel, !row.thirdLineText.isEmpty)
 		}
 		thirdLabel.textColor = switch row.thirdLineTone {
