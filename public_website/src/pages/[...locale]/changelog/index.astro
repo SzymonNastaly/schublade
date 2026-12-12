@@ -1,0 +1,164 @@
+---
+import PageLayout from "../../../components/page_layout.astro"
+import MarkedText from "../../../components/marked_text.astro"
+import { INTERFACE_TEXT } from "../../../localization/interface_text.ts"
+import { formatDate, localeParameters, type Locale } from "../../../localization/locales.ts"
+import { RELEASE_PRODUCTS, releaseHistory } from "../../../release_history.ts"
+import { PLATFORMS, REPOSITORY_URL } from "../../../site_configuration.ts"
+
+export function getStaticPaths() {
+	return localeParameters()
+}
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+const text = INTERFACE_TEXT[locale].changelog
+const labels = { all: text.all, archive: text.archive, mac: PLATFORMS.mac.label, iphone: PLATFORMS.iphone.label }
+---
+
+<PageLayout locale={locale} title={text.title} description={text.description} pagePath="changelog/">
+	<div class="release-history">
+		<header class="section-heading">
+			<h1><MarkedText>{text.heading}</MarkedText></h1>
+			<a class="arrow-link" href={`${REPOSITORY_URL}#upgrade`}>{text.upgrade}</a>
+		</header>
+		<fieldset class="release-filter" aria-label={text.filter}>
+			{(["all", ...RELEASE_PRODUCTS] as const).map((product) => (
+				<label>
+					<input type="radio" name="product" value={product} checked={product === "all"} />
+					{labels[product]}
+				</label>
+			))}
+		</fieldset>
+		<ol class="release-list">
+			{releaseHistory(locale).map((release) => (
+				<li data-product={release.product} id={`${release.product}-${release.version}`}>
+					<time datetime={release.published}>{formatDate(locale, new Date(release.published))}</time>
+					<div>
+						<h2><a href={release.url}>{labels[release.product]} {release.version}<span aria-hidden="true"> ↗</span></a></h2>
+						{release.note && <p>{release.note}</p>}
+					</div>
+				</li>
+			))}
+		</ol>
+	</div>
+</PageLayout>
+
+<style>
+	.release-history {
+		max-width: calc(880px + 2 * var(--page-gutter));
+		padding: 0 var(--page-gutter) 64px;
+		margin-inline: auto;
+	}
+
+	.release-filter {
+		display: flex;
+		flex-wrap: wrap;
+		width: fit-content;
+		min-width: 0;
+		gap: 2px;
+		margin: 0 0 24px;
+		padding: 4px;
+		border: 1px solid var(--color-border);
+		border-radius: 14px;
+		background: var(--color-page-tint);
+	}
+
+	.release-filter label {
+		position: relative;
+		padding: 7px clamp(8px, 2vw, 22px);
+		border-radius: 10px;
+		font-size: clamp(0.875rem, 2.5vw, 1rem);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.release-filter input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
+		margin: 0;
+	}
+
+	.release-filter label:hover { color: var(--color-link); }
+	.release-filter label:has(:checked) {
+		background: var(--color-primary);
+		color: var(--color-on-primary);
+	}
+	.release-filter label:has(:focus-visible) {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 3px;
+	}
+
+	.release-filter:has([value="mac"]:checked) + ol li:not([data-product="mac"]),
+	.release-filter:has([value="iphone"]:checked) + ol li:not([data-product="iphone"]),
+	.release-filter:has([value="archive"]:checked) + ol li:not([data-product="archive"]) {
+		display: none;
+	}
+
+	.release-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+
+	.release-list li {
+		display: grid;
+		position: relative;
+		gap: 6px;
+		padding: 22px 0 24px 28px;
+		--release-color: var(--color-primary);
+	}
+
+	.release-list [data-product="mac"] { --release-color: #42b49b; }
+	.release-list [data-product="iphone"] { --release-color: var(--color-drawer); }
+
+	.release-list li::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 6px;
+		border-left: 2px solid var(--color-border);
+	}
+
+	.release-list li::after {
+		content: "";
+		position: absolute;
+		top: 28px;
+		left: 0;
+		width: 14px;
+		height: 14px;
+		background: var(--release-color);
+		border-radius: 50%;
+		box-shadow: 0 0 0 5px var(--color-page);
+	}
+
+	time {
+		color: var(--color-muted);
+		font-size: 0.94rem;
+	}
+	h2 { font-size: 1.55rem; }
+	a { text-decoration: none; }
+	h2 a { color: var(--color-wordmark); }
+	h2 span { color: var(--color-link); font-size: 0.75em; }
+	a:hover { text-decoration: underline; }
+	p { margin-top: 6px; }
+
+	@media (min-width: 740px) {
+		.release-list li {
+			grid-template-columns: 190px 1fr;
+			gap: 42px;
+			padding: 26px 0;
+		}
+		time { padding-top: 3px; }
+		.release-list li::before { left: 196px; }
+		.release-list li::after { left: 190px; top: 34px; }
+	}
+</style>

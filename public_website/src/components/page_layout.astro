@@ -60,6 +60,7 @@ const navigationLinks = [
 	})),
 	{ section: "compare", label: text.navigation.comparisons, pagePath: "compare/" },
 	{ section: "blog", label: text.navigation.blog, pagePath: "blog/" },
+	{ section: "changelog", label: text.changelog.heading, pagePath: "changelog/" },
 ]
 const socialImageUrl = absoluteUrl(SOCIAL_IMAGE.path)
 const informationPages = (await readInformationPages()).filter((page) => page.locale === locale)
@@ -172,6 +173,7 @@ const informationPages = (await readInformationPages()).filter((page) => page.lo
 					<h2>{text.footer.resourcesHeading}</h2>
 					<ul>
 						<li><a href={localizedPath(locale, "blog/")}>{text.navigation.blog}</a></li>
+						<li><a href={localizedPath(locale, "changelog/")}>{text.changelog.heading}</a></li>
 						<li><a href={localizedPath(locale, "blog/rss.xml")}>{text.footer.feed}</a></li>
 						<li><a href={REPOSITORY_URL}>{text.footer.sourceCode}</a></li>
 					</ul>

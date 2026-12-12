@@ -1,0 +1,85 @@
+import { ARCHIVE_RELEASES, archiveReleaseChangesUrl } from "./archive_releases.ts"
+import type { Locale } from "./localization/locales.ts"
+import { MACINTOSH_RELEASES } from "./macintosh_releases.ts"
+import { APP_STORE_URL, REPOSITORY_URL } from "./site_configuration.ts"
+
+// Only versions published on the App Store belong here. The other products have their own feeds.
+const IPHONE_RELEASES = [{ version: "1.0", published: "2026-11-24T08:00:00Z" }]
+
+export const RELEASE_PRODUCTS = ["archive", "mac", "iphone"] as const
+type Product = (typeof RELEASE_PRODUCTS)[number]
+type Release = { product: Product; version: string; published: string; url: string }
+
+// A new release must appear even if its editorial note has not been written yet.
+const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string>>> = {
+	"mac-1.3": {
+		en: "Select documents with Shift or Command to delete them together. With archive 5, review suggested categories for a selection or everything in Other. Upload counts now match the queue.",
+		de: "Wähle mit Umschalt oder Befehl mehrere Dokumente zum Löschen aus. Ab Archiv 5 kannst du neue Kategorien für deine Auswahl oder alles unter „Other“ prüfen. Die Upload-Anzahl stimmt wieder mit der Warteschlange überein.",
+	},
+	"archive-5": {
+		en: "Review PDFs from saved emails before uploading. New imports are PDF only. Clef 2 sorts documents into more categories, including Education, Employment, and Travel. You can also turn on update checks in Settings.",
+		de: "Prüfe PDFs aus gespeicherten E-Mails vor dem Hochladen. Neue Importe sind auf PDFs beschränkt. Clef 2 erkennt weitere Kategorien wie Bildung, Beruf und Reisen. Die Suche nach Updates kannst du in den Einstellungen aktivieren.",
+	},
+	"mac-1.2": {
+		en: "Drag messages from Mail to choose their PDF attachments. Watched folders skip images. Filter the library by year, amount, or deadline.",
+		de: "Ziehe Nachrichten aus Mail in die App und wähle PDF-Anhänge aus. Überwachte Ordner überspringen Bilder. Filtere nach Jahr, Betrag oder Frist.",
+	},
+	"mac-1.1": {
+		en: "Find documents in Spotlight, pause uploads, and choose which subfolders to include. Delete documents from the library with archive 4.",
+		de: "Finde Dokumente in Spotlight, pausiere Uploads und wähle Unterordner aus. Ab Archiv 4 kannst du Dokumente in der App löschen.",
+	},
+	"archive-4": {
+		en: "Documents without a clear category go into Other. You choose the tags yourself. App tokens can grant permission to delete documents.",
+		de: "Dokumente ohne passende Kategorie landen unter „Other“. Tags vergibst du selbst. App-Tokens können das Löschen von Dokumenten erlauben.",
+	},
+	"archive-3": {
+		en: "The setup guide now asks for your settings on first use. Deleting a document no longer waits for the search index.",
+		de: "Die Einrichtung fragt beim ersten Start nach deinen Einstellungen. Beim Löschen musst du nicht mehr auf den Suchindex warten.",
+	},
+	"archive-2": {
+		en: "Updated installation notes for running an archive on published releases. The archive itself is unchanged.",
+		de: "Die Hinweise zum Betrieb mit veröffentlichten Versionen wurden ergänzt. Das Archiv selbst blieb unverändert.",
+	},
+	"archive-1": {
+		en: "The first numbered release brings automatic filing, email forwarding, and full-text search to your own Cloudflare account.",
+		de: "Die erste nummerierte Version bietet automatische Ablage, E-Mail-Weiterleitung und Volltextsuche auf deinem Cloudflare-Konto.",
+	},
+	"mac-1.0": {
+		en: "Browse the archive offline, read PDFs, and collect documents from folders on your Mac.",
+		de: "Öffne dein Archiv offline, lies PDFs und sammle Dokumente aus Ordnern auf deinem Mac.",
+	},
+	"iphone-1.0": {
+		en: "Scan letters into one PDF, send documents from the share sheet, and search your library offline.",
+		de: "Scanne Briefe als PDF, sende Dokumente über das Teilen-Menü und durchsuche deine Bibliothek offline.",
+	},
+}
+
+const releases: Release[] = [
+	...ARCHIVE_RELEASES.map((release) => ({
+		product: "archive" as const,
+		version: String(release.number),
+		published: release.published,
+		url: archiveReleaseChangesUrl(release),
+	})),
+	...MACINTOSH_RELEASES.map(({ version, published }) => ({
+		product: "mac" as const,
+		version,
+		published,
+		url: `${REPOSITORY_URL}/releases/tag/mac-${version}`,
+	})),
+	...IPHONE_RELEASES.map(({ version, published }) => ({
+		product: "iphone" as const,
+		version,
+		published,
+		url: APP_STORE_URL,
+	})),
+]
+
+export function releaseHistory(locale: Locale) {
+	return releases
+		.toSorted((first, second) => Date.parse(second.published) - Date.parse(first.published))
+		.map((release) => ({
+			...release,
+			note: notes[`${release.product}-${release.version}`]?.[locale],
+		}))
+}

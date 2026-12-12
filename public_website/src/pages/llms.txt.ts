@@ -21,6 +21,7 @@ export async function GET(): Promise<Response> {
 		const text = INTERFACE_TEXT[locale]
 		const pages: Array<IndexedPage> = [
 			{ ...text.landing, pagePath: "" },
+			{ ...text.changelog, pagePath: "changelog/" },
 			...PLATFORM_ORDER.map((platform) => ({ ...text.platformPages[platform], pagePath: PLATFORMS[platform].path })),
 			{ ...text.comparisonIndex, pagePath: "compare/" },
 			...comparisons

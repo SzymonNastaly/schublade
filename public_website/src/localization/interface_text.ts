@@ -34,6 +34,13 @@ export interface InterfaceText {
 		languageLabel: string
 	}
 	availability: Record<PlatformAvailability, string>
+	changelog: PageMetadataText & {
+		heading: string
+		all: string
+		archive: string
+		filter: string
+		upgrade: string
+	}
 	landing: PageMetadataText & {
 		headline: string
 		headlineEmphasis: string
@@ -94,6 +101,16 @@ const english: InterfaceText = {
 		languageLabel: "Language",
 	},
 	availability: { available: "Available now", coming_soon: "Coming soon" },
+	changelog: {
+		title: "Schublade changelog",
+		description:
+			"See what changed in each Schublade release for the web archive, Mac, and iPhone. Find release dates, new features, fixes, and the archive upgrade guide.",
+		heading: "Changelog",
+		all: "All",
+		archive: "Archive",
+		filter: "Filter releases by product",
+		upgrade: "Update your archive",
+	},
 	landing: {
 		title: "Schublade: a self-hosted archive for your paperwork",
 		description:
@@ -340,6 +357,16 @@ const german: InterfaceText = {
 		languageLabel: "Sprache",
 	},
 	availability: { available: "Jetzt verfügbar", coming_soon: "Bald verfügbar" },
+	changelog: {
+		title: "Neues in Schublade",
+		description:
+			"Alle Veröffentlichungen von Schublade für das Webarchiv, den Mac und das iPhone mit Datum, neuen Funktionen, Korrekturen und der Anleitung zum Aktualisieren.",
+		heading: "Neues",
+		all: "Alle",
+		archive: "Archiv",
+		filter: "Versionen nach Produkt filtern",
+		upgrade: "Archiv aktualisieren",
+	},
 	landing: {
 		title: "Schublade: dein selbst gehostetes Archiv für Papierkram",
 		description:
