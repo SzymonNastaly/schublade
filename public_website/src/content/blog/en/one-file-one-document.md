@@ -2,6 +2,7 @@
 title: "How Schublade keeps one document per file"
 description: "Schublade names every file by the SHA-256 of its bytes. What happens when you upload the same file twice, delete it, or let the Mac collector send a folder."
 publishedOn: 2026-11-23
+updatedOn: 2026-12-12
 translationKey: content-identity
 tags: ["engineering", "duplicates"]
 ---
@@ -46,26 +47,20 @@ The collector in the [Mac app](/mac/) watches folders that you choose. It needs 
 
 1. The collector reads a file once and computes its SHA-256.
 2. It sends up to 1000 digests in one request to `POST /api/v1/contents/lookup`. The archive answers each one with `absent`, `present` and the document's identifier, or `deleted`.
-3. It uploads only the files whose answer is `absent`, one file per request to `PUT /api/v1/contents/<digest>`. The archive answers `202` for a new document and `200` for one it already holds. If the bytes do not match the digest in the address, it answers `422`.
+3. It uploads only the files whose answer is `absent`, one file per request to `PUT /api/v1/collected_documents/<digest>`. The archive answers `202` for a new document and `200` for one it already holds. If the bytes do not match the digest in the address, it answers `422`.
 
 Because everything keys on the digest, the awkward cases need no special handling.
 
 - **The same file in two folders** is one content. The collector sends it once.
 - **A rename or a move** inside the watched folders changes the path and leaves the content. Nothing is sent again.
 - **A file you edit** becomes a new content. The collector looks it up and sends it. The old version stays in the archive.
-- **A file you delete on the Mac** stays in the archive. The collector has no request that deletes.
+- **Deleting a file in Finder** leaves its archived copy in place.
 - **A lost state database** costs one new survey. The collector reads every file again, and the lookup answers `present` for everything the archive already holds, so nothing is sent twice.
 
 When you add a folder, the collector first surveys it. It reads and looks up every file and shows how many the archive lacks, and only then asks whether to send that backlog. You can say no, and those files are never sent, while new files in the folder still are.
 
-The collector uses a token at the `ingest` level. That token can add documents and look up digests. It cannot read a title, a text, or an original.
-
-## Older archives
-
-Content identity arrived after the first documents were archived. An archive from before that change computes the digests of its older documents in the background, 25 every 15 minutes. Until every document has its digest, the collector's lookup and upload answer `503` with a `Retry-After` header. Otherwise the lookup would call an old document `absent`, and the collector would archive it a second time.
-
 ## What this does not catch
 
-The rule is exact, and that is its limit. Two scans of one letter, a PDF and a photo of the same receipt, or an invoice the sender emailed twice with a new timestamp inside are different bytes and become different documents. Schublade files and classifies each one. Telling them apart is your call, in the archive.
+The rule is exact, and that is its limit. Two scans of one letter, two PDF exports of the same receipt, or an invoice the sender emailed twice with a new timestamp inside are different bytes and become different documents. Schublade files and classifies each one. Telling them apart is your call, in the archive.
 
-To start collecting, see the [Mac app page](/mac/). The Mac app is coming soon. Tokens and scripts work today with the [web app](/web/). For an overview of every way in, read [Introducing Schublade](/blog/introducing-schublade/).
+Learn more about [Schublade for Mac](/mac/) and [the web archive](/web/).

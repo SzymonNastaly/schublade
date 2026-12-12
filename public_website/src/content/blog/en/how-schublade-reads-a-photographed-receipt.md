@@ -2,9 +2,12 @@
 title: "How Schublade reads a photographed receipt"
 description: "From a crooked phone photo to searchable text. How Schublade picks a text source, turns photos upright, reads them with Moondream, and handles sideways pages."
 publishedOn: 2026-11-22
+updatedOn: 2026-12-12
 translationKey: reading-receipts
 tags: ["text recognition", "engineering"]
 ---
+
+> **From the development archive.** This article describes the original photo importer. Since [archive 5](/changelog/#archive-5), Schublade accepts PDFs. Use the [iPhone scanner](/iphone/) to turn a receipt into a PDF.
 
 A receipt from the pharmacy reaches Schublade as a phone photo. It is slightly crooked, printed on thermal paper, and stored sideways, because that is how phones store most portrait photos. A few minutes later the archive shows it as a receipt with a title, a date, a sender, and an amount, and a search for the shop finds it.
 

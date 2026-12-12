@@ -2,6 +2,7 @@
 title: "E-Mail-Rechnungen privat archivieren: einfach weiterleiten"
 description: "Stromabrechnung, Versicherungsschreiben und Bestellbestätigung kommen per Mail. So holst du sie aus dem Postfach in ein durchsuchbares Haushaltsarchiv."
 publishedOn: 2026-12-07
+updatedOn: 2026-12-12
 translationKey: email-forwarding
 tags: ["E-Mail", "papierlos"]
 ---
@@ -47,10 +48,10 @@ Fällt eine Mail durch, lehnt Schublade sie ab, und dein Mail-Anbieter schickt d
 
 Nach der Prüfung schaut Schublade auf die Anhänge.
 
-- **PDF-, JPEG-, PNG- und WebP-Anhänge** werden jeweils ein Dokument, bis zu 25 MB pro Datei. Eine Mail mit mehr als 20 Anhängen wird als Ganzes abgelehnt, verteile einen großen Stapel also auf mehrere Mails.
-- **Kleine eingebettete Bilder** wie Logos in der Signatur überspringt Schublade. Ein Bild unter 15 KB zählt nur, wenn die Mail es ausdrücklich als Anhang kennzeichnet.
+- **PDF-Anhänge** werden einzeln archiviert. Pro PDF gelten 25 MB, pro Nachricht höchstens 20 PDFs. Die gesamte E-Mail muss weiterhin in 25 MiB passen.
+- **Bilder** neben PDFs werden übersprungen. Eine Nachricht mit angehängten Fotos ohne PDF wird abgelehnt. Eingebettete Logos zählen nicht als eigene Dokumente.
 - **Andere Dateien** wie Word-Dokumente überspringt Schublade ebenfalls.
-- **Eine Mail ohne brauchbaren Anhang** druckt Schublade als PDF, mit Betreff, Absender und Datum oben auf der Seite. So wird auch eine Bestellbestätigung oder eine Buchung, die es nur als Mailtext gibt, zum Dokument.
+- **Eine Nachricht ohne Anhang** wird selbst zum PDF. Das eignet sich etwa für Bestell- und Buchungsbestätigungen.
 
 Danach durchläuft jedes Dokument dieselben Schritte wie ein Upload. Schublade liest den Text, gibt dem Dokument einen Titel, ein Datum, einen Absender, eine Kategorie und das Haushaltsmitglied, um das es geht, und nimmt es in den Suchindex auf. Die Modelle lesen dabei auch die Mail, mit der das Dokument kam: Absender, Betreff und bis zu 4.000 Zeichen Text.
 
@@ -79,7 +80,7 @@ Schublade erkennt jede Datei am SHA-256 ihrer Bytes. Liegen die Bytes eines Anha
 ## Eine Routine für ein leeres Postfach
 
 1. Kommt eine Rechnung oder ein Vertrag per Mail, leite die Mail sofort an die Adresse des Archivs weiter.
-2. Lösch die Mail oder lass sie im Postfach liegen. Das Archiv hat den Anhang.
+2. Prüfe, ob das PDF im Archiv angekommen ist, bevor du die Nachricht aus dem Posteingang entfernst.
 3. PDFs aus Portalen lädst du an deinem wöchentlichen Termin herunter und lädst sie zusammen mit den gescannten Briefen hoch.
 4. Am selben Termin schaust du unter Failed documents nach.
 

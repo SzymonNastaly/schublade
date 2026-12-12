@@ -1,7 +1,7 @@
 ---
 title: "Support"
 description: "Help with the Schublade apps: what you need, how to connect your archive, which token to issue, and how to scan without opening the app. Write to us by email."
-updatedOn: 2026-11-24
+updatedOn: 2026-12-12
 ---
 
 Write to [schublade@szymonnastaly.com](mailto:schublade@szymonnastaly.com) with questions, problems, or ideas. Say which device and which version of the app you use. The version is at the bottom of Settings in the app. You can also report a problem on [GitHub](https://github.com/SzymonNastaly/schublade/issues).
@@ -20,7 +20,7 @@ The app checks the token with your archive before it stores it. It then copies y
 
 ## Which token do I need?
 
-The archive issues one kind of token, the app token. The app sends documents with it and reads your archive, which it needs to show your library. Issue one for each device, so you can revoke the token of a device you no longer use. A token that only adds documents, issued for a scanner or a script before, keeps working. If the archive refuses the app's token, issue a new one and enter it under **Settings**, **Replace Token** in the app.
+Issue a separate token for each device. Choose **Reads and adds documents** for browsing and scanning. The Mac app needs **Reads, adds, and deletes documents** for deletion. You can set an expiry date and revoke individual tokens in Settings.
 
 ## How do I scan without opening the app?
 

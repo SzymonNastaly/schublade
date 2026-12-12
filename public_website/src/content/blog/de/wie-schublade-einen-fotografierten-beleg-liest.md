@@ -2,9 +2,12 @@
 title: "Wie Schublade einen fotografierten Beleg liest"
 description: "Vom schiefen Handyfoto zum durchsuchbaren Text. Wie Schublade die Textquelle wählt, Fotos aufrichtet, mit Moondream liest und gedrehte Seiten erkennt."
 publishedOn: 2026-11-22
+updatedOn: 2026-12-12
 translationKey: reading-receipts
 tags: ["Texterkennung", "Technik"]
 ---
+
+> **Aus der Entwicklung.** Dieser Artikel beschreibt den früheren Fotoimport. Seit [Archiv 5](/de/changelog/#archive-5) nimmt Schublade PDFs an. Mit dem [iPhone-Scanner](/de/iphone/) kannst du einen Beleg als PDF sichern.
 
 Der Kassenbon aus der Apotheke kommt als Handyfoto bei Schublade an. Er ist leicht schief, auf Thermopapier gedruckt und liegt im Speicher auf der Seite, weil Handys die meisten Hochformatfotos so ablegen. Ein paar Minuten später steht er im Archiv als Beleg mit Titel, Datum, Absender und Betrag, und die Suche nach dem Namen der Apotheke findet ihn.
 

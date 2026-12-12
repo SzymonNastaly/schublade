@@ -2,7 +2,7 @@
 title: "A paperless routine for a household that lasts"
 description: "A simple weekly routine for going paperless at home. One tray, scanning on the phone, forwarding emails, no filing by hand, and what to keep on paper."
 publishedOn: 2026-11-24
-updatedOn: 2026-11-25
+updatedOn: 2026-12-12
 translationKey: paperless-routine
 tags: ["paperless", "household"]
 ---
@@ -34,9 +34,7 @@ A flatbed scanner is no longer needed for household paper. A phone camera reads 
 - Fit the whole page in the frame, and hold the phone parallel to the paper.
 - Keep pages of one letter together as one document.
 
-A document scanner app finds the page edges, straightens the perspective, and saves all pages as one PDF. With Schublade, the [iPhone app](/iphone/) does this with the system's document camera and sends the PDF straight to your archive. Without an iPhone, the [web app](/web/) works from the phone's home screen and takes photos with the camera.
-
-You do not need to worry about which way up the phone was. Schublade applies the photo's rotation tag, and it reads a sideways page at all four rotations when the first reading fails. [How Schublade reads a photographed receipt](/blog/how-schublade-reads-a-photographed-receipt/) explains the details.
+In the [iPhone app](/iphone/), the document camera finds the edges and straightens the page. Tap Save to send the whole letter as one PDF. With another scanner, save a searchable PDF and [upload it in the browser](/web/).
 
 ## Let email go straight to the archive
 
@@ -44,7 +42,7 @@ More and more paperwork never exists on paper. Invoices, contracts, and statemen
 
 Give your archive an email address and forward those messages to it. With Schublade, you set up the address when you deploy it and name the people allowed to send from their own addresses. Schublade archives the attachments. Schublade prints a message without an attachment, such as an order confirmation, to a PDF and archives that. [How to archive bills from your inbox by forwarding them](/blog/archive-email-bills-by-forwarding/) covers the setup and the cases forwarding does not handle.
 
-Downloads from portals land in a folder on your computer. Upload them in the slot, or let a program collect them. The [Mac app](/mac/), coming soon, watches folders such as Downloads and sends only files the archive does not hold yet.
+For bills from online portals, the [Mac app](/mac/) can watch your Downloads folder and send new PDFs automatically.
 
 ## Name nothing by hand
 

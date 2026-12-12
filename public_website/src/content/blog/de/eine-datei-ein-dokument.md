@@ -2,6 +2,7 @@
 title: "Eine Datei, ein Dokument. Wie Schublade Duplikate vermeidet"
 description: "Schublade erkennt jede Datei am SHA-256 ihrer Bytes. Was passiert, wenn du eine Datei doppelt hochlädst, löschst oder der Mac-Sammler einen Ordner schickt."
 publishedOn: 2026-11-23
+updatedOn: 2026-12-12
 translationKey: content-identity
 tags: ["Technik", "Duplikate"]
 ---
@@ -46,26 +47,20 @@ Der Sammler in der [Mac-App](/de/mac/) beobachtet Ordner, die du auswählst. Er 
 
 1. Der Sammler liest eine Datei einmal und berechnet ihren SHA-256.
 2. Er schickt bis zu 1000 Hashes in einer Anfrage an `POST /api/v1/contents/lookup`. Das Archiv antwortet für jeden mit `absent`, mit `present` und der Kennung des Dokuments oder mit `deleted`.
-3. Er lädt nur die Dateien hoch, deren Antwort `absent` lautet, eine Datei pro Anfrage an `PUT /api/v1/contents/<hash>`. Das Archiv antwortet `202` für ein neues Dokument und `200` für eines, das es schon hat. Passen die Bytes nicht zum Hash in der Adresse, antwortet es `422`.
+3. Er lädt nur die Dateien hoch, deren Antwort `absent` lautet, eine Datei pro Anfrage an `PUT /api/v1/collected_documents/<hash>`. Das Archiv antwortet `202` für ein neues Dokument und `200` für eines, das es schon hat. Passen die Bytes nicht zum Hash in der Adresse, antwortet es `422`.
 
 Weil alles am Hash hängt, brauchen die kniffligen Fälle keine Sonderbehandlung.
 
 - **Dieselbe Datei in zwei Ordnern** ist ein Inhalt. Der Sammler schickt sie einmal.
 - **Umbenennen oder Verschieben** innerhalb der beobachteten Ordner ändert den Pfad, nicht den Inhalt. Nichts wird neu geschickt.
 - **Eine Datei, die du bearbeitest,** wird ein neuer Inhalt. Der Sammler fragt nach und schickt sie. Die alte Fassung bleibt im Archiv.
-- **Eine Datei, die du auf dem Mac löschst,** bleibt im Archiv. Der Sammler kennt keine Anfrage, die löscht.
+- **Eine Datei, die du im Finder löschst,** bleibt im Archiv. Der Sammler kennt keine Anfrage, die löscht.
 - **Eine verlorene Zustandsdatenbank** kostet einen neuen Durchlauf. Der Sammler liest jede Datei neu, die Abfrage antwortet für alles, was das Archiv schon hat, mit `present`, und nichts wird doppelt geschickt.
 
 Fügst du einen Ordner hinzu, sieht der Sammler ihn zuerst durch. Er liest jede Datei, fragt nach und zeigt dir, wie viele dem Archiv fehlen. Erst dann fragt er, ob er diesen Bestand schicken soll. Du kannst ablehnen. Diese Dateien gehen dann nie raus, neue Dateien im Ordner aber schon.
 
-Der Sammler nutzt ein Token der Stufe `ingest`. Damit kann er Dokumente hinzufügen und Hashes nachschlagen. Titel, Text oder Original lesen kann er damit nicht.
-
-## Ältere Archive
-
-Die Inhaltserkennung kam, nachdem die ersten Dokumente schon archiviert waren. Ein Archiv von davor berechnet die Hashes seiner älteren Dokumente im Hintergrund, 25 alle 15 Minuten. Bis jedes Dokument seinen Hash hat, antworten Abfrage und Upload des Sammlers mit `503` und einem `Retry-After`-Header. Sonst würde die Abfrage ein altes Dokument als `absent` melden, und der Sammler würde es ein zweites Mal archivieren.
-
 ## Was die Regel nicht erkennt
 
-Die Regel ist exakt, und genau da liegt ihre Grenze. Zwei Scans eines Briefs, ein PDF und ein Foto desselben Belegs oder eine Rechnung, die der Absender zweimal mit neuem Zeitstempel im Inneren schickt, sind verschiedene Bytes und werden verschiedene Dokumente. Schublade legt jedes ab und ordnet jedes ein. Sie auseinanderzuhalten bleibt deine Sache, im Archiv.
+Die Regel ist exakt, und genau da liegt ihre Grenze. Zwei Scans eines Briefs, zwei PDF-Exporte desselben Belegs oder eine Rechnung, die der Absender zweimal mit neuem Zeitstempel im Inneren schickt, sind verschiedene Bytes und werden verschiedene Dokumente. Schublade legt jedes ab und ordnet jedes ein. Sie auseinanderzuhalten bleibt deine Sache, im Archiv.
 
-Wie du mit dem Sammeln anfängst, steht auf der [Seite zur Mac-App](/de/mac/). Die Mac-App kommt bald. Tokens und Skripte funktionieren heute schon mit der [Web-App](/de/web/). Einen Überblick über alle Wege ins Archiv gibt [Schublade vorgestellt](/de/blog/schublade-vorgestellt/).
+Mehr dazu findest du auf den Seiten zur [Mac-App](/de/mac/) und zum [Webarchiv](/de/web/).

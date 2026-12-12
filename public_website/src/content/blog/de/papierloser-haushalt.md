@@ -2,7 +2,7 @@
 title: "Papierloser Haushalt mit einer Routine, die hält"
 description: "So digitalisierst du Rechnungen, Kontoauszüge und Verträge im Alltag. Ein Ablagekorb, Scannen mit dem Handy, Mails weiterleiten und nichts mehr benennen."
 publishedOn: 2026-11-24
-updatedOn: 2026-11-25
+updatedOn: 2026-12-12
 translationKey: paperless-routine
 tags: ["papierlos", "Haushalt"]
 ---
@@ -34,9 +34,7 @@ Für die Unterlagen eines Haushalts brauchst du keinen Flachbettscanner mehr. Ei
 - Bring die ganze Seite ins Bild und halt das Handy parallel zum Papier.
 - Halte die Seiten eines Briefs als ein Dokument zusammen.
 
-Eine Scanner-App findet die Kanten der Seite, richtet die Perspektive gerade und speichert alle Seiten als ein PDF. Bei Schublade erledigt das die [iPhone-App](/de/iphone/) mit der Dokumentenkamera des Systems und schickt das PDF direkt in dein Archiv. Ohne iPhone funktioniert die [Web-App](/de/web/) vom Home-Bildschirm des Handys aus und macht Fotos mit der Kamera.
-
-Wie herum du das Handy gehalten hast, ist egal. Schublade wendet die Drehung aus dem Foto an und liest eine quer liegende Seite in allen vier Drehungen, wenn der erste Versuch scheitert. Mehr dazu steht in [Wie Schublade einen fotografierten Beleg liest](/de/blog/wie-schublade-einen-fotografierten-beleg-liest/).
+In der [iPhone-App](/de/iphone/) erkennt die Dokumentenkamera die Ränder und richtet jede Seite gerade aus. Beim Sichern wird der ganze Brief als ein PDF gesendet. Mit einem anderen Scanner speicherst du ein durchsuchbares PDF und [lädst es im Browser hoch](/de/web/).
 
 ## Mails direkt ins Archiv
 
@@ -44,7 +42,7 @@ Immer mehr Papierkram gibt es gar nicht mehr auf Papier. Rechnungen, Verträge u
 
 Gib deinem Archiv eine E-Mail-Adresse und leite solche Nachrichten dorthin weiter. Bei Schublade legst du die Adresse beim Einrichten fest und bestimmst, wer von seiner eigenen Adresse aus schicken darf. Schublade archiviert die Anhänge. Eine Mail ohne Anhang, etwa eine Bestellbestätigung, druckt es als PDF und archiviert sie ebenfalls. Wie du das einrichtest und wo das Weiterleiten an Grenzen stößt, steht in [E-Mail-Rechnungen privat archivieren](/de/blog/rechnungen-aus-e-mails-archivieren/).
 
-Downloads aus Kundenportalen landen in einem Ordner auf deinem Rechner. Lad sie am Wochentermin hoch oder lass ein Programm sie einsammeln. Die [Mac-App](/de/mac/), die bald kommt, beobachtet Ordner wie Downloads und schickt nur Dateien, die das Archiv noch nicht hat.
+Für Rechnungen aus Kundenportalen kann die [Mac-App](/de/mac/) deinen Download-Ordner beobachten und neue PDFs automatisch senden.
 
 ## Nichts mehr von Hand benennen
 

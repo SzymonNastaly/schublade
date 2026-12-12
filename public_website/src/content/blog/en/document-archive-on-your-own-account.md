@@ -2,6 +2,7 @@
 title: "Why your document archive should run on an account you own"
 description: "Bank statements, contracts, and medical letters say a lot about a household. Why Schublade runs on your own Cloudflare account, and what that costs you."
 publishedOn: 2026-11-21
+updatedOn: 2026-12-12
 translationKey: own-account
 tags: ["self-hosting", "privacy"]
 ---
@@ -12,15 +13,15 @@ Schublade is built so that you hold it. It runs as one Cloudflare Worker on a Cl
 
 ## What stays on your account
 
-Each job in Schublade runs on a Cloudflare service in your account.
+Your Cloudflare account holds the archive. The apps can also process documents on the device.
 
 | What                                 | Where it lives             |
 | ------------------------------------ | -------------------------- |
 | Original files and extracted text    | R2                         |
 | Records such as titles and senders   | D1                         |
 | The search index                     | AI Search                  |
-| Reading scanned pages and photos     | Images and Moondream 3.1 on Workers AI |
-| Classification                       | DeepSeek V4.1 Flash on Workers AI, through AI Gateway |
+| Recognizing text in scanned PDFs on Mac | Apple Vision on the device |
+| Classification | Workers AI through AI Gateway |
 | Sign-in                              | Cloudflare Access          |
 
 The models run on Workers AI under your account. You need no API key from a third-party model provider, and Schublade sends your documents to no service outside your Cloudflare account. Nobody else runs a Schublade server that sees your files, because there is no such server. You deploy the code yourself, and the source is on [GitHub](https://github.com/SzymonNastaly/schublade) for you to read.
@@ -33,12 +34,7 @@ One deployment serves one household. Everyone who can sign in sees every documen
 
 The Worker fails closed. If the Access configuration is missing, it refuses every browser request with 403. It has no demonstration user and no fallback identity.
 
-Anything that is not a person in a browser uses a token, and each token gets the least it needs.
-
-- A token at the `ingest` level is for a scanner, a script, or the Mac collector. It can add documents. It cannot read a title, a text, or an original.
-- A token at the `read` level is for the iPhone and Mac apps. It can read the archive and add documents.
-
-Settings issues both and starts with `ingest`. Reading is never the default.
+Issue a separate app token for each device under **Settings → API tokens**. A token can read and add documents. You can also allow deletion and set an expiry date.
 
 An AI assistant connected over MCP gets four read-only tools. On the consent page you choose whether it sees the whole archive or only some categories, senders, and tags, and Settings lets you disconnect it later. Whatever the assistant reads goes to its provider, so [connecting Claude to your household documents](/blog/connect-claude-to-your-household-documents/) explains how to keep that part small.
 
@@ -48,20 +44,11 @@ Email works only from addresses you allow, and only when Cloudflare's own check 
 
 Schublade has no subscription of its own. You pay Cloudflare for what the deployment uses.
 
-- The Workers Paid plan, which Cloudflare bills at [a minimum of 5 USD a month per account](https://developers.cloudflare.com/workers/platform/pricing/).
-- About 0.0023 USD to classify each document.
-- About 0.0008 USD for each page that needs text recognition. A PDF with a readable text layer skips this step.
-- Storage in R2 and queries to AI Search, billed under Cloudflare's pricing for those products.
-
-For most households the model calls stay small. Fifty one-page photographs a month cost about 0.12 USD to classify and 0.04 USD to read, by the per-document figures above. That is arithmetic, not a measured bill.
+You need a [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/). The total depends on usage, including document classification, storage, and search.
 
 ## The trade-offs
 
 Running on your own account has real downsides. You should know them before you start.
-
-### You need a paid plan
-
-Schublade does not run on Workers Free today. Rendering a scanned page takes more CPU time than the 10 ms the free plan allows. Workers Free is a goal, but it is not tested on a real free account yet. Until then the 5 USD minimum is the floor of what Schublade costs you.
 
 ### You depend on Cloudflare
 

@@ -2,6 +2,7 @@
 title: "Warum dein Dokumentenarchiv in deinem eigenen Konto laufen sollte"
 description: "Kontoauszüge, Verträge und Arztbriefe verraten viel über einen Haushalt. Warum Schublade in deinem eigenen Cloudflare-Konto läuft und was dich das kostet."
 publishedOn: 2026-11-21
+updatedOn: 2026-12-12
 translationKey: own-account
 tags: ["Selbst hosten", "Datenschutz"]
 ---
@@ -12,15 +13,15 @@ Schublade ist so gebaut, dass du sie verwaltest. Es läuft als ein Cloudflare Wo
 
 ## Was in deinem Konto bleibt
 
-Jede Aufgabe in Schublade läuft auf einem Cloudflare-Dienst in deinem Konto.
+Dein Cloudflare-Konto enthält das Archiv. Die Apps können Dokumente auch auf dem Gerät verarbeiten.
 
 | Was                                       | Wo es liegt                   |
 | ----------------------------------------- | ----------------------------- |
 | Originaldateien und erkannter Text        | R2                            |
 | Datensätze wie Titel und Absender         | D1                            |
 | Der Suchindex                             | AI Search                     |
-| Lesen von Scans und Fotos                 | Images und Moondream 3.1 auf Workers AI |
-| Einordnen der Dokumente                   | DeepSeek V4.1 Flash auf Workers AI, über AI Gateway |
+| Texterkennung in gescannten PDFs auf dem Mac | Apple Vision auf dem Gerät |
+| Einordnung | Workers AI über AI Gateway |
 | Anmeldung                                 | Cloudflare Access             |
 
 Die Modelle laufen auf Workers AI unter deinem Konto. Du brauchst keinen API-Schlüssel eines anderen KI-Anbieters, und Schublade schickt deine Dokumente an keinen Dienst außerhalb deines Cloudflare-Kontos. Es gibt keinen Schublade-Server eines Dritten, der deine Dateien sieht, weil es so einen Server nicht gibt. Du spielst den Code selbst ein, und den Quellcode kannst du auf [GitHub](https://github.com/SzymonNastaly/schublade) lesen.
@@ -33,12 +34,7 @@ Eine Installation gehört zu einem Haushalt. Wer sich anmelden kann, sieht alle 
 
 Der Worker ist im Zweifel zu. Fehlt die Access-Konfiguration, lehnt er jede Browseranfrage mit 403 ab. Es gibt keinen Demo-Nutzer und keine Ersatzidentität.
 
-Alles, was kein Mensch im Browser ist, braucht ein Token, und jedes Token darf nur so viel wie nötig.
-
-- Ein Token der Stufe `ingest` ist für einen Scanner, ein Skript oder den Sammler auf dem Mac. Es darf Dokumente hinzufügen. Titel, Text oder Original lesen darf es nicht.
-- Ein Token der Stufe `read` ist für die iPhone- und die Mac-App. Es darf das Archiv lesen und Dokumente hinzufügen.
-
-Unter Settings stellst du beide aus, und voreingestellt ist `ingest`. Lesen ist nie die Voreinstellung.
+Stelle unter **Settings → API tokens** für jedes Gerät ein eigenes Token aus. Es erlaubt das Lesen und Hinzufügen von Dokumenten. Du kannst zusätzlich das Löschen erlauben und ein Ablaufdatum setzen.
 
 Ein KI-Assistent, den du über MCP anbindest, bekommt vier Werkzeuge, die nur lesen. Auf der Zustimmungsseite entscheidest du, ob er das ganze Archiv sieht oder nur einige Kategorien, Absender und Schlagwörter. Unter Settings trennst du ihn später wieder. Was der Assistent liest, geht an seinen Anbieter. Wie du diesen Teil klein hältst, steht in [Claude mit deinen Dokumenten verbinden](/de/blog/claude-mit-deinen-dokumenten-verbinden/).
 
@@ -48,20 +44,11 @@ E-Mails kommen nur von Adressen an, die du freigibst, und nur wenn Cloudflares e
 
 Schublade selbst hat kein Abo. Du zahlst Cloudflare für das, was deine Installation verbraucht.
 
-- Den Tarif Workers Paid, den Cloudflare mit [mindestens 5 US-Dollar im Monat pro Konto](https://developers.cloudflare.com/workers/platform/pricing/) berechnet.
-- Etwa 0,0023 US-Dollar fürs Einordnen eines Dokuments.
-- Etwa 0,0008 US-Dollar für jede Seite, deren Text erkannt werden muss. Ein PDF mit lesbarer Textebene überspringt diesen Schritt.
-- Speicher in R2 und Anfragen an AI Search, abgerechnet nach Cloudflares Preisen für diese Produkte.
-
-Für die meisten Haushalte bleiben die Modellkosten klein. Fünfzig einseitige Fotos im Monat kosten nach den Preisen oben etwa 0,12 US-Dollar fürs Einordnen und 0,04 US-Dollar fürs Lesen. Das ist gerechnet, nicht von einer echten Rechnung abgelesen.
+Du brauchst den [Tarif Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/). Die Gesamtkosten hängen unter anderem von der Einordnung, dem Speicherplatz und der Suche ab.
 
 ## Die Nachteile
 
 Das eigene Konto hat echte Nachteile. Du solltest sie kennen, bevor du anfängst.
-
-### Du brauchst einen bezahlten Tarif
-
-Schublade läuft heute nicht mit Workers Free. Das Rendern einer gescannten Seite braucht mehr Rechenzeit als die 10 ms, die der kostenlose Tarif erlaubt. Workers Free ist ein Ziel, aber auf einem echten kostenlosen Konto noch nicht getestet. Bis dahin sind die 5 US-Dollar Mindestbetrag die Untergrenze dessen, was Schublade dich kostet.
 
 ### Du hängst an Cloudflare
 

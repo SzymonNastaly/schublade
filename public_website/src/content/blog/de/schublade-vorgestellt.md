@@ -2,12 +2,12 @@
 title: "Schublade vorgestellt, dein selbst gehostetes Dokumentenarchiv"
 description: "Schublade legt Rechnungen, Belege und Briefe deines Haushalts in deinem eigenen Cloudflare-Konto ab. Was es kann, für wen es passt und was es kostet."
 publishedOn: 2026-11-20
-updatedOn: 2026-11-25
+updatedOn: 2026-12-12
 translationKey: introducing-schublade
 tags: ["Ankündigung", "Selbst hosten"]
 ---
 
-Jeder Haushalt hat eine Schublade, in der die Post landet, mit Rechnungen, Kontoauszügen, dem Steuerbescheid und dem Mietvertrag. Schublade ist diese Schublade, nur digital, und sie steht in einem Cloudflare-Konto, das dir gehört. Du lädst ein PDF hoch, leitest eine E-Mail weiter oder fotografierst einen Brief. Schublade liest das Dokument, gibt ihm einen Titel, ein Datum, einen Absender, eine Kategorie und eine Person und macht seinen Text durchsuchbar. Du vergibst keine Schlagwörter und suchst keinen Ordner aus.
+In vielen Haushalten gibt es eine Schublade für die Post. Scanne einen Brief oder leite eine PDF-Rechnung weiter. Schublade legt sie auf deinem Cloudflare-Konto ab und macht sie für deinen Haushalt durchsuchbar.
 
 Hier erfährst du, was Schublade heute kann, auf welchen drei Wegen du es nutzt, für wen es gedacht ist und was der Betrieb kostet.
 
@@ -16,19 +16,19 @@ Hier erfährst du, was Schublade heute kann, auf welchen drei Wegen du es nutzt,
 Jedes Dokument durchläuft dieselben Schritte, egal wie es ankommt.
 
 1. Schublade speichert die Originaldatei in R2, dem Objektspeicher von Cloudflare, in deinem Konto.
-2. Es holt den Text jeder Seite. Ein PDF mit lesbarer Textebene liefert seinen Text direkt. Eine gescannte Seite oder ein Foto geht an Moondream 3.1, ein Bildmodell auf Workers AI, das den Text abschreibt.
+2. Schublade nutzt die Textebene des PDFs. Bei Scans kann die Mac-App den Text auf dem Gerät erkennen.
 3. Ein Sprachmodell auf Workers AI ordnet das Dokument ein. Es schreibt einen Titel und bestimmt Datum, Absender, Kategorie und das Haushaltsmitglied, um das es geht. Außerdem liest es Felder wie Beträge und IBANs aus.
 4. Der Text kommt in einen AI-Search-Index, der Stichwortsuche und semantische Suche verbindet. Du kannst auf Deutsch suchen und einen englischen Brief finden.
 
-Die Standardkategorien heißen Invoice, Receipt, Contract, Insurance, Tax Notice, Bank Statement, Medical und Official Identification, also Rechnung, Beleg, Vertrag, Versicherung, Steuerbescheid, Kontoauszug, Medizinisches und Ausweisdokument. Als Person kann das Modell nur ein Mitglied deines Haushalts nennen oder den Haushalt als Ganzes. Es kann also niemanden erfinden.
+Zu den Standardkategorien gehören Rechnungen, Bildung, Beruf und Reisen. Für vorhandene Dokumente kannst du [auf dem Mac](/de/mac/) neue Vorschläge prüfen.
 
 Kann Schublade eine Datei nicht öffnen oder eine Seite nicht lesen, landet das Dokument unter Failed documents. Dort startest du es neu oder löschst es.
 
 ## Vier Wege ins Archiv
 
-Schublade nimmt PDF, JPEG, PNG und WebP an. Ein Upload fasst bis zu 20 Dateien, 25 MB pro Datei und 50 MB insgesamt.
+Lade bis zu 20 PDFs auf einmal hoch, höchstens 25 MB pro Datei und 50 MB insgesamt.
 
-- **Im Browser.** Zieh die Dateien ins Archiv. Auf dem Handy legst du Schublade auf den Home-Bildschirm und nimmst die Kamera.
+- **Im Browser.** Wähle PDFs oder einzelne Anhänge einer gespeicherten E-Mail aus.
 - **Per E-Mail.** Leite eine Nachricht von einer freigegebenen Adresse an die Adresse weiter, die du eingerichtet hast. Schublade archiviert die Anhänge. Eine Mail ohne Anhang druckt es als PDF und archiviert sie so. Wie das im Einzelnen läuft, steht in [E-Mail-Rechnungen privat archivieren](/de/blog/rechnungen-aus-e-mails-archivieren/).
 - **Mit Scanner, Skript oder Kurzbefehl.** Erstelle unter Settings ein Token, mit dem das Programm die Dateien ans Archiv schickt.
 - **Aus einem Ordner auf dem Mac.** Die Mac-App beobachtet Ordner, die du auswählst, und schickt nur die Dateien, die dem Archiv noch fehlen.
@@ -43,15 +43,15 @@ Die [Web-App](/de/web/) gibt es jetzt. Du richtest sie mit einem Befehl in deine
 
 ### Die iPhone-App
 
-Die [iPhone-App](/de/iphone/) ist kostenlos im App Store und verbindet sich mit dem Archiv, das du eingerichtet hast. Sie ersetzt eine eigene Scanner-App. Du tippst auf Scan, die Dokumentenkamera des Systems findet die Seite und richtet sie gerade, und Save schickt alle Seiten als ein PDF ans Archiv. Du benennst den Scan nicht und wählst keinen Ordner, das erledigt das Archiv. Schublade taucht außerdem im Teilen-Menü von Mail, Dateien, Safari und Fotos auf. Uploads laufen im Hintergrund weiter. Ein Scan aus dem Keller ohne Netz kommt also später an.
+Die kostenlose [iPhone-App](/de/iphone/) scannt einen ganzen Brief als ein PDF. Über das Teilen-Menü kannst du auch PDFs aus Mail, Dateien oder Safari senden.
 
 Die App hält eine Kopie der Archivdaten auf dem iPhone. Du blätterst, suchst und liest darin, auch offline.
 
 ### Die Mac-App
 
-Auch die [Mac-App](/de/mac/) kommt bald. Sie hat zwei Teile. Der Sammler beobachtet Ordner wie Downloads oder den Ausgabeordner deines Scanners. Fügst du einen Ordner hinzu, zählt er, was darin liegt und was dem Archiv fehlt, und fragt, bevor er den Bestand schickt. Danach schickt er neue Dateien von selbst. Die Bibliothek ist ein natives Fenster mit Liste, Leseansicht und Inspektor. Sie arbeitet auf einer lokalen Kopie, also antwortet die Suche bei jedem Tastendruck, auch im Zug.
+Die [Mac-App](/de/mac/) beobachtet Ordner wie Downloads. Vor dem Senden vorhandener PDFs fragt sie nach, neue sammelt sie automatisch ein. Ziehe eine Nachricht aus Mail in die App, um einzelne PDF-Anhänge auszuwählen.
 
-Bearbeiten, Löschen und die Verwaltung der Tokens bleiben bei beiden nativen Apps im Browser.
+Ab Archiv 5 kannst du auf dem Mac mehrere Dokumente auswählen und ihre Kategorien gemeinsam prüfen. Mit den passenden Token-Rechten kannst du eine Auswahl auch löschen.
 
 ## Für wen Schublade gedacht ist
 
@@ -65,12 +65,8 @@ Du kannst auch einen KI-Assistenten wie Claude anbinden. Trag die `/mcp`-Adresse
 
 ## Was es kostet
 
-Schublade braucht den Tarif Workers Paid. Cloudflare berechnet dafür [mindestens 5 US-Dollar im Monat pro Konto](https://developers.cloudflare.com/workers/platform/pricing/). Workers Free ist ein Ziel. Heute braucht das Rendern einer gescannten Seite aber mehr Rechenzeit als die 10 ms, die der kostenlose Tarif erlaubt. Für die Anmeldung brauchst du Cloudflare Zero Trust, dessen kostenloser Tarif 50 Nutzer abdeckt.
-
-Die Modellaufrufe zahlst du nach Verbrauch. Das Einordnen eines Dokuments kostet etwa 0,0023 US-Dollar. Jede Seite, deren Text erkannt werden muss, kostet etwa 0,0008 US-Dollar dazu. Ein PDF mit lesbarer Textebene braucht keine Texterkennung.
-
-Ein Rechenbeispiel. Bei 100 Dokumenten im Monat, davon die Hälfte einseitige Fotos, kommst du auf etwa 0,23 US-Dollar fürs Einordnen und 0,04 US-Dollar für die Erkennung. Das ist deutlich unter einem Dollar zusätzlich zum Tarif. Die Zahl ist aus den Preisen pro Dokument gerechnet, nicht von einer echten Rechnung abgelesen. Speicher und Suche rechnet Cloudflare nach seinen eigenen Preisen für R2 und AI Search ab, und die Summe hängt davon ab, wie viel du aufbewahrst.
+Du brauchst ein Cloudflare-Konto mit dem [Tarif Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/). Die Gesamtkosten hängen von der Nutzung ab, etwa für Einordnung, Speicher und Suche.
 
 ## Wo du anfängst
 
-Der Quellcode liegt auf [GitHub](https://github.com/SzymonNastaly/schublade). Die [Seite zur Web-App](/de/web/) führt dich durch die Einrichtung. Warum Schublade in deinem eigenen Konto läuft, steht in [Warum dein Dokumentenarchiv in deinem eigenen Konto laufen sollte](/de/blog/dokumentenarchiv-im-eigenen-konto/). Wie es einen zerknitterten Kassenbon liest, steht in [Wie Schublade einen fotografierten Beleg liest](/de/blog/wie-schublade-einen-fotografierten-beleg-liest/).
+Folge der [Anleitung auf GitHub](https://github.com/SzymonNastaly/schublade#deploy) oder lies mehr über [das Archiv im eigenen Konto](/de/blog/dokumentenarchiv-im-eigenen-konto/).

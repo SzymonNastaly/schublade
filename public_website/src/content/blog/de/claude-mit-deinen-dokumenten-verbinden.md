@@ -2,6 +2,7 @@
 title: "Claude mit deinen Dokumenten verbinden, ohne alles freizugeben"
 description: "So lässt du Claude über MCP deine Briefe, Rechnungen und Belege durchsuchen, aber nur die Kategorien, Absender und Schlagwörter, die du freigibst."
 publishedOn: 2026-11-30
+updatedOn: 2026-12-12
 translationKey: claude-connector
 tags: ["KI-Assistenten", "Datenschutz"]
 ---
@@ -39,27 +40,21 @@ Außerdem brauchst du ein Claude-Konto. Laut [Anthropics Hilfeartikel zu benutze
 
 ## Schritt 1: den Connector in Claude eintragen
 
+Öffne in Schublade **Settings → Connected clients → Connect a new client**. Mit der angezeigten Adresse kannst du Claude innerhalb von 15 Minuten registrieren.
+
 1. Öffne in Claude **Anpassen > Connectoren**.
 2. Wähle **+ Hinzufügen** und dann **Benutzerdefinierten Connector hinzufügen**.
 3. Gib einen Namen ein, etwa `Schublade`, und die Adresse `https://<dein Archiv>/mcp`. Wähle **Weiter**.
-4. Fragt Claude, welcher OAuth-Client verwendet werden soll, wähle **Automatisch registrieren**. Schublade nimmt Clients an, die sich selbst registrieren.
+4. Wähle bei der Nachfrage **Automatisch registrieren**, solange die Registrierung offen ist.
 5. Wähle **Hinzufügen** und dann **Verbinden**.
 
 ## Schritt 2: festlegen, was Claude lesen darf
 
 Nach **Verbinden** öffnet Claude die Zustimmungsseite deines Archivs. Sie liegt hinter Cloudflare Access, du meldest dich also zuerst an, wie bei der Web-App. Die Seite nennt den Client, fragt, ob er dein Archiv lesen darf, und nennt den Host, an den der Zugang geht. Prüf, dass dort claude.ai steht. Seinen Namen hat sich der Client bei der Registrierung selbst gegeben, und die Seite sagt dir, dass Schublade ihn nicht prüfen kann.
 
-Dann wählst du zwischen zwei Antworten. Die Seite ist englisch, deshalb stehen die Beschriftungen hier im Original.
+Lege fest, welche Dokumente der Client lesen darf. Du kannst den Zugriff auch auf Metadaten begrenzen.
 
-- **Every archived document.** Claude liest das ganze Archiv.
-- **Only the documents I select.** Es erscheinen vier Listen, jeder Eintrag mit der Zahl seiner Dokumente.
-
-Die vier Listen sind:
-
-- Only these categories, also nur diese Kategorien
-- Only these senders, also nur diese Absender
-- Only documents with one of these tags, also nur Dokumente mit einem dieser Schlagwörter
-- Never documents with one of these tags, also nie Dokumente mit einem dieser Schlagwörter
+Filtere nach Person, Kategorie, Absender oder Schlagwort. Du kannst Dokumente mit bestimmten Schlagwörtern auch ausschließen.
 
 Ein Dokument muss zu jeder Liste passen, die du benutzt. Innerhalb einer Liste reicht ein Treffer. Zwei Beispiele:
 

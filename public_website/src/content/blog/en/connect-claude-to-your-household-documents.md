@@ -2,6 +2,7 @@
 title: "How to connect Claude to your household documents"
 description: "Let Claude search and read your letters, bills, and receipts over MCP, limited to the categories, senders, and tags you allow. Setup, limits, and risks."
 publishedOn: 2026-11-30
+updatedOn: 2026-12-12
 translationKey: claude-connector
 tags: ["AI assistants", "privacy"]
 ---
@@ -39,27 +40,21 @@ You also need a Claude account. According to [Anthropic's help article on custom
 
 ## Step 1: add the connector in Claude
 
+In Schublade, open **Settings → Connected clients → Connect a new client**. Use the address shown there to register Claude within 15 minutes.
+
 1. In Claude, open **Customize > Connectors**.
 2. Choose **+ Add**, then **Add custom connector**.
 3. Enter a name, such as `Schublade`, and the address `https://<your archive>/mcp`. Choose **Continue**.
-4. If Claude asks which OAuth client to use, choose **Register automatically**. Schublade accepts clients that register themselves.
+4. If asked, choose **Register automatically** while registration is open.
 5. Choose **Add**, then **Connect**.
 
 ## Step 2: decide what Claude may read
 
 After **Connect**, Claude opens your archive's consent page. It sits behind Cloudflare Access, so you sign in first, as you do for the web app. The page names the client, asks whether it may read your archive, and names the host that receives access. Check that this host is claude.ai. The client chose its own name when it registered, and the page says that Schublade cannot verify it.
 
-You then choose between two answers.
+Choose which documents the client may read. You can also limit it to metadata.
 
-- **Every archived document.** Claude reads the whole archive.
-- **Only the documents I select.** Four lists appear, each entry with its number of documents.
-
-The four lists are these.
-
-- Only these categories
-- Only these senders
-- Only documents with one of these tags
-- Never documents with one of these tags
+Filter by household member, category, sender, or tag. You can also exclude documents with particular tags.
 
 A document must match every list you use. Within one list, one match is enough. Two examples:
 

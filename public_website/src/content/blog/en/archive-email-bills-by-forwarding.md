@@ -2,6 +2,7 @@
 title: "How to archive bills from your inbox by forwarding them"
 description: "Electricity bills, insurance letters, and order confirmations arrive by email. How to get them out of the inbox and into a searchable household archive."
 publishedOn: 2026-12-07
+updatedOn: 2026-12-12
 translationKey: email-forwarding
 tags: ["email", "paperless"]
 ---
@@ -47,10 +48,10 @@ A message that fails a check is refused, and your mail provider sends you a boun
 
 After the checks, Schublade looks at the attachments.
 
-- **PDF, JPEG, PNG, and WebP attachments** each become a document, up to 25 MB per file. A message with more than 20 attachments is refused as a whole, so split a large batch across several messages.
-- **Small inline images**, such as logos in a signature, are skipped. Schublade skips an image under 15 KB unless the message marks it as an attachment.
+- **PDF attachments** each become a document. The limit is 25 MB per PDF and 20 PDFs per message. The entire email still has to fit within 25 MiB.
+- **Images** are skipped alongside PDFs. A message with attached photos and no PDF is rejected. Inline logos do not count as separate documents.
 - **Other files**, such as Word documents, are skipped.
-- **A message with no usable attachment** is printed to a PDF, with its subject, sender, and date at the top. An order confirmation or a booking that exists only as an email body becomes a document this way.
+- **A message without attachments** becomes a PDF of the email itself. This works well for order confirmations and bookings.
 
 Each document then goes through the same steps as an upload. Schublade reads its text, gives it a title, a date, a sender, a category, and the household member it concerns, and adds it to the search index. The models also read the email that delivered it as context: its sender, its subject, and up to 4,000 characters of its text.
 
@@ -79,7 +80,7 @@ Schublade identifies every file by the SHA-256 of its bytes. When an attachment'
 ## A routine that keeps the inbox clean
 
 1. When a bill or a contract arrives by email, forward it to the archive's address right away.
-2. Delete the message or leave it in the inbox. The archive holds the attachment.
+2. Check that the PDF reached the archive before clearing the message from your inbox.
 3. For portals, download the PDF in your weekly paperwork slot and upload it with the letters you scanned.
 4. Look at Failed documents in the same slot.
 

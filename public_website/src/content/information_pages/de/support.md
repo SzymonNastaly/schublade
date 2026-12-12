@@ -1,7 +1,7 @@
 ---
 title: "Support"
 description: "Hilfe zu den Schublade-Apps: was du brauchst, wie du dein Archiv verbindest, welches Token du ausstellst und wie du ohne die App scannst. Schreib uns."
-updatedOn: 2026-11-24
+updatedOn: 2026-12-12
 ---
 
 Schreib an [schublade@szymonnastaly.com](mailto:schublade@szymonnastaly.com), wenn du Fragen, Probleme oder Ideen hast. Nenn dabei dein Gerät und die Version der App. Die Version steht ganz unten in den Einstellungen der App. Ein Problem kannst du auch auf [GitHub](https://github.com/SzymonNastaly/schublade/issues) melden.
@@ -20,7 +20,7 @@ Die App prüft das Token bei deinem Archiv, bevor sie es speichert. Danach kopie
 
 ## Welches Token brauche ich?
 
-Das Archiv stellt eine Art von Token aus, das App-Token. Die App sendet damit Dokumente und liest dein Archiv, das braucht sie, um deine Bibliothek zu zeigen. Stell für jedes Gerät ein eigenes aus, dann kannst du das Token eines Geräts widerrufen, das du nicht mehr nutzt. Ein Token, das nur Dokumente hinzufügt und früher für einen Scanner oder ein Skript ausgestellt wurde, funktioniert weiter. Lehnt das Archiv das Token der App ab, stell ein neues aus und trag es in der App unter **Settings**, **Replace Token** ein.
+Stelle für jedes Gerät ein eigenes Token aus. Zum Lesen und Scannen genügt **Reads and adds documents**. Zum Löschen braucht die Mac-App **Reads, adds, and deletes documents**. In den Einstellungen kannst du ein Ablaufdatum festlegen und einzelne Tokens widerrufen.
 
 ## Wie scanne ich, ohne die App zu öffnen?
 
