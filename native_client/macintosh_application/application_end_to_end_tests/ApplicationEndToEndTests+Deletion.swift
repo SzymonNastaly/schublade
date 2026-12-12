@@ -23,8 +23,11 @@ extension ApplicationEndToEndTests {
 		try await waitForCondition("Escape cancels the deletion") { window.attachedSheet == nil }
 		XCTAssertEqual(list.selectedDocuments, targets)
 		list.fill(menu, forRow: 7)
-		XCTAssertEqual(menu.items.map(\.title), ["Delete 3 Documents…"])
-		menu.performActionForItem(at: 0)
+		XCTAssertEqual(
+			menu.items.filter { !$0.isSeparatorItem }.map(\.title),
+			["Reclassify 3 Documents…", "Delete 3 Documents…"]
+		)
+		menu.performActionForItem(at: menu.numberOfItems - 1)
 		try await pressKey(in: window, code: 36, character: "\r")
 		try await waitForCondition("Return deletes only the three selected documents") {
 			window.attachedSheet == nil && targets.allSatisfy { list.model.position(of: $0) == nil }

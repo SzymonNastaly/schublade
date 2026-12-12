@@ -13,6 +13,7 @@ uniffi::setup_scaffolding!();
 
 #[cfg(test)]
 mod application_fixture;
+mod category_review;
 mod document_import;
 mod document_reading;
 mod published_library;
@@ -37,6 +38,7 @@ use collection_core::{CollectorEvent, CollectorSettings, EmptyDocumentReader, St
 pub use document_import::{ImportDocument, read_import_documents};
 pub use document_reading::{DocumentMediaType, DocumentReader, DocumentReading};
 
+pub use category_review::{CategoryReview, CategoryReviewResult};
 pub use published_library::{
     Amount, CalendarDate, CategoryIdentifier, DetailField, DocumentCondition, DocumentDetail, DocumentIdentifier,
     DocumentKind, DocumentListing, DocumentPerson, DocumentRow, FailureReason, FieldValue, IngestionStage, LibraryCopy,

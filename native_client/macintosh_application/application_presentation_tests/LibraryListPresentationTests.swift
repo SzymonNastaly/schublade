@@ -192,6 +192,7 @@ struct LibraryListPresentationTests {
 			[.share, .copy, .exportOriginal],
 			[.moreFromSender(name: "Nordbank AG")],
 			[.openInBrowser],
+			[.reclassify([invoice.document])],
 			[.delete([invoice.document])],
 		])
 		#expect(DocumentRowCommand.groups(for: row(
@@ -200,7 +201,10 @@ struct LibraryListPresentationTests {
 			sender: nil
 		)) == [[.openInBrowser], [.delete([invoice.document])]])
 		let selection = [invoice.document, DocumentIdentifier(value: "another")]
-		#expect(DocumentRowCommand.groups(for: invoice, selection: selection) == [[.delete(selection)]])
+		#expect(DocumentRowCommand.groups(for: invoice, selection: selection) == [
+			[.reclassify(selection)],
+			[.delete(selection)],
+		])
 		let others = [DocumentIdentifier(value: "third"), DocumentIdentifier(value: "fourth")]
 		#expect(DocumentRowCommand.groups(for: invoice, selection: others).last == [.delete([invoice.document])])
 	}

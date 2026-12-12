@@ -20,6 +20,7 @@
 //! - `representation_cache`: originals and pictures as files named by their content.
 
 pub mod archive_reader;
+mod category_review;
 pub mod document_detail;
 pub mod document_listing;
 pub mod replica_coordinator;
@@ -43,6 +44,7 @@ use archive_access::{
 };
 
 pub use archive_reader::{ArchiveReader, HttpArchiveReader, OriginalAnswer, PageAnswer, ThumbnailAnswer};
+pub use category_review::{CategoryReview, CategoryReviewAnswer};
 pub use document_detail::{DetailField, DocumentDetail, DocumentPerson, OriginalKind};
 pub use document_listing::{
     Amount, DocumentKind, DocumentListing, DocumentRow, LibraryScope, ListingAnswer, ListingDifference, ListingFilter,
@@ -402,6 +404,18 @@ impl Replica {
         Ok(source
             .and_then(|source| source.original)
             .and_then(|content| self.representations.kept_thumbnail(content)))
+    }
+
+    /// One review step. The caller requests synchronization after the last approved change.
+    pub fn review_category(
+        &self,
+        document: &DocumentIdentifier,
+        request: &CategoryReview,
+    ) -> Result<CategoryReviewAnswer, ArchiveCondition> {
+        let followed = self.followed.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        followed
+            .ok_or(ArchiveCondition::ConnectionFailed)?
+            .review_category(document, request)
     }
 
     /// Asks the archive to delete a document, on the calling thread. Once the archive holds it no

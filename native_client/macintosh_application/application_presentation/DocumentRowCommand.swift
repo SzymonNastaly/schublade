@@ -10,6 +10,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 	/// Shows the documents of the sender the row names.
 	case moreFromSender(name: String)
 	case openInBrowser
+	case reclassify([DocumentIdentifier])
 	case delete([DocumentIdentifier])
 
 	public var title: String {
@@ -21,6 +22,8 @@ public enum DocumentRowCommand: Equatable, Sendable {
 		case .exportOriginal: "Export Original…"
 		case let .moreFromSender(name): "More from \(name)"
 		case .openInBrowser: "Open in Browser"
+		case let .reclassify(documents):
+			documents.count == 1 ? "Reclassify…" : "Reclassify \(documents.count) Documents…"
 		case let .delete(documents): DocumentDeletionWording.commandTitle(count: documents.count)
 		}
 	}
@@ -34,6 +37,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 		case .exportOriginal: "square.and.arrow.down"
 		case .moreFromSender: "building.2"
 		case .openInBrowser: "safari"
+		case .reclassify: "folder.badge.questionmark"
 		case .delete: "trash"
 		}
 	}
@@ -47,7 +51,7 @@ public enum DocumentRowCommand: Equatable, Sendable {
 		selection: [DocumentIdentifier] = []
 	) -> [[DocumentRowCommand]] {
 		if selection.count > 1, selection.contains(row.document) {
-			return [[.delete(selection)]]
+			return [[.reclassify(selection)], [.delete(selection)]]
 		}
 		let holdsOriginal = if case .archived = row.condition {
 			true
@@ -63,6 +67,9 @@ public enum DocumentRowCommand: Equatable, Sendable {
 			groups.append([.moreFromSender(name: sender)])
 		}
 		groups.append([.openInBrowser])
+		if case .archived = row.condition {
+			groups.append([.reclassify([row.document])])
+		}
 		groups.append([.delete([row.document])])
 		return groups
 	}

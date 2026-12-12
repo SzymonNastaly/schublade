@@ -208,6 +208,8 @@ extension LibraryWorkspaceViewController {
 					navigateToScope(sender)
 				}
 			}
+		case let .reclassify(documents):
+			reviewCategories(of: documents, onlyOther: false)
 		case let .delete(documents):
 			requestDeletion(of: documents)
 		case .openInBrowser:

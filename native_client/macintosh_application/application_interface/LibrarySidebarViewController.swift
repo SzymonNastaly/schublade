@@ -14,6 +14,7 @@ final class LibrarySidebarViewController: NSViewController {
 	private let persistsCollapsedState: Bool
 	private let onSelectDestination: (NavigationDestination) -> Void
 	let onRequestAddFolder: () -> Void
+	let onReviewOther: (CategoryIdentifier) -> Void
 	private let onStatusLineAction: (StatusLinePresentation) -> Void
 	let onShowFolderInFinder: (FolderIdentifier) -> Void
 	let onRequestFolderRemoval: (FolderIdentifier) -> Void
@@ -43,6 +44,7 @@ final class LibrarySidebarViewController: NSViewController {
 		persistsCollapsedState: Bool = true,
 		onSelectDestination: @escaping (NavigationDestination) -> Void,
 		onRequestAddFolder: @escaping () -> Void,
+		onReviewOther: @escaping (CategoryIdentifier) -> Void,
 		pinsStatusLine: Bool,
 		onStatusLineAction: @escaping (StatusLinePresentation) -> Void,
 		onShowFolderInFinder: @escaping (FolderIdentifier) -> Void,
@@ -52,6 +54,7 @@ final class LibrarySidebarViewController: NSViewController {
 		self.persistsCollapsedState = persistsCollapsedState
 		self.onSelectDestination = onSelectDestination
 		self.onRequestAddFolder = onRequestAddFolder
+		self.onReviewOther = onReviewOther
 		self.onStatusLineAction = onStatusLineAction
 		self.onShowFolderInFinder = onShowFolderInFinder
 		self.onRequestFolderRemoval = onRequestFolderRemoval

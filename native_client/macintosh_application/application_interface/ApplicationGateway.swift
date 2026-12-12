@@ -276,6 +276,11 @@ extension ApplicationGateway: SpotlightQueries {
 }
 
 extension ApplicationGateway {
+	func reviewCategory(_ document: DocumentIdentifier, request: CategoryReview) async -> CategoryReviewResult {
+		guard let library else { return .unavailable }
+		return await library.reviewCategory(document: document, request: request)
+	}
+
 	func deleteDocument(_ document: DocumentIdentifier) async throws(DeletionRefusal) {
 		guard let library else {
 			throw .Application(fault: .Stopped)

@@ -96,7 +96,7 @@ fn seed_sender(archive: &ScriptedArchive, name: String) -> SenderIdentifier {
     identifier
 }
 
-fn seed_category(archive: &ScriptedArchive, name: String) -> CategoryIdentifier {
+pub fn seed_category(archive: &ScriptedArchive, name: String) -> CategoryIdentifier {
     let identifier = category_identifier(&name);
     archive.put_category(CategoryRecord {
         identifier: identifier.clone(),

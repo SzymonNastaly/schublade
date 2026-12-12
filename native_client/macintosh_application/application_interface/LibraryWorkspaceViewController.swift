@@ -39,6 +39,7 @@ public final class LibraryWorkspaceViewController: NSSplitViewController {
 	private(set) var latestWorkspace: LibraryWorkspacePresentation?
 	let detailLoader: SelectedDocumentDetailLoader
 	var deletionInProgress = false
+	var categoryReview: CategoryReviewSheetController?
 	private var showingPage = false
 	/// The inspector gave way to a window too narrow for it. The person's own choice stays in the
 	/// navigation, so the inspector returns once the window holds it again.

@@ -44,6 +44,7 @@ final class ApplicationEndToEndTests: XCTestCase, InterfaceProbing {
 		try await verifyDocumentDeletion(in: window, controller: controller)
 		try await verifyToolbarFollowsANewSplitView(in: window, controller: controller)
 		try await verifyMailImport(in: window, controller: controller, server: server, token: validToken)
+		try await verifyCategoryReview(in: window, controller: controller, server: server)
 	}
 }
 

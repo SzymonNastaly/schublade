@@ -15,6 +15,7 @@ extension LibraryWorkspaceViewController {
 			persistsCollapsedState: persistsState,
 			onSelectDestination: { target()?.selectSidebarDestination($0) },
 			onRequestAddFolder: { target()?.enrollFolderAction(nil) },
+			onReviewOther: { target()?.reviewOther($0) },
 			pinsStatusLine: !statusLineIsAccessory(renderMode: renderMode),
 			onStatusLineAction: { target()?.handleStatusLinePress($0) },
 			onShowFolderInFinder: { target()?.showFolderInFinder($0) },

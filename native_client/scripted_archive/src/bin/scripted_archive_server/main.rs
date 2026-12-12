@@ -167,6 +167,13 @@ fn route_request(server: &mut ScriptedServer, request: &ArchiveRequest<'_>, body
         (Method::Put, path) if let Some((route, digest)) = reception_route(path) => {
             receive_document(archive, route, digest, request, query, &body)
         }
+        (Method::Post, path)
+            if let Some(identifier) = path
+                .strip_prefix(DOCUMENT_PATH_PREFIX)
+                .and_then(|path| path.strip_suffix("/category_review")) =>
+        {
+            client_protocol::review_category(archive, identifier, &body)
+        }
         (Method::Delete, path) if let Some(identifier) = path.strip_prefix(DOCUMENT_PATH_PREFIX) => {
             delete_document(archive, identifier)
         }

@@ -394,3 +394,47 @@ pub fn serve_document_thumbnail(archive: &ScriptedArchive, identifier: &str, que
         Err(archive_access::DownloadFailure::Destination(error)) => Answer::problem(500, &error.to_string()),
     }
 }
+
+/// Deterministic suggestions for the Mac integration test, with no external inference.
+pub fn review_category(archive: &ScriptedArchive, identifier: &str, body: &[u8]) -> Answer {
+    use archive_replica::CategoryReview;
+    let Some(mut document) = DocumentIdentifier::parse(identifier).and_then(|identifier| archive.document(&identifier))
+    else {
+        return Answer::json(200, serde_json::json!({"result":"skipped"}));
+    };
+    let current = archive
+        .records()
+        .categories
+        .into_iter()
+        .find(|category| Some(&category.identifier) == document.category.as_ref())
+        .map(|category| category.name);
+    let title = document.title.as_deref().unwrap_or_default();
+    let proposed = if title.contains("Train") {
+        "Travel"
+    } else if title.contains("Employment") {
+        "Employment"
+    } else {
+        "Education"
+    };
+    match serde_json::from_slice::<CategoryReview>(body) {
+        Ok(CategoryReview::Suggest { only_other }) => {
+            if only_other && current.as_deref() != Some("Other") {
+                return Answer::json(200, serde_json::json!({"result":"skipped"}));
+            }
+            Answer::json(
+                200,
+                serde_json::json!({"result":"suggestion","revision":1,"title":title,"current":current,"proposed":proposed}),
+            )
+        }
+        Ok(CategoryReview::Apply {
+            revision: 1,
+            current: previous,
+            proposed: approved,
+        }) if previous == current && approved == proposed => {
+            document.category = Some(crate::document_seeding::seed_category(archive, approved));
+            archive.put_document(document);
+            Answer::json(200, serde_json::json!({"result":"applied"}))
+        }
+        _ => Answer::problem(400, "Unexpected category review request"),
+    }
+}

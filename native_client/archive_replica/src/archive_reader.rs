@@ -1,6 +1,5 @@
-//! The seam to the archive for reading, and for the one change a person makes through the copy,
-//! the deletion of a document. `ArchiveReader` answers in domain terms, and the JSON of
-//! `GET /api/v1/changes` never leaves this module.
+//! The archive interface for reading documents, reviewing categories and deleting documents.
+//! `ArchiveReader` answers in domain terms. The JSON of `GET /api/v1/changes` stays in this module.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -10,6 +9,7 @@ use archive_access::{
     ContentDigest, DeletionAnswer, DocumentIdentifier, DownloadFailure, Timestamp, read_authorization,
 };
 
+use crate::category_review::{CategoryReview, CategoryReviewAnswer};
 use crate::replica_records::{
     CalendarDate, CategoryIdentifier, CategoryRecord, DocumentCondition, DocumentRecord, ExtractedField, FieldValue,
     JournalCursor, JournalPage, MemberIdentifier, MemberRecord, PersonAssignment, RemovedRecord, SenderIdentifier,
@@ -42,7 +42,7 @@ pub enum ThumbnailAnswer {
     Absent,
 }
 
-/// What a copy reads from its archive, and the deletion a person asks of it. `HttpArchiveReader`
+/// What a copy reads from its archive and the changes a person asks of it. `HttpArchiveReader`
 /// speaks the routes, and the scripted archive answers them in a scenario.
 pub trait ArchiveReader: Send + Sync {
     /// `GET /api/v1/authorization`.
@@ -68,6 +68,15 @@ pub trait ArchiveReader: Send + Sync {
         document: &DocumentIdentifier,
         destination: &mut dyn Write,
     ) -> Result<ThumbnailAnswer, DownloadFailure>;
+
+    /// Existing readers without category review behave like archives predating the route.
+    fn review_category(
+        &self,
+        _document: &DocumentIdentifier,
+        _request: &CategoryReview,
+    ) -> Result<CategoryReviewAnswer, ArchiveCondition> {
+        Err(ArchiveCondition::RouteUnknown)
+    }
 
     /// `DELETE /api/v1/documents/{id}`. The journal then names the document as removed.
     fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition>;
@@ -159,6 +168,14 @@ impl ArchiveReader for HttpArchiveReader {
                 _ => Err(DownloadFailure::Archive(response.protocol_violation())),
             },
         }
+    }
+
+    fn review_category(
+        &self,
+        document: &DocumentIdentifier,
+        request: &CategoryReview,
+    ) -> Result<CategoryReviewAnswer, ArchiveCondition> {
+        crate::category_review::review_category(&self.exchange, document, request)
     }
 
     fn delete_document(&self, document: &DocumentIdentifier) -> Result<DeletionAnswer, ArchiveCondition> {

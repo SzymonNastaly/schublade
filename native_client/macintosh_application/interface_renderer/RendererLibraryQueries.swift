@@ -99,6 +99,10 @@ final class RendererLibraryQueries: LibraryQueries {
 
 	func deleteDocument(_: DocumentIdentifier) async throws(DeletionRefusal) {}
 
+	func reviewCategory(_: DocumentIdentifier, request _: CategoryReview) async -> CategoryReviewResult {
+		.unavailable
+	}
+
 	func synchronize() {}
 
 	/// The number of documents the scene's listing shows, for the painted subtitle.
