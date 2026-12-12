@@ -314,13 +314,16 @@ test("a client that pages from any earlier cursor ends with the documents the li
 					{
 						"@cf/google/gemma-4-26b-a4b-it": recording.descriptionResponse,
 						"@cf/cloudflare/clairic-flash": recording.classificationResponse,
-						"@cf/cloudflare/clef-flash": recording.personAssignmentResponse,
+						"@cf/cloudflare/clef-2": {
+							...recording.personAssignmentResponse,
+							answers: { ...recording.personAssignmentResponse.answers, category: { choice: "Invoice" } },
+						},
 					}[model],
 				),
 		} as unknown as Ai,
 		DESCRIPTION_MODEL: "@cf/google/gemma-4-26b-a4b-it",
 		CLASSIFICATION_MODEL: "@cf/cloudflare/clairic-flash",
-		PERSON_ASSIGNMENT_MODEL: "@cf/cloudflare/clef-flash",
+		PERSON_ASSIGNMENT_MODEL: "@cf/cloudflare/clef-2",
 		SEARCH_INDEX: searchIndex,
 		DOCUMENT_INGESTION_WORKFLOW: { create: () => Promise.resolve() } as unknown as Workflow,
 	}

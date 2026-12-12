@@ -194,10 +194,10 @@ type FieldExtractionAnswers = z.infer<typeof fieldExtractionResponseSchema>["ans
 const documentDescriptionSchema = z.object({
 	title: z.string(),
 	sender: z.string().nullable(),
-	category: z.string(),
+	category: z.string().optional(),
 })
 
-type DocumentDescription = z.infer<typeof documentDescriptionSchema>
+type DocumentDescription = z.infer<typeof documentDescriptionSchema> & { category: string }
 
 /**
  * The chat completion of a request built by buildDescriptionRequest, with its JSON content parsed.
@@ -225,9 +225,10 @@ export const descriptionResponseSchema = z.object({
 	usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }),
 })
 
-/** The answer of a Clef request built by buildPersonAssignmentRequest. */
-export const personAssignmentResponseSchema = z.object({
-	answers: z.object({ person: z.object({ choice: z.string() }) }),
+/** The caller requires the answer to every question it asked. */
+const decisionSchema = z.object({ choice: z.string() })
+export const filingResponseSchema = z.object({
+	answers: z.object({ person: decisionSchema.optional(), category: decisionSchema.optional() }),
 	usage: z.object({ input_tokens: z.number() }),
 })
 
@@ -347,8 +348,8 @@ function normalizeTaxonomyLabel(value: string): string | null {
 }
 
 /**
- * The classification of the description model's answer and Clairic's answers, with the member
- * Clef chose, or null for the household.
+ * The title and sender, the filing decisions and Clairic's extracted fields. A null member
+ * denotes the household.
  */
 export function normalizeClassification(
 	description: DocumentDescription,

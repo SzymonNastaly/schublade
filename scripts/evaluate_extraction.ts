@@ -210,7 +210,7 @@ async function stepDurations(documentId: string) {
 		models:
 			instance.output === null || instance.output === undefined
 				? undefined
-				: `${instance.output.descriptionModel} for the description, ${instance.output.classificationModel}, ${instance.output.personAssignmentModel} for the person`,
+				: `${instance.output.descriptionModel} for the description, ${instance.output.classificationModel}, ${instance.output.personAssignmentModel} for category and person`,
 		errorMessage: instance.error?.message,
 		recognitionSeconds: seconds("recognize page"),
 		classificationSeconds: seconds("classify document"),

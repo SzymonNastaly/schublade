@@ -154,7 +154,7 @@ export default defineConfig(({ mode }) => {
 				AI_GATEWAY_IDENTIFIER: bindings.text(parameters.aiGatewayIdentifier ?? "schublade"),
 				DESCRIPTION_MODEL: bindings.text(parameters.descriptionModel ?? "@cf/google/gemma-4-26b-a4b-it"),
 				CLASSIFICATION_MODEL: bindings.text(parameters.classificationModel ?? "@cf/cloudflare/clairic-flash"),
-				PERSON_ASSIGNMENT_MODEL: bindings.text(parameters.personAssignmentModel ?? "@cf/cloudflare/clef-flash"),
+				PERSON_ASSIGNMENT_MODEL: bindings.text(parameters.personAssignmentModel ?? "@cf/cloudflare/clef-2"),
 				ARCHIVE_VERSION_RECORD: bindings.text(versionRecord(target)),
 			},
 		},

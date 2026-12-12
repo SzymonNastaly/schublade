@@ -4,7 +4,7 @@ import {
 	DESCRIBED_PAGE_CHARACTERS,
 	buildDescriptionRequest,
 	buildFieldExtractionRequest,
-	buildPersonAssignmentRequest,
+	buildFilingRequest,
 } from "./classification_request"
 
 const context = {
@@ -14,9 +14,10 @@ const context = {
 	members: [{ id: "member-1", displayName: "Mira Wiśniewska", addresseeNames: ["Mira Wiśniewska", "M. Wisniewska"] }],
 }
 
-test("the description request offers the recorded categories, then the standard categories not yet recorded", () => {
+test("the filing request offers the recorded categories, then the standard categories not yet recorded", () => {
 	const request = buildDescriptionRequest(context)
-	expect(request.response_format.json_schema.schema.properties.category.enum).toEqual([
+	const filing = buildFilingRequest("@cf/cloudflare/clef-2", context)
+	expect(Object.keys(filing.request?.questions.category?.criteria ?? {})).toEqual([
 		"Invoice",
 		"Utility Bill",
 		"Receipt",
@@ -47,24 +48,27 @@ test("the description request offers the recorded categories, then the standard 
 	expect(request.messages[0]?.content).not.toContain("Utility Bill")
 	expect(request.messages[1]?.content).toContain("<archive_taxonomy>")
 	expect(request.messages[1]?.content).toContain('"Stadtwerke Talbrück GmbH"')
-	expect(request.messages[1]?.content).toContain('"Utility Bill"')
+	expect(request.messages[1]?.content).not.toContain('"Utility Bill"')
+	expect(request.response_format.json_schema.schema.required).toEqual(["title", "sender"])
 })
 
 test("the person assignment request chooses among the members and the household, and maps the choice to a member", () => {
-	const assignment = buildPersonAssignmentRequest("@cf/cloudflare/clef-flash", context)
+	const assignment = buildFilingRequest("@cf/cloudflare/clef-2", context)
 	expect({
-		model: assignment?.request.model,
-		choices: Object.keys(assignment?.request.questions.person.criteria ?? {}),
-		memberIds: [...(assignment?.memberIds ?? [])],
-		withoutMembers: buildPersonAssignmentRequest("@cf/cloudflare/clef-flash", { ...context, members: [] }),
+		model: assignment.request?.model,
+		choices: Object.keys(assignment.request?.questions.person?.criteria ?? {}),
+		memberIds: [...assignment.memberIds],
+		withoutMembers: Object.keys(
+			buildFilingRequest("@cf/cloudflare/clef-2", { ...context, members: [] }).request?.questions ?? {},
+		),
 	}).toEqual({
-		model: "clef-flash",
+		model: "clef-2",
 		choices: ["Mira Wiśniewska", "household"],
 		memberIds: [
 			["household", null],
 			["Mira Wiśniewska", "member-1"],
 		],
-		withoutMembers: null,
+		withoutMembers: ["category"],
 	})
 })
 
@@ -92,7 +96,7 @@ test("every request places the email that delivered a document before the docume
 	].join("\n")
 	expect([
 		buildFieldExtractionRequest("@cf/cloudflare/clairic-flash", mailContext).state,
-		buildPersonAssignmentRequest("@cf/cloudflare/clef-flash", mailContext)?.request.state,
+		buildFilingRequest("@cf/cloudflare/clef-2", mailContext).request?.state,
 		buildDescriptionRequest(mailContext).messages[1]?.content.split("\n\n<archive_taxonomy>")[0],
 	]).toEqual([expectedState, expectedState, expectedState])
 })
@@ -109,4 +113,12 @@ test("Clairic reads the beginning of a long document, and the description its fi
 		extraction: { length: CLASSIFIED_DOCUMENT_CHARACTERS, start: "## Page 1" },
 		description: { length: DESCRIBED_PAGE_CHARACTERS, start: "Rechnung Nr. 4471" },
 	})
+})
+
+test("an archive above the choice limit keeps every category in the description request", () => {
+	const largeArchive = { ...context, categoryNames: Array.from({ length: 256 }, (_, index) => `Subject ${index}`) }
+	const filing = buildFilingRequest("@cf/cloudflare/clef-2", largeArchive)
+	expect(Object.keys(filing.request?.questions ?? {})).toEqual(["person"])
+	const description = buildDescriptionRequest(largeArchive, filing.descriptionCategories)
+	expect(description.response_format.json_schema.schema.properties.category?.enum).toContain("Subject 255")
 })

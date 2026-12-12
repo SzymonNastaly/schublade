@@ -19,7 +19,6 @@ const description = descriptionResponseSchema.parse(
 		JSON.stringify({
 			title: "  Stadtwerke Talbrück   Electricity Annual Statement 2025-2026 ",
 			sender: "Stadtwerke Talbrück GmbH",
-			category: "Invoice",
 		}),
 		"stop",
 	),
@@ -46,7 +45,13 @@ const response = fieldExtractionResponseSchema.parse({
 })
 
 test("normalizeClassification converts the answers into archive values and drops typed values below 0.2 confidence", () => {
-	expect(normalizeClassification(description.choices[0].message.content, response.answers, memberId)).toEqual({
+	expect(
+		normalizeClassification(
+			{ ...description.choices[0].message.content, category: "Invoice" },
+			response.answers,
+			memberId,
+		),
+	).toEqual({
 		title: "Stadtwerke Talbrück Electricity Annual Statement 2025-2026",
 		documentDate: "2026-09-22",
 		senderName: "Stadtwerke Talbrück GmbH",

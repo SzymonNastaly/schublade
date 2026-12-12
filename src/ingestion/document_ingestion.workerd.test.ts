@@ -19,7 +19,10 @@ import type { SearchIndex } from "../search/document_indexing"
 const recordedResponses: Record<string, () => unknown> = {
 	"@cf/google/gemma-4-26b-a4b-it": () => recording.descriptionResponse,
 	"@cf/cloudflare/clairic-flash": () => recording.classificationResponse,
-	"@cf/cloudflare/clef-flash": () => recording.personAssignmentResponse,
+	"@cf/cloudflare/clef-2": () => ({
+		...recording.personAssignmentResponse,
+		answers: { ...recording.personAssignmentResponse.answers, category: { choice: "Invoice" } },
+	}),
 }
 
 // Replays the Workers AI responses recorded for this fixture, so the test makes no billed request.
@@ -62,7 +65,7 @@ const recordedEnvironment = {
 	AI_RUNTIME: recordedRuntime as unknown as Ai,
 	DESCRIPTION_MODEL: "@cf/google/gemma-4-26b-a4b-it",
 	CLASSIFICATION_MODEL: "@cf/cloudflare/clairic-flash",
-	PERSON_ASSIGNMENT_MODEL: "@cf/cloudflare/clef-flash",
+	PERSON_ASSIGNMENT_MODEL: "@cf/cloudflare/clef-2",
 	SEARCH_INDEX: recordingSearchIndex,
 	// Browser Run bills for its time, so the test answers with recorded answers.
 	BROWSER_RENDERER: {
@@ -166,7 +169,7 @@ test("ingestDocument archives, classifies, and indexes a document with a submitt
 			descriptionOutputTokens: 41,
 			classificationModel: "@cf/cloudflare/clairic-flash",
 			classificationInputTokens: 2178,
-			personAssignmentModel: "@cf/cloudflare/clef-flash",
+			personAssignmentModel: "@cf/cloudflare/clef-2",
 			personAssignmentInputTokens: 965,
 		},
 		markdown: submittedText,
