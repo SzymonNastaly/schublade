@@ -1,4 +1,5 @@
 ---
+import ScreenshotDetail from "../../../components/screenshot_detail.astro"
 import PageLayout from "../../../components/page_layout.astro"
 import MarkedText from "../../../components/marked_text.astro"
 import { INTERFACE_TEXT } from "../../../localization/interface_text.ts"
@@ -37,9 +38,19 @@ const labels = { all: text.all, archive: text.archive, mac: PLATFORMS.mac.label,
 			{releaseHistory(locale).map((release) => (
 				<li data-product={release.product} id={`${release.product}-${release.version}`}>
 					<time datetime={release.published}>{formatDate(locale, new Date(release.published))}</time>
-					<div>
-						<h2><a href={release.url}>{labels[release.product]} {release.version}<span aria-hidden="true"> ↗</span></a></h2>
-						{release.note && <p>{release.note}</p>}
+					<div class="release">
+						<div>
+							<h2><a href={release.url}>{labels[release.product]} {release.version}<span aria-hidden="true"> ↗</span></a></h2>
+							{release.note && <p>{release.note}</p>}
+						</div>
+						{release.screenshot && (
+							<ScreenshotDetail
+								id={`screen-${release.product}-${release.version}`}
+								name={release.screenshot}
+								locale={locale}
+								label={`${labels[release.product]} ${release.version}`}
+							/>
+						)}
 					</div>
 				</li>
 			))}
@@ -49,7 +60,7 @@ const labels = { all: text.all, archive: text.archive, mac: PLATFORMS.mac.label,
 
 <style>
 	.release-history {
-		max-width: calc(880px + 2 * var(--page-gutter));
+		max-width: calc(1040px + 2 * var(--page-gutter));
 		padding: 0 var(--page-gutter) 64px;
 		margin-inline: auto;
 	}
@@ -114,6 +125,7 @@ const labels = { all: text.all, archive: text.archive, mac: PLATFORMS.mac.label,
 		gap: 6px;
 		padding: 22px 0 24px 28px;
 		--release-color: var(--color-primary);
+		--preview-background: color-mix(in srgb, var(--release-color) 13%, var(--color-page));
 	}
 
 	.release-list [data-product="mac"] { --release-color: #42b49b; }
@@ -140,6 +152,19 @@ const labels = { all: text.all, archive: text.archive, mac: PLATFORMS.mac.label,
 		box-shadow: 0 0 0 5px var(--color-page);
 	}
 
+	.release {
+		display: grid;
+		align-items: start;
+		gap: 18px;
+		min-width: 0;
+	}
+	.release p { max-width: 62ch; }
+	@media (min-width: 980px) {
+		.release:has(:global(figure)) {
+			grid-template-columns: minmax(0, 1fr) 32%;
+			gap: 32px;
+		}
+	}
 	time {
 		color: var(--color-muted);
 		font-size: 0.94rem;

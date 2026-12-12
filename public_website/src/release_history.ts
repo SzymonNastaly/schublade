@@ -1,6 +1,7 @@
 import { ARCHIVE_RELEASES, archiveReleaseChangesUrl } from "./archive_releases.ts"
 import type { Locale } from "./localization/locales.ts"
 import { MACINTOSH_RELEASES } from "./macintosh_releases.ts"
+import type { ScreenshotName } from "./screenshots.ts"
 import { APP_STORE_URL, REPOSITORY_URL } from "./site_configuration.ts"
 
 // Only versions published on the App Store belong here. The other products have their own feeds.
@@ -11,16 +12,19 @@ type Product = (typeof RELEASE_PRODUCTS)[number]
 type Release = { product: Product; version: string; published: string; url: string }
 
 // A new release must appear even if its editorial note has not been written yet.
-const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string>>> = {
+const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string> & { screenshot?: ScreenshotName }>> = {
 	"mac-1.3": {
+		screenshot: "mac_category_review",
 		en: "Select documents with Shift or Command to delete them together. With archive 5, review suggested categories for a selection or everything in Other. Upload counts now match the queue.",
 		de: "Wähle mit Umschalt oder Befehl mehrere Dokumente zum Löschen aus. Ab Archiv 5 kannst du neue Kategorien für deine Auswahl oder alles unter „Other“ prüfen. Die Upload-Anzahl stimmt wieder mit der Warteschlange überein.",
 	},
 	"archive-5": {
+		screenshot: "web_attachment_review",
 		en: "Review PDFs from saved emails before uploading. New imports are PDF only. Clef 2 sorts documents into more categories, including Education, Employment, and Travel. You can also turn on update checks in Settings.",
 		de: "Prüfe PDFs aus gespeicherten E-Mails vor dem Hochladen. Neue Importe sind auf PDFs beschränkt. Clef 2 erkennt weitere Kategorien wie Bildung, Beruf und Reisen. Die Suche nach Updates kannst du in den Einstellungen aktivieren.",
 	},
 	"mac-1.2": {
+		screenshot: "mac_attachment_review",
 		en: "Drag messages from Mail to choose their PDF attachments. Watched folders skip images. Filter the library by year, amount, or deadline.",
 		de: "Ziehe Nachrichten aus Mail in die App und wähle PDF-Anhänge aus. Überwachte Ordner überspringen Bilder. Filtere nach Jahr, Betrag oder Frist.",
 	},
@@ -41,14 +45,17 @@ const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string>>> = {
 		de: "Die Hinweise zum Betrieb mit veröffentlichten Versionen wurden ergänzt. Das Archiv selbst blieb unverändert.",
 	},
 	"archive-1": {
+		screenshot: "web_archive_filter",
 		en: "The first numbered release brings automatic filing, email forwarding, and full-text search to your own Cloudflare account.",
 		de: "Die erste nummerierte Version bietet automatische Ablage, E-Mail-Weiterleitung und Volltextsuche auf deinem Cloudflare-Konto.",
 	},
 	"mac-1.0": {
+		screenshot: "mac_library_reader",
 		en: "Browse the archive offline, read PDFs, and collect documents from folders on your Mac.",
 		de: "Öffne dein Archiv offline, lies PDFs und sammle Dokumente aus Ordnern auf deinem Mac.",
 	},
 	"iphone-1.0": {
+		screenshot: "iphone_library_arriving",
 		en: "Scan letters into one PDF, send documents from the share sheet, and search your library offline.",
 		de: "Scanne Briefe als PDF, sende Dokumente über das Teilen-Menü und durchsuche deine Bibliothek offline.",
 	},
@@ -78,8 +85,8 @@ const releases: Release[] = [
 export function releaseHistory(locale: Locale) {
 	return releases
 		.toSorted((first, second) => Date.parse(second.published) - Date.parse(first.published))
-		.map((release) => ({
-			...release,
-			note: notes[`${release.product}-${release.version}`]?.[locale],
-		}))
+		.map((release) => {
+			const note = notes[`${release.product}-${release.version}`]
+			return { ...release, note: note?.[locale], screenshot: note?.screenshot }
+		})
 }

@@ -1,0 +1,144 @@
+---
+import { Picture } from "astro:assets"
+import { INTERFACE_TEXT } from "../localization/interface_text.ts"
+import type { Locale } from "../localization/locales.ts"
+import { SCREENSHOTS, screenshotShape, type ScreenshotName } from "../screenshots.ts"
+import ScreenshotPicture from "./screenshot_picture.astro"
+
+interface Props {
+	id: string
+	name: ScreenshotName
+	locale: Locale
+	label: string
+}
+
+const { id, name, locale, label } = Astro.props
+const { image, frame } = SCREENSHOTS[name]
+const tall = screenshotShape(name) === "tall"
+const text = INTERFACE_TEXT[locale]
+const displayWidth = Math.min(tall ? 360 : 1160, image.width)
+---
+
+<figure class:list={["screen-example", `screen-example--${frame}`, `screen-example--${name}`]}>
+	<button class="screen-example__open" type="button" popovertarget={id} aria-label={`${text.enlargeScreenshot} · ${label}`}>
+		<Picture src={image} alt="" formats={["avif"]} fallbackFormat="webp" widths={[400, 800].filter((width) => width <= image.width)} sizes="(min-width: 980px) 360px, 85vw" loading="lazy" />
+		<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7" />
+		</svg>
+	</button>
+	<div class="screen-example__detail" role="dialog" aria-label={label} popover="auto" id={id}>
+		<header>
+			<strong>{label}</strong>
+			<button type="button" popovertarget={id} popovertargetaction="hide" aria-label={text.closeScreenshot}>
+				<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+					<path d="m6 6 12 12M6 18 18 6" />
+				</svg>
+			</button>
+		</header>
+		<ScreenshotPicture locale={locale} name={name} displayWidth={displayWidth} sizes={tall ? "360px" : "(min-width: 1200px) 1160px, 94vw"} />
+	</div>
+</figure>
+
+<style>
+	.screen-example {
+		margin: 0;
+		min-width: 0;
+		width: 100%;
+		max-width: 440px;
+	}
+	button {
+		color: var(--color-wordmark);
+		padding: 0;
+		border: 0;
+		cursor: pointer;
+	}
+	.screen-example__open {
+		display: grid;
+		place-items: center;
+		position: relative;
+		overflow: hidden;
+		width: 100%;
+		aspect-ratio: 1.7;
+		border-radius: 14px;
+		background: var(--preview-background, var(--color-tag));
+		cursor: zoom-in;
+	}
+	.screen-example__open :global(img) {
+		position: absolute;
+		inset: 0;
+		margin: auto;
+		width: 90%;
+		max-height: 87%;
+		object-fit: contain;
+		filter: drop-shadow(0 6px 10px rgb(11 36 71 / 22%));
+	}
+	.screen-example--iphone .screen-example__open :global(img),
+	.screen-example--browser_phone .screen-example__open :global(img) {
+		width: 66%;
+		top: 12%;
+		bottom: auto;
+		max-height: none;
+	}
+	.screen-example--browser_phone .screen-example__open :global(img) {
+		border-radius: 9px;
+	}
+	.screen-example--browser_window .screen-example__open :global(img) {
+		width: 93%;
+		border-radius: 8px;
+	}
+	.screen-example--web_attachment_review .screen-example__open :global(img) {
+		width: 100%;
+		height: 100%;
+		max-height: none;
+		object-fit: cover;
+		transform: translateY(6%) scale(1.6);
+	}
+	.screen-example__open svg, header button {
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		background: var(--color-surface);
+	}
+	.screen-example__open svg {
+		position: absolute;
+		right: 9px;
+		bottom: 9px;
+		padding: 7px;
+		box-shadow: 0 2px 6px rgb(11 36 71 / 15%);
+	}
+	button:hover svg { color: var(--color-link); }
+	.screen-example__detail {
+		width: min(94vw, 1160px);
+		max-height: 94dvh;
+		border: 0;
+		background: transparent;
+		color: white;
+		padding: 0;
+	}
+	.screen-example__detail::backdrop { background: rgb(5 15 33 / 88%); }
+	header {
+		display: flex;
+		gap: 14px;
+		align-items: center;
+		justify-content: space-between;
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		background: #101f35;
+		border-radius: 12px;
+		padding: 6px 6px 6px 16px;
+		margin-bottom: 12px;
+	}
+	header button { display: grid; place-items: center; flex: none; }
+	header svg { width: 20px; }
+	.screen-example__detail :global(img), .screen-example__detail :global(.browser-frame) {
+		margin-inline: auto;
+		max-height: calc(91dvh - 60px);
+		object-fit: contain;
+		filter: none;
+	}
+	.screen-example__detail :global(.browser-frame--browser_window) { width: min(100%, 128dvh); }
+	.screen-example__detail :global(.browser-frame--browser_phone) { width: min(95%, 330px, 36dvh); }
+	.screen-example--iphone .screen-example__detail, .screen-example--browser_phone .screen-example__detail { max-width: 380px; }
+	.screen-example--dialog .screen-example__detail { max-width: 820px; }
+</style>

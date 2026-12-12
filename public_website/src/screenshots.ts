@@ -4,6 +4,9 @@ import iphoneLibraryArriving from "./assets/device_mockups/iphone_library_arrivi
 import iphoneScanShortcuts from "./assets/device_mockups/iphone_scan_shortcuts.png"
 import iphoneSearchCategory from "./assets/device_mockups/iphone_search_category.png"
 import iphoneShareSheet from "./assets/device_mockups/iphone_share_sheet.png"
+import macAttachmentReview from "./assets/screenshots/mac_attachment_review.png"
+import macCategoryReview from "./assets/screenshots/mac_category_review.png"
+import webAttachmentReview from "./assets/screenshots/web_attachment_review.png"
 import macLibraryReader from "./assets/device_mockups/mac_library_reader.png"
 import macTextSearch from "./assets/device_mockups/mac_text_search.png"
 import webArchiveFilter from "./assets/screenshots/web_archive_filter.png"
@@ -15,17 +18,21 @@ import webPhoneArchive from "./assets/screenshots/web_phone_archive.png"
  * scripts/compose_device_mockups.swift. The web app runs on any platform, and the bezel's license covers
  * only software for Apple's platforms, so its screenshots sit in the website's own browser frames.
  */
-export type ScreenshotFrame = "iphone" | "macbook" | "browser_window" | "browser_phone"
+export type ScreenshotFrame = "iphone" | "macbook" | "dialog" | "browser_window" | "browser_phone"
 
 /** Whether a frame is laid out beside its text as a wide picture or a tall one. */
 const FRAME_SHAPES = {
 	iphone: "tall",
 	macbook: "wide",
+	dialog: "wide",
 	browser_window: "wide",
 	browser_phone: "tall",
 } as const satisfies Record<ScreenshotFrame, "wide" | "tall">
 
 export const SCREENSHOTS = {
+	mac_category_review: { image: macCategoryReview, frame: "dialog" },
+	mac_attachment_review: { image: macAttachmentReview, frame: "dialog" },
+	web_attachment_review: { image: webAttachmentReview, frame: "browser_window" },
 	iphone_library_arriving: { image: iphoneLibraryArriving, frame: "iphone" },
 	iphone_search_category: { image: iphoneSearchCategory, frame: "iphone" },
 	iphone_document_details: { image: iphoneDocumentDetails, frame: "iphone" },
