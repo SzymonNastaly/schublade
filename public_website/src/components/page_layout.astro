@@ -51,6 +51,7 @@ const languageLinks = LOCALE_CODES.map((candidate) => ({
 		localizedPath(candidate, candidate === locale ? (pagePath ?? "") : ""),
 }))
 const otherLocales = languageLinks.filter((link) => !link.isCurrent)
+const aboutPath = `${localizedPath(locale, "")}#about`
 const currentSection = pagePath?.split("/")[0] ?? ""
 const navigationLinks = [
 	...PLATFORM_ORDER.map((platform) => ({
@@ -136,6 +137,7 @@ const informationPages = (await readInformationPages()).filter((page) => page.lo
 						))
 					}
 				</nav>
+				<a class="about-link" href={aboutPath}>{text.navigation.about}</a>
 				<nav class="language-switch" aria-label={text.navigation.languageLabel}>
 					{
 						otherLocales.map((other) => (
@@ -181,6 +183,7 @@ const informationPages = (await readInformationPages()).filter((page) => page.lo
 				<nav aria-label={text.footer.informationHeading}>
 					<h2>{text.footer.informationHeading}</h2>
 					<ul>
+						<li><a href={aboutPath}>{text.navigation.about}</a></li>
 						{
 							informationPages.map((page) => (
 								<li>

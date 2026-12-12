@@ -1,5 +1,6 @@
 ---
 import { Picture } from "astro:assets"
+import portrait from "../../assets/szymon_nastaly.webp"
 import macLibrary from "../../assets/screenshots/mac_library_reader.png"
 import webArchive from "../../assets/screenshots/web_archive_filter.png"
 import MarkedText from "../../components/marked_text.astro"
@@ -119,4 +120,140 @@ const landing = text.landing
 		<a href={REPOSITORY_URL}>{landing.sourceAction}</a>
 		<a href={LICENSE_URL}>{landing.licenseAction}</a>
 	</div>
+
+	<section class="about" id="about" aria-labelledby="about-heading">
+		<div class="about__portrait">
+			<Picture
+				src={portrait}
+				formats={["avif"]}
+				fallbackFormat="webp"
+				alt="Szymon Nastaly"
+				widths={[200, 300, 400, 600]}
+				sizes="(min-width: 720px) 265px, 184px"
+				loading="lazy"
+			/>
+		</div>
+		<div>
+			<h2 id="about-heading"><span>{landing.greeting}</span> <MarkedText>Szymon Nastaly</MarkedText></h2>
+			<p>{landing.introduction}</p>
+			<div class="about__links">
+				<a href="https://szymonnastaly.com/" rel="author">
+					szymonnastaly.com
+					<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11" /></svg>
+				</a>
+				<a href="mailto:schublade@szymonnastaly.com">
+					<svg aria-hidden="true" viewBox="0 0 24 24">
+						<rect x="2" y="5" width="20" height="14" rx="3" />
+						<path d="m3 7 9 7 9-7" />
+					</svg>
+					{landing.emailAction}
+				</a>
+			</div>
+		</div>
+	</section>
 </PageLayout>
+
+<style>
+	.about {
+		display: grid;
+		align-items: center;
+		justify-content: center;
+		grid-template-columns: minmax(0, 560px);
+		gap: 28px;
+		margin-inline: auto;
+		width: min(var(--content-width), 100% - 2 * var(--page-gutter));
+		padding: 42px 0;
+		border-top: 1px solid var(--color-border);
+		text-align: center;
+	}
+
+	.about__portrait {
+		position: relative;
+		isolation: isolate;
+		width: 136px;
+		justify-self: center;
+	}
+
+	.about__portrait::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: var(--color-drawer);
+		border-radius: 20px;
+		transform: rotate(-7deg);
+		z-index: -1;
+	}
+
+	.about__portrait picture {
+		display: block;
+		overflow: hidden;
+		border-radius: 20px;
+	}
+
+	.about__portrait :global(img) {
+		width: 100%;
+		aspect-ratio: 1;
+		object-fit: cover;
+		object-position: 50% 33%;
+		transform: scale(1.35);
+		transform-origin: 88% 30%;
+	}
+
+	.about h2 {
+		font-size: clamp(1.7rem, 3.2vw, 2.45rem);
+		color: var(--color-wordmark);
+		line-height: 1.15;
+	}
+
+	.about h2 > span { white-space: nowrap; }
+
+	.about :global(.marked-text) {
+		display: inline-block;
+		margin: 0;
+	}
+
+	.about p {
+		margin: 20px 0 14px;
+	}
+
+	.about__links {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 26px;
+		font-size: 1rem;
+	}
+
+	.about__links a {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		min-height: 36px;
+		text-decoration: none;
+		font-weight: 600;
+	}
+
+	.about__links a:hover { text-decoration: underline; }
+
+	.about__links svg {
+		width: 1em;
+		height: 1em;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	@media (min-width: 720px) {
+		.about {
+			grid-template-columns: 196px minmax(0, 550px);
+			gap: clamp(36px, 5vw, 68px);
+			padding: 60px var(--page-gutter);
+			text-align: left;
+		}
+
+		.about__portrait { width: 196px; }
+		.about__links { justify-content: flex-start; }
+	}
+</style>

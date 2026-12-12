@@ -24,6 +24,7 @@ export interface InterfaceText {
 		breadcrumbLabel: string
 		comparisons: string
 		blog: string
+		about: string
 		languageLabel: string
 	}
 	changelog: PageMetadataText & {
@@ -42,6 +43,9 @@ export interface InterfaceText {
 		hostingRequirement: string
 		sourceAction: string
 		licenseAction: string
+		greeting: string
+		introduction: string
+		emailAction: string
 	}
 	platformPages: { [P in Platform]: PlatformPageText<P> }
 	platformPage: {
@@ -88,6 +92,7 @@ const english: InterfaceText = {
 		breadcrumbLabel: "Breadcrumb",
 		comparisons: "Compare",
 		blog: "Blog",
+		about: "About",
 		languageLabel: "Language",
 	},
 	changelog: {
@@ -113,6 +118,10 @@ const english: InterfaceText = {
 		hostingRequirement: "Requires the Cloudflare Workers Paid plan.",
 		sourceAction: "Source code on GitHub",
 		licenseAction: "AGPL-3.0 license",
+		greeting: "Hi, I’m",
+		introduction:
+			"I study computer science at ETH Zürich and build Schublade. I use it to find a bill without having to remember whether it came by email or in the post.",
+		emailAction: "Email me",
 	},
 	platformPages: {
 		web: {
@@ -273,6 +282,7 @@ const german: InterfaceText = {
 		breadcrumbLabel: "Navigationspfad",
 		comparisons: "Vergleiche",
 		blog: "Blog",
+		about: "Über mich",
 		languageLabel: "Sprache",
 	},
 	changelog: {
@@ -298,6 +308,10 @@ const german: InterfaceText = {
 		hostingRequirement: "Du brauchst den Workers-Paid-Tarif von Cloudflare.",
 		sourceAction: "Quellcode auf GitHub",
 		licenseAction: "Lizenz AGPL-3.0",
+		greeting: "Hallo, ich bin",
+		introduction:
+			"Ich studiere Informatik an der ETH Zürich und entwickle Schublade. Wenn ich eine Rechnung suche, will ich nicht erst überlegen, ob sie per Post oder per E-Mail kam.",
+		emailAction: "Schreib mir",
 	},
 	platformPages: {
 		web: {
