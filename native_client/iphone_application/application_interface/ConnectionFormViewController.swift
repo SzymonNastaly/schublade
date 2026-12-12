@@ -37,6 +37,7 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 	private let connected: () -> Void
 	private let addressField = UITextField()
 	private let tokenField = TokenField()
+	private var tokenEditingHeight: CGFloat?
 	private let pasteControl: UIPasteControl = {
 		let configuration = UIPasteControl.Configuration()
 		configuration.displayMode = .labelOnly
@@ -178,6 +179,26 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		placeFirstScreen()
+		if tokenField.isFirstResponder {
+			revealToken()
+		}
+	}
+
+	/// Position the field on focus and as the keyboard changes the available height. Leave a
+	/// person's own scroll alone. Include Connect only when both rows fit above the keyboard.
+	private func revealToken() {
+		let height = collectionView.bounds.inset(by: collectionView.adjustedContentInset).height
+		guard height != tokenEditingHeight, !collectionView.isDragging,
+		      let tokenPath = dataSource?.indexPath(for: .token),
+		      let token = collectionView.layoutAttributesForItem(at: tokenPath)?.frame,
+		      let buttonPath = dataSource?.indexPath(for: .connect),
+		      let button = collectionView.layoutAttributesForItem(at: buttonPath)?.frame
+		else {
+			return
+		}
+		tokenEditingHeight = height
+		let both = token.union(button)
+		collectionView.scrollRectToVisible(both.height <= height ? both : token, animated: true)
 	}
 
 	/// The first screen's content sits a little above the middle of the space while it fits, as a
@@ -323,13 +344,9 @@ private extension ConnectionFormViewController {
 
 extension ConnectionFormViewController: UITextFieldDelegate {
 	func textFieldDidBeginEditing(_ textField: UITextField) {
-		// Connect stays in view under the field the keyboard rose for.
-		guard textField === tokenField else {
-			return
-		}
-		Task {
-			try? await Task.sleep(for: .milliseconds(300))
-			collectionView.scrollToItem(at: IndexPath(item: 0, section: 1), at: .bottom, animated: true)
+		if textField === tokenField {
+			tokenEditingHeight = nil
+			view.setNeedsLayout()
 		}
 	}
 
