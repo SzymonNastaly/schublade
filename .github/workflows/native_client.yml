@@ -34,4 +34,5 @@ jobs:
           workspaces: native_client
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: scripts/fetch_pdfium_library.sh
       - run: cargo test --locked
