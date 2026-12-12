@@ -16,7 +16,6 @@ interface PageMetadataText {
 }
 
 interface PlatformPageText<P extends Platform> extends PageMetadataText {
-	linkLabel: string
 	heading: string
 	introduction: string
 	availabilityNote: string
@@ -37,18 +36,11 @@ export interface InterfaceText {
 	availability: Record<PlatformAvailability, string>
 	landing: PageMetadataText & {
 		headline: string
+		headlineEmphasis: string
 		subheadline: string
 		deployAction: string
 		platformsAction: string
-		platformsHeading: string
-		stepsHeading: string
-		steps: ReadonlyArray<{ title: string; text: string }>
-		/** Short facts under the hero's actions that say who runs the archive. */
-		principles: ReadonlyArray<string>
-		ownershipHeading: string
-		ownershipLead: string
-		ownershipItems: ReadonlyArray<{ title: string; text: string }>
-		ownershipCosts: string
+		hostingRequirement: string
 		sourceAction: string
 		licenseAction: string
 	}
@@ -106,51 +98,13 @@ const english: InterfaceText = {
 		title: "Schublade: a self-hosted archive for your paperwork",
 		description:
 			"Schublade reads, names, and files your letters, invoices, and receipts on your own Cloudflare account. Scan, upload, or forward mail, then search everything.",
-		headline: "Your paperwork, read, filed, and easy to find.",
+		headline: "Your paperwork,",
+		headlineEmphasis: "sorted.",
 		subheadline:
-			"Schublade is open-source software that you run on your own Cloudflare account. Send it a letter, an invoice, or a scanned receipt. It names and files the document, and you find it again with a search.",
-		deployAction: "Deploy it",
-		platformsAction: "Web, iPhone, and Mac",
-		platformsHeading: "One archive, three ways to use it",
-		stepsHeading: "How it works",
-		steps: [
-			{
-				title: "Send",
-				text: "Upload in the browser, forward an email, scan with your iPhone, or let your Mac collect a folder.",
-			},
-			{
-				title: "It reads and files",
-				text: "Schublade reads every page and gives the document a title, a date, a sender, a category, and a person. It also picks out amounts and IBANs.",
-			},
-			{
-				title: "Find",
-				text: "Search by keyword or by meaning, across languages. Each file is kept once, however often it arrives.",
-			},
-		],
-		principles: ["Open source (AGPL-3.0)", "Runs on your own Cloudflare account", "Your documents never reach us"],
-		ownershipHeading: "Open source. Self-hosted. Bring your own everything.",
-		ownershipLead:
-			"Schublade is software, not a service. There is no Schublade account and no Schublade server. You deploy the archive to your own Cloudflare account, and every app talks only to that archive. Your documents never reach us. Only if you turn it on does the archive ask schublade.org once a day whether a new release exists.",
-		ownershipItems: [
-			{
-				title: "Your Cloudflare account",
-				text: "The Worker, the database, the file storage, and the search index are created on your account, and Cloudflare bills you directly.",
-			},
-			{
-				title: "Your AI",
-				text: "Workers AI on your account reads and classifies each document. You need no third-party model provider and no API key.",
-			},
-			{
-				title: "Your address and sign-in",
-				text: "The archive answers at your address, behind Cloudflare Access, for the email addresses you allow.",
-			},
-			{
-				title: "Your copy of the code",
-				text: "The source code is on GitHub under the AGPL-3.0. Read it, change it, and deploy your own version.",
-			},
-		],
-		ownershipCosts:
-			"You need a Cloudflare account on the Workers Paid plan. Classifying a document costs about 0.0023 USD, and reading a scanned page about 0.0008 USD. A PDF with a readable text layer skips text recognition.",
+			"Scan a letter or forward a bill. Schublade files it for you in a searchable archive on your own Cloudflare account.",
+		deployAction: "Setup guide",
+		platformsAction: "See apps",
+		hostingRequirement: "Requires the Cloudflare Workers Paid plan.",
 		sourceAction: "Source code on GitHub",
 		licenseAction: "AGPL-3.0 license",
 	},
@@ -159,12 +113,11 @@ const english: InterfaceText = {
 			title: "Schublade for the web: your document archive in the browser",
 			description:
 				"Deploy Schublade on your own Cloudflare account. Upload files, forward email, or post from a script, then find any document with search across languages.",
-			linkLabel: "Schublade for the web",
 			heading: "Your archive in the browser",
 			introduction:
 				"The web app is the archive itself. You deploy it to your own Cloudflare account, and everyone in your household signs in to the same documents.",
 			availabilityNote: "Open source. You deploy it yourself, from the source code on GitHub.",
-			landingSummary: "The full archive in your browser. Upload files, forward email, or post them from a script.",
+			landingSummary: "Find a bill by sender, amount, or keyword.",
 			sections: {
 				arrival: {
 					heading: "Four ways in",
@@ -216,13 +169,12 @@ const english: InterfaceText = {
 			title: "Schublade for iPhone: scan paper straight into your archive",
 			description:
 				"Scan a letter with your iPhone and it lands in your Schublade archive. Share files from any app, and read and search your documents offline.",
-			linkLabel: "Schublade for iPhone",
 			heading: "Scan paper where it arrives",
 			introduction:
 				"Paper reaches you on the kitchen table, not at a desk. The iPhone app turns a letter into an archived document in one step and carries your whole archive with you.",
 			availabilityNote:
 				"Free on the App Store. The app connects to an archive you deployed yourself, and it has no account or server of its own.",
-			landingSummary: "Scan paper with the camera, share files from any app, and read your archive offline.",
+			landingSummary: "Scan a whole letter into one PDF with the camera.",
 			sections: {
 				scan: {
 					heading: "Scan a letter in one step",
@@ -263,13 +215,12 @@ const english: InterfaceText = {
 			title: "Schublade for Mac: a native library for your archive",
 			description:
 				"A native Mac app for your Schublade archive. Read and search every document offline, and let it collect the folders where your PDFs and scans land.",
-			linkLabel: "Schublade for Mac",
 			heading: "Your archive as a Mac library",
 			introduction:
 				"The Mac app is a native window onto your archive, with a sidebar, a list, a reader, and an inspector. It also collects the folders where your paperwork lands.",
 			availabilityNote:
 				"A free download for macOS 14 or later. It updates itself, and it connects to an archive you deployed yourself.",
-			landingSummary: "A native library with a reader and an inspector. It collects the folders you choose.",
+			landingSummary: "Collect new PDFs from the folders you choose.",
 			sections: {
 				library: {
 					heading: "Find a document and read it",
@@ -393,55 +344,13 @@ const german: InterfaceText = {
 		title: "Schublade: dein selbst gehostetes Archiv für Papierkram",
 		description:
 			"Schublade liest, benennt und sortiert Briefe, Rechnungen und Belege auf deinem eigenen Cloudflare-Konto. Scannen, hochladen oder mailen, dann alles finden.",
-		headline: "Dein Papierkram, gelesen, abgelegt und schnell gefunden.",
+		headline: "Dein Papierkram,",
+		headlineEmphasis: "gut sortiert.",
 		subheadline:
-			"Schublade ist Open-Source-Software, die du auf deinem eigenen Cloudflare-Konto betreibst. Schick Schublade einen Brief, eine Rechnung oder einen gescannten Kassenbon. Schublade benennt und ordnet das Dokument ein, und du findest es mit einer Suche wieder.",
-		deployAction: "Selbst einrichten",
-		platformsAction: "Web, iPhone und Mac",
-		platformsHeading: "Ein Archiv, drei Wege dorthin",
-		stepsHeading: "So funktioniert es",
-		steps: [
-			{
-				title: "Schicken",
-				text: "Lade Dateien im Browser hoch, leite eine E-Mail weiter, scanne mit dem iPhone oder lass deinen Mac einen Ordner einsammeln.",
-			},
-			{
-				title: "Lesen und ablegen",
-				text: "Schublade liest jede Seite und gibt dem Dokument Titel, Datum, Absender, Kategorie und Person. Beträge und IBANs zieht es gleich mit heraus.",
-			},
-			{
-				title: "Finden",
-				text: "Such nach Stichwort oder Bedeutung, auch über Sprachen hinweg. Jede Datei liegt nur einmal im Archiv, egal wie oft sie ankommt.",
-			},
-		],
-		principles: [
-			"Open Source (AGPL-3.0)",
-			"Läuft auf deinem eigenen Cloudflare-Konto",
-			"Deine Dokumente erreichen uns nie",
-		],
-		ownershipHeading: "Open Source. Selbst gehostet. Alles bringst du selbst mit.",
-		ownershipLead:
-			"Schublade ist Software, kein Dienst. Es gibt kein Schublade-Konto und keinen Schublade-Server. Du richtest das Archiv auf deinem eigenen Cloudflare-Konto ein, und jede App spricht nur mit diesem Archiv. Deine Dokumente erreichen uns nie. Nur wenn du es einschaltest, fragt das Archiv einmal am Tag bei schublade.org nach einer neuen Version.",
-		ownershipItems: [
-			{
-				title: "Dein Cloudflare-Konto",
-				text: "Worker, Datenbank, Dateispeicher und Suchindex entstehen auf deinem Konto, und Cloudflare rechnet direkt mit dir ab.",
-			},
-			{
-				title: "Deine KI",
-				text: "Workers AI auf deinem Konto liest jedes Dokument und ordnet es ein. Du brauchst keinen fremden KI-Anbieter und keinen API-Schlüssel.",
-			},
-			{
-				title: "Deine Adresse und Anmeldung",
-				text: "Das Archiv antwortet unter deiner Adresse, hinter Cloudflare Access, für die E-Mail-Adressen, die du erlaubst.",
-			},
-			{
-				title: "Deine Kopie des Codes",
-				text: "Der Quellcode liegt unter der AGPL-3.0 auf GitHub. Lies ihn, ändere ihn und richte deine eigene Version ein.",
-			},
-		],
-		ownershipCosts:
-			"Du brauchst ein Cloudflare-Konto mit dem Workers-Paid-Tarif. Das Einordnen eines Dokuments kostet etwa 0,0023 USD, das Lesen einer gescannten Seite etwa 0,0008 USD. Ein PDF mit lesbarer Textebene braucht keine Texterkennung.",
+			"Scanne Briefe oder leite Rechnungen weiter. Schublade sortiert sie für dich und macht sie auf deinem Cloudflare-Konto durchsuchbar.",
+		deployAction: "Einrichten",
+		platformsAction: "Zu den Apps",
+		hostingRequirement: "Du brauchst den Workers-Paid-Tarif von Cloudflare.",
 		sourceAction: "Quellcode auf GitHub",
 		licenseAction: "Lizenz AGPL-3.0",
 	},
@@ -450,13 +359,11 @@ const german: InterfaceText = {
 			title: "Schublade im Browser: dein Dokumentenarchiv im Web",
 			description:
 				"Richte Schublade auf deinem eigenen Cloudflare-Konto ein. Lade Dateien hoch, leite E-Mails weiter oder schick sie per Skript und finde jedes Dokument wieder.",
-			linkLabel: "Schublade im Browser",
 			heading: "Dein Archiv im Browser",
 			introduction:
 				"Die Web-App ist das Archiv selbst. Du richtest sie auf deinem eigenen Cloudflare-Konto ein, und alle in deinem Haushalt melden sich bei denselben Dokumenten an.",
 			availabilityNote: "Open Source. Du richtest es selbst ein, mit dem Quellcode von GitHub.",
-			landingSummary:
-				"Das ganze Archiv im Browser. Lade Dateien hoch, leite E-Mails weiter oder schick sie per Skript.",
+			landingSummary: "Finde Rechnungen nach Absender, Betrag oder Stichwort.",
 			sections: {
 				arrival: {
 					heading: "Vier Wege ins Archiv",
@@ -508,13 +415,12 @@ const german: InterfaceText = {
 			title: "Schublade fürs iPhone: Papier direkt ins Archiv scannen",
 			description:
 				"Scanne einen Brief mit dem iPhone, und er landet in deinem Schublade-Archiv. Teile Dateien aus jeder App und lies und durchsuche deine Dokumente offline.",
-			linkLabel: "Schublade fürs iPhone",
 			heading: "Scanne Papier dort, wo es ankommt",
 			introduction:
 				"Post landet auf dem Küchentisch, nicht am Schreibtisch. Die iPhone-App macht aus einem Brief in einem Schritt ein archiviertes Dokument und hat dein ganzes Archiv dabei.",
 			availabilityNote:
 				"Kostenlos im App Store. Die App verbindet sich mit einem Archiv, das du selbst eingerichtet hast, und hat kein eigenes Konto und keinen eigenen Server.",
-			landingSummary: "Scanne Papier mit der Kamera, teile Dateien aus jeder App und lies dein Archiv auch offline.",
+			landingSummary: "Scanne mehrere Seiten als ein PDF.",
 			sections: {
 				scan: {
 					heading: "Einen Brief in einem Schritt scannen",
@@ -555,14 +461,12 @@ const german: InterfaceText = {
 			title: "Schublade für den Mac: eine native Bibliothek für dein Archiv",
 			description:
 				"Eine native Mac-App für dein Schublade-Archiv. Lies und durchsuche jedes Dokument offline und lass sie die Ordner einsammeln, in denen PDFs und Scans landen.",
-			linkLabel: "Schublade für den Mac",
 			heading: "Dein Archiv als Mac-Bibliothek",
 			introduction:
 				"Die Mac-App ist ein natives Fenster auf dein Archiv, mit Seitenleiste, Liste, Leseansicht und Informationen. Außerdem sammelt sie die Ordner ein, in denen dein Papierkram landet.",
 			availabilityNote:
 				"Kostenlos für macOS 14 oder neuer. Sie aktualisiert sich selbst und verbindet sich mit einem Archiv, das du selbst eingerichtet hast.",
-			landingSummary:
-				"Eine native Bibliothek mit Leseansicht und Informationen. Sie sammelt die Ordner ein, die du auswählst.",
+			landingSummary: "Lege PDFs aus deinen Ordnern automatisch ab.",
 			sections: {
 				library: {
 					heading: "Ein Dokument finden und lesen",

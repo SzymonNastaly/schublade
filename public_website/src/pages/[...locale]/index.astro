@@ -1,5 +1,7 @@
 ---
-import AvailabilityBadge from "../../components/availability_badge.astro"
+import { Picture } from "astro:assets"
+import macLibrary from "../../assets/screenshots/mac_library_reader.png"
+import webArchive from "../../assets/screenshots/web_archive_filter.png"
 import PageLayout from "../../components/page_layout.astro"
 import ScreenshotPicture from "../../components/screenshot_picture.astro"
 import { INTERFACE_TEXT } from "../../localization/interface_text.ts"
@@ -31,89 +33,94 @@ const landing = text.landing
 	]}
 >
 	<section class="hero">
-		<div class="hero__text">
-			<h1>{landing.headline}</h1>
-			<p class="lead">{landing.subheadline}</p>
-			<div class="actions">
-				<a class="button button--primary" href={DEPLOYMENT_GUIDE_URL}>{landing.deployAction}</a>
-				<a class="button button--secondary" href="#platforms">{landing.platformsAction}</a>
+		<div class="hero__inner">
+			<div class="hero__text">
+				<h1>
+					{landing.headline}
+					<span>
+						{landing.headlineEmphasis}
+						<svg aria-hidden="true" viewBox="0 0 220 16" preserveAspectRatio="none">
+							<path d="M3 11Q88 -5 212 5Q223 6 216 12Q105 6 7 16Q0 16 3 11Z" fill="currentColor" />
+						</svg>
+					</span>
+				</h1>
+				<p class="lead">{landing.subheadline}</p>
+				<div class="actions">
+					<a class="button button--primary" href={DEPLOYMENT_GUIDE_URL}>
+						{landing.deployAction}
+						<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+							<path d="M4 16 16 4M5 4h11v11" />
+						</svg>
+					</a>
+					<a class="hero__apps" href="#platforms">
+						{landing.platformsAction}
+						<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+							<path d="M10 2v15m-7-7 7 7 7-7" />
+						</svg>
+					</a>
+				</div>
 			</div>
-			<ul class="principles">
-				{landing.principles.map((principle) => <li>{principle}</li>)}
-			</ul>
-		</div>
-		<div class="hero__showcase">
-			<ScreenshotPicture
-				locale={locale}
-				name="mac_library_reader"
-				displayWidth={1040}
-				sizes="(min-width: 1120px) 1040px, (min-width: 720px) calc(100vw - 64px), 170vw"
-				priority
-				class="hero__mac"
-			/>
-			<ScreenshotPicture
-				locale={locale}
-				name="iphone_library_arriving"
-				displayWidth={230}
-				sizes="(min-width: 1120px) 230px, (min-width: 720px) 23vw, 44vw"
-				priority
-				class="hero__iphone"
-			/>
+			<div class="hero__showcase">
+				<ScreenshotPicture
+					locale={locale}
+					name="mac_library_reader"
+					displayWidth={740}
+					sizes="(min-width: 1240px) 740px, (min-width: 900px) 59vw, 94vw"
+					priority
+					class="hero__mac"
+				/>
+				<ScreenshotPicture
+					locale={locale}
+					name="iphone_document_details"
+					displayWidth={168}
+					sizes="(min-width: 1240px) 168px, (min-width: 900px) 14vw, 25vw"
+					priority
+					class="hero__iphone"
+				/>
+			</div>
 		</div>
 	</section>
 
-	<section class="section ownership">
-		<h2>{landing.ownershipHeading}</h2>
-		<p class="ownership__lead">{landing.ownershipLead}</p>
-		<ul class="ownership__items">
-			{
-				landing.ownershipItems.map((item) => (
-					<li>
-						<h3>{item.title}</h3>
-						<p>{item.text}</p>
-					</li>
-				))
-			}
-		</ul>
-		<p>{landing.ownershipCosts}</p>
-		<div class="ownership__links">
-			<a class="arrow-link" href={REPOSITORY_URL}>{landing.sourceAction}</a>
-			<a class="arrow-link" href={LICENSE_URL}>{landing.licenseAction}</a>
-		</div>
-	</section>
-
-	<section id="platforms" class="section">
-		<h2>{landing.platformsHeading}</h2>
-		<ul class="platform-cards">
-			{
-				PLATFORM_ORDER.map((platform) => (
-					<li class="platform-card">
-						<div class="platform-card__head">
-							<h3>{PLATFORMS[platform].label}</h3>
-							<AvailabilityBadge locale={locale} availability={PLATFORMS[platform].availability} />
-						</div>
+	<ul id="platforms" class="platforms">
+		{
+			PLATFORM_ORDER.map((platform) => (
+				<li>
+					<a class:list={["platform", `platform--${platform}`]} href={localizedPath(locale, PLATFORMS[platform].path)}>
+						<h2>
+							{PLATFORMS[platform].label}
+							<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<path d="M3 12h18m-8-8 8 8-8 8" />
+							</svg>
+						</h2>
 						<p>{text.platformPages[platform].landingSummary}</p>
-						<a class="arrow-link" href={localizedPath(locale, PLATFORMS[platform].path)}>
-							{text.platformPages[platform].linkLabel}
-						</a>
-					</li>
-				))
-			}
-		</ul>
-	</section>
+						<div class="platform__preview" aria-hidden="true">
+							{platform === "iphone" ? (
+								<ScreenshotPicture
+									locale={locale}
+									name="iphone_library_arriving"
+									displayWidth={248}
+									sizes="(min-width: 1184px) 248px, (min-width: 720px) 21vw, (min-width: 480px) 330px, 66vw"
+								/>
+							) : (
+								<Picture
+									src={platform === "mac" ? macLibrary : webArchive}
+									alt=""
+									formats={["avif"]}
+									fallbackFormat="webp"
+									widths={[860, 1720]}
+									sizes="(min-width: 1184px) 860px, (min-width: 720px) 73vw, (min-width: 480px) 1150px, 224vw"
+								/>
+							)}
+						</div>
+					</a>
+				</li>
+			))
+		}
+	</ul>
 
-	<section class="section">
-		<h2>{landing.stepsHeading}</h2>
-		<ol class="steps">
-			{
-				landing.steps.map((step) => (
-					<li class="step">
-						<h3>{step.title}</h3>
-						<p>{step.text}</p>
-					</li>
-				))
-			}
-		</ol>
-	</section>
-
+	<div class="hosting">
+		<p>{landing.hostingRequirement}</p>
+		<a href={REPOSITORY_URL}>{landing.sourceAction}</a>
+		<a href={LICENSE_URL}>{landing.licenseAction}</a>
+	</div>
 </PageLayout>
