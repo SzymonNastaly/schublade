@@ -225,11 +225,11 @@ const english: InterfaceText = {
 		mac_text_search:
 			"A search on the Mac for an insurance word, with the match highlighted in the document's extracted text.",
 		web_document_reading:
-			"A bank statement in the web app: its title and summary, the original PDF, and the details Schublade read, such as the date, amount, and IBAN.",
+			"An internet bill in the web app with the amount, due date, IBAN and invoice number beside the original PDF.",
 		web_archive_filter:
 			"The archive in the browser with the Category filter open, listing each category with its number of documents.",
 		web_phone_archive:
-			"The archive in a phone's browser: documents with their sender, date, and amount, and the Upload button at the bottom.",
+			"The web archive on a phone, with search and filters above the documents and Upload in the bottom bar.",
 	},
 	comparisonIndex: {
 		title: "Schublade compared with other document archives",
@@ -423,11 +423,11 @@ const german: InterfaceText = {
 		mac_text_search:
 			"Eine Suche auf dem Mac nach einem Versicherungswort, mit dem Treffer markiert im erkannten Text des Dokuments.",
 		web_document_reading:
-			"Ein Kontoauszug in der Web-App: Titel und Zusammenfassung, das Original-PDF und die Angaben, die Schublade gelesen hat, etwa Datum, Betrag und IBAN.",
+			"Eine Internetrechnung im Webarchiv. Neben dem Original-PDF stehen Betrag, Fälligkeit, IBAN und Rechnungsnummer.",
 		web_archive_filter:
 			"Das Archiv im Browser mit geöffnetem Kategorie-Filter, der jede Kategorie mit der Zahl ihrer Dokumente zeigt.",
 		web_phone_archive:
-			"Das Archiv im Browser eines Handys: Dokumente mit Absender, Datum und Betrag, unten die Schaltfläche zum Hochladen.",
+			"Das Webarchiv auf dem Handy mit Suche und Filtern über der Dokumentliste und der Schaltfläche zum Hochladen in der unteren Leiste.",
 	},
 	comparisonIndex: {
 		title: "Schublade im Vergleich mit anderen Dokumentenarchiven",

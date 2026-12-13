@@ -779,6 +779,10 @@ main {
 	box-shadow: var(--shadow-window);
 }
 
+.platform--web img {
+	width: 238%;
+}
+
 .platform--iphone img {
 	inset-inline: 0;
 	width: 80%;
