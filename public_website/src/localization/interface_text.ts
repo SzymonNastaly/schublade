@@ -205,6 +205,7 @@ const english: InterfaceText = {
 	enlargeScreenshot: "Enlarge screenshot",
 	closeScreenshot: "Close screenshot",
 	screenshotDescriptions: {
+		mac_archive_connection: "Enter the archive address on the Mac and choose Connect to approve access in the browser.",
 		mac_category_review: "Three of four suggested changes are checked. The train ticket will stay in Other.",
 		mac_attachment_review: "Three PDF attachments from Mail ready to import on a Mac.",
 		web_attachment_review: "Two PDF attachments selected for upload and one left out in the browser.",
@@ -401,6 +402,8 @@ const german: InterfaceText = {
 	enlargeScreenshot: "Bildschirmfoto vergrößern",
 	closeScreenshot: "Bildschirmfoto schließen",
 	screenshotDescriptions: {
+		mac_archive_connection:
+			"Auf dem Mac die Archivadresse eingeben und „Connect“ wählen, um den Zugriff im Browser zu erlauben.",
 		mac_category_review: "Drei von vier Vorschlägen sind ausgewählt. Die Fahrkarte bleibt in „Other“.",
 		mac_attachment_review: "Drei PDF-Anhänge aus Mail sind auf dem Mac zum Import ausgewählt.",
 		web_attachment_review: "Zwei PDF-Anhänge sind im Browser zum Hochladen ausgewählt, einer bleibt zurück.",

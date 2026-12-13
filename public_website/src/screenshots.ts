@@ -4,6 +4,7 @@ import iphoneLibraryArriving from "./assets/device_mockups/iphone_library_arrivi
 import iphoneScanShortcuts from "./assets/device_mockups/iphone_scan_shortcuts.png"
 import iphoneSearchCategory from "./assets/device_mockups/iphone_search_category.png"
 import iphoneShareSheet from "./assets/device_mockups/iphone_share_sheet.png"
+import macArchiveConnection from "./assets/device_mockups/mac_archive_connection.png"
 import macAttachmentReview from "./assets/screenshots/mac_attachment_review.png"
 import macCategoryReview from "./assets/screenshots/mac_category_review.png"
 import webAttachmentReview from "./assets/screenshots/web_attachment_review.png"
@@ -31,6 +32,7 @@ const FRAME_SHAPES = {
 } as const satisfies Record<ScreenshotFrame, "wide" | "tall">
 
 export const SCREENSHOTS = {
+	mac_archive_connection: { image: macArchiveConnection, frame: "macbook" },
 	mac_category_review: { image: macCategoryReview, frame: "dialog" },
 	mac_attachment_review: { image: macAttachmentReview, frame: "dialog" },
 	web_attachment_review: { image: webAttachmentReview, frame: "browser_window" },

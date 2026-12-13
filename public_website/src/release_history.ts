@@ -13,6 +13,11 @@ type Release = { product: Product; version: string; published: string; url: stri
 
 // A new release must appear even if its editorial note has not been written yet.
 const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string> & { screenshot?: ScreenshotName }>> = {
+	"mac-1.4": {
+		screenshot: "mac_archive_connection",
+		en: "With archive 6 or later, enter your archive address and approve access in your browser. Search results open the original document on the matching page when available, even for scans.",
+		de: "Ab Archiv 6 genügt es, die Archivadresse einzugeben und den Zugriff im Browser zu erlauben. Suchtreffer öffnen das Original auf der passenden Seite, wenn die Seitenzahl bekannt ist. Das gilt auch für Scans.",
+	},
 	"archive-6": {
 		screenshot: "web_document_list",
 		en: "The web archive has a simpler document list and clearer icons. Connect a compatible iPhone or Mac app in your browser without copying a token. Uncheck the box before you approve to prevent category changes and deletions.",
