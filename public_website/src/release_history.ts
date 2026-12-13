@@ -13,6 +13,11 @@ type Release = { product: Product; version: string; published: string; url: stri
 
 // A new release must appear even if its editorial note has not been written yet.
 const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string> & { screenshot?: ScreenshotName }>> = {
+	"archive-6": {
+		screenshot: "web_document_list",
+		en: "The web archive has a simpler document list and clearer icons. Connect a compatible iPhone or Mac app in your browser without copying a token. Uncheck the box before you approve to prevent category changes and deletions.",
+		de: "Im Webarchiv findest du eine übersichtlichere Dokumentliste und klarere Symbole. Verbinde kompatible Apps für iPhone und Mac im Browser, ohne ein Token zu kopieren. Entferne vor der Freigabe das Häkchen, um Kategorieänderungen und das Löschen zu verhindern.",
+	},
 	"mac-1.3": {
 		screenshot: "mac_category_review",
 		en: "Select documents with Shift or Command to delete them together. With archive 5, review suggested categories for a selection or everything in Other. Upload counts now match the queue.",

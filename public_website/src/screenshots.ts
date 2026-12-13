@@ -10,6 +10,7 @@ import webAttachmentReview from "./assets/screenshots/web_attachment_review.png"
 import macLibraryReader from "./assets/device_mockups/mac_library_reader.png"
 import macTextSearch from "./assets/device_mockups/mac_text_search.png"
 import webArchiveFilter from "./assets/screenshots/web_archive_filter.png"
+import webDocumentList from "./assets/screenshots/web_document_list.png"
 import webDocumentReading from "./assets/screenshots/web_document_reading.png"
 import webPhoneArchive from "./assets/screenshots/web_phone_archive.png"
 
@@ -33,6 +34,7 @@ export const SCREENSHOTS = {
 	mac_category_review: { image: macCategoryReview, frame: "dialog" },
 	mac_attachment_review: { image: macAttachmentReview, frame: "dialog" },
 	web_attachment_review: { image: webAttachmentReview, frame: "browser_window" },
+	web_document_list: { image: webDocumentList, frame: "browser_window" },
 	iphone_library_arriving: { image: iphoneLibraryArriving, frame: "iphone" },
 	iphone_search_category: { image: iphoneSearchCategory, frame: "iphone" },
 	iphone_document_details: { image: iphoneDocumentDetails, frame: "iphone" },

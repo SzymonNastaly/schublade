@@ -208,6 +208,8 @@ const english: InterfaceText = {
 		mac_category_review: "Three of four suggested changes are checked. The train ticket will stay in Other.",
 		mac_attachment_review: "Three PDF attachments from Mail ready to import on a Mac.",
 		web_attachment_review: "Two PDF attachments selected for upload and one left out in the browser.",
+		web_document_list:
+			"Eleven documents in the web archive, with filters above the list and amounts aligned on the right.",
 		iphone_library_arriving:
 			"The iPhone library: a three-page scan arriving at the top while its text is recognized, and documents grouped by month below.",
 		iphone_search_category: "The iPhone library narrowed to the Invoice category, with the search field at the bottom.",
@@ -402,6 +404,7 @@ const german: InterfaceText = {
 		mac_category_review: "Drei von vier Vorschlägen sind ausgewählt. Die Fahrkarte bleibt in „Other“.",
 		mac_attachment_review: "Drei PDF-Anhänge aus Mail sind auf dem Mac zum Import ausgewählt.",
 		web_attachment_review: "Zwei PDF-Anhänge sind im Browser zum Hochladen ausgewählt, einer bleibt zurück.",
+		web_document_list: "Elf Dokumente im Webarchiv, mit Filtern über der Liste und Beträgen am rechten Rand.",
 		iphone_library_arriving:
 			"Die iPhone-Bibliothek: oben ein dreiseitiger Scan, dessen Text gerade erkannt wird, darunter die Dokumente nach Monat.",
 		iphone_search_category: "Die iPhone-Bibliothek, eingegrenzt auf die Kategorie Rechnung, mit dem Suchfeld unten.",
