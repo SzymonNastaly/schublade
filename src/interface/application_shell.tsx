@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon, UploadSimpleIcon } from "@phosphor-icons/react"
+import { FilesIcon, GearIcon, MagnifyingGlassIcon, UploadSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react"
 import { Link, useLoaderData, useNavigate, useRouterState, useSearch } from "@tanstack/react-router"
 import { useEffect, useRef } from "react"
 import { ApplicationLogo } from "./application_logo"
@@ -9,160 +9,6 @@ import { ProgressSpinner } from "./controls/progress_spinner"
 import { useDocumentPicker } from "./document_file_picker"
 import type { ArchiveSection } from "./archive_sections"
 import type { ReactNode } from "react"
-
-const TAB_HEIGHT = 42
-const TAB_WIDTH = 170
-
-const sectionRules: Record<ArchiveSection, string> = {
-	documents: "bg-documents",
-	failed_documents: "bg-failed-documents",
-	settings: "bg-settings",
-}
-
-/** The open outline of a tab whose sides curve out to meet the bottom of the header. */
-const tabOutline = `M0 ${TAB_HEIGHT} C9 ${TAB_HEIGHT} 13 36 17 24 C21 10 27 2 40 2 H${TAB_WIDTH - 40} C${TAB_WIDTH - 27} 2 ${TAB_WIDTH - 21} 10 ${TAB_WIDTH - 17} 24 C${TAB_WIDTH - 13} 36 ${TAB_WIDTH - 9} ${TAB_HEIGHT} ${TAB_WIDTH} ${TAB_HEIGHT}`
-
-/** The one tab of the header, because the archive is what members come for. */
-function DocumentsTab({ active }: { active: boolean }) {
-	return (
-		<Link
-			to="/"
-			aria-current={active ? "page" : undefined}
-			activeOptions={{ exact: true, includeSearch: false }}
-			style={{ height: TAB_HEIGHT, width: TAB_WIDTH }}
-			className={`relative flex items-center justify-center font-bold text-on-accent ${active ? "" : "translate-y-1.5"}`}
-		>
-			<svg
-				aria-hidden
-				width={TAB_WIDTH}
-				height={TAB_HEIGHT}
-				viewBox={`0 0 ${TAB_WIDTH} ${TAB_HEIGHT}`}
-				className="absolute inset-0"
-			>
-				<defs>
-					<linearGradient id="documents-tab-gradient" x1="0" y1="0" x2="0" y2="1">
-						<stop offset="0" stopColor="#a6d3fa" />
-						<stop offset="1" stopColor="var(--color-documents)" />
-					</linearGradient>
-				</defs>
-				<path
-					d={tabOutline}
-					fill="url(#documents-tab-gradient)"
-					stroke={active ? "#ffffff" : "#0e2a52"}
-					strokeOpacity={active ? 0.9 : 0.35}
-					strokeWidth={1.4}
-				/>
-			</svg>
-			<span className="relative">Documents</span>
-		</Link>
-	)
-}
-
-function UtilityLink({
-	to,
-	current,
-	children,
-}: {
-	to: "/failed_documents" | "/settings"
-	current: boolean
-	children: ReactNode
-}) {
-	return (
-		<Link
-			to={to}
-			aria-current={current ? "page" : undefined}
-			className={`flex items-center gap-1.5 rounded-list px-2 py-1 hover:underline ${current ? "bg-on-header/18 font-bold" : ""}`}
-		>
-			{children}
-		</Link>
-	)
-}
-
-/** The dot beside Settings while a newer archive release is available. */
-function ReleaseAvailableMark() {
-	const { releaseStanding } = useLoaderData({ from: "__root__" })
-	if (releaseStanding.available === undefined) return null
-	return (
-		<>
-			<span aria-hidden className="size-2 rounded-full bg-settings" />
-			<span className="sr-only">, a new archive release is available</span>
-		</>
-	)
-}
-
-/** Failed documents and Settings, small at the top right, as the archive matters more than either. */
-function UtilityLinks({ section }: { section: ArchiveSection }) {
-	const { failedDocumentCount } = useLoaderData({ from: "__root__" })
-	return (
-		<nav
-			aria-label="Failed documents and settings"
-			className="ml-auto flex items-center gap-1 self-start text-body text-on-header max-md:hidden"
-		>
-			{(failedDocumentCount > 0 || section === "failed_documents") && (
-				<>
-					<UtilityLink to="/failed_documents" current={section === "failed_documents"}>
-						Failed documents
-						{failedDocumentCount > 0 && (
-							<span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-badge bg-failed-documents px-1 text-fine font-bold text-on-accent">
-								{failedDocumentCount}
-							</span>
-						)}
-					</UtilityLink>
-					<span aria-hidden className="text-on-header/60">
-						|
-					</span>
-				</>
-			)}
-			<UtilityLink to="/settings" current={section === "settings"}>
-				Settings
-				<ReleaseAvailableMark />
-			</UtilityLink>
-		</nav>
-	)
-}
-
-function ApplicationHeader({ section }: { section: ArchiveSection }) {
-	return (
-		<header className="overflow-hidden bg-application-header">
-			<div className="flex min-h-15 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2 md:min-h-[76px] md:items-end md:justify-start md:px-5 md:pt-2.5 md:pb-0 lg:min-h-[98px] lg:gap-x-9">
-				<ApplicationLogo />
-				<nav aria-label="Archive" className="flex items-end max-md:hidden">
-					<DocumentsTab active={section === "documents"} />
-				</nav>
-				<UtilityLinks section={section} />
-				<Link
-					to="/settings"
-					aria-current={section === "settings" ? "page" : undefined}
-					className={`relative flex size-11 items-center justify-center rounded-list text-on-header md:hidden ${section === "settings" ? "bg-on-header/18" : ""}`}
-				>
-					<SettingsGlyph />
-					<span className="sr-only">Settings</span>
-					<span className="absolute top-2 right-2 flex">
-						<ReleaseAvailableMark />
-					</span>
-				</Link>
-			</div>
-		</header>
-	)
-}
-
-function SettingsGlyph() {
-	return (
-		<svg
-			aria-hidden
-			width="22"
-			height="22"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2"
-			strokeLinecap="round"
-		>
-			<circle cx="12" cy="12" r="3" />
-			<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
-		</svg>
-	)
-}
 
 /**
  * The one search field of the application. On the archive it searches as the member types, as
@@ -203,15 +49,19 @@ function ArchiveSearchField({ onArchive }: { onArchive: boolean }) {
 	return (
 		<form
 			role="search"
-			className="flex min-w-0 flex-1 basis-[420px] items-center gap-2.5 px-3 py-2 md:px-5 md:py-2.5"
+			className={`flex h-11 min-w-0 items-center rounded-list border border-transparent bg-inset focus-within:border-primary focus-within:bg-surface md:h-10 md:max-w-xl md:flex-1 ${onArchive ? "max-md:order-last max-md:w-full" : "max-md:hidden"}`}
 			onSubmit={(event) => {
 				event.preventDefault()
 				searchArchive(text.trim())
 			}}
 		>
-			<span className="text-field-label max-md:hidden">
-				{searching ? <ProgressSpinner /> : <MagnifyingGlassIcon size={20} />}
-			</span>
+			<button
+				type="submit"
+				aria-label="Search"
+				className="flex h-full w-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-caption hover:text-link"
+			>
+				{searching ? <ProgressSpinner /> : <MagnifyingGlassIcon size={20} aria-hidden />}
+			</button>
 			<input
 				ref={input}
 				type="search"
@@ -219,42 +69,86 @@ function ArchiveSearchField({ onArchive }: { onArchive: boolean }) {
 				placeholder="Search documents"
 				value={text}
 				onChange={(event) => setText(event.target.value)}
-				className="h-11 min-w-0 flex-1 rounded-field border border-control-border bg-surface px-2.5 text-sm text-foreground md:h-10"
+				className="h-full min-w-0 flex-1 bg-transparent pr-3 text-foreground outline-none placeholder:text-caption"
 			/>
-			<ActionButton type="submit" variant="secondary">
-				Search
-			</ActionButton>
+			{!text && (
+				<kbd
+					aria-hidden
+					className="mr-2 hidden size-6 items-center justify-center rounded-field border border-outline bg-surface font-body text-fine text-caption lg:flex"
+				>
+					/
+				</kbd>
+			)}
 		</form>
 	)
 }
 
-function ApplicationToolbar({ onArchive }: { onArchive: boolean }) {
+function ArchiveNavigation({ section }: { section: ArchiveSection }) {
+	const { failedDocumentCount, releaseStanding } = useLoaderData({ from: "__root__" })
 	const open = useDocumentPicker()
+	const linkClasses =
+		"inline-flex h-11 items-center justify-center gap-1.5 rounded-control px-2.5 font-medium text-field-label hover:bg-inset md:h-10"
 	return (
-		// On the archive the filter bar continues this band and draws its lower border.
-		<div
-			className={`flex flex-wrap items-stretch bg-toolbar ${onArchive ? "" : "border-b border-toolbar-border max-md:hidden"}`}
-		>
-			<ArchiveSearchField onArchive={onArchive} />
-			<div className="flex items-center border-l border-toolbar-divider px-5 py-2.5 max-md:hidden">
+		<nav aria-label="Archive" className="flex shrink-0 items-center gap-1 lg:gap-2">
+			<Link
+				to="/"
+				activeOptions={{ exact: true, includeSearch: false }}
+				aria-current={section === "documents" ? "page" : undefined}
+				className={`${linkClasses} aria-[current=page]:bg-chip aria-[current=page]:text-link max-md:hidden`}
+			>
+				<FilesIcon size={21} aria-hidden />
+				<span className="max-lg:sr-only">Documents</span>
+			</Link>
+			{(failedDocumentCount > 0 || section === "failed_documents") && (
+				<Link
+					to="/failed_documents"
+					aria-current={section === "failed_documents" ? "page" : undefined}
+					className={`${linkClasses} aria-[current=page]:bg-warning-badge aria-[current=page]:text-warning max-md:hidden`}
+				>
+					<WarningCircleIcon size={21} aria-hidden />
+					<span className="max-lg:sr-only">Failed documents</span>
+					{failedDocumentCount > 0 && (
+						<span className="rounded-full bg-warning-badge px-2 text-fine font-semibold text-warning">
+							{failedDocumentCount}
+						</span>
+					)}
+				</Link>
+			)}
+			<Link
+				to="/settings"
+				aria-current={section === "settings" ? "page" : undefined}
+				className={`${linkClasses} relative aria-[current=page]:bg-success-badge aria-[current=page]:text-success`}
+			>
+				<GearIcon size={23} aria-hidden />
+				<span className="max-lg:sr-only">Settings</span>
+				{releaseStanding.available !== undefined && (
+					<>
+						<span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-success" />
+						<span className="sr-only">, a new archive release is available</span>
+					</>
+				)}
+			</Link>
+			<div className="ml-1 max-md:hidden">
 				<ActionButton variant="primary" icon={UploadSimpleIcon} onClick={open}>
-					Upload documents
+					Upload<span className="sr-only"> documents</span>
 				</ActionButton>
 			</div>
-		</div>
+		</nav>
 	)
 }
 
-/** The header, tabs, and search that every page sits inside. */
 export function ApplicationShell({ children }: { children: ReactNode }) {
 	const pathname = useRouterState({ select: (state) => state.location.pathname })
-	const section = archiveSectionOfPath(pathname)
 	return (
-		<div className="mx-auto flex min-h-dvh w-full max-w-[1280px] flex-col bg-surface shadow-application">
-			<ApplicationHeader section={section} />
-			<div className={`h-1 md:h-[5px] ${sectionRules[section]}`} />
-			<ApplicationToolbar onArchive={pathname === "/"} />
-			<div className="min-w-0 flex-1">{children}</div>
-		</div>
+		<>
+			<header className="border-b border-table-rule bg-surface">
+				<div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:flex-nowrap md:px-6 md:py-3.5 lg:gap-x-8 lg:px-8">
+					<ApplicationLogo />
+					<ArchiveSearchField onArchive={pathname === "/"} />
+					<ArchiveNavigation section={archiveSectionOfPath(pathname)} />
+				</div>
+			</header>
+			<div className="mx-auto w-full max-w-[1240px]">{children}</div>
+		</>
 	)
 }

@@ -1,12 +1,9 @@
 import { Dialog } from "@base-ui/react/dialog"
-import { panelHeadingClasses } from "./section_panel"
-import type { ArchiveSection } from "../archive_sections"
 import type { ReactNode } from "react"
 
 interface ModalDialogProperties {
 	open: boolean
 	onOpenChange: (open: boolean) => void
-	section: ArchiveSection
 	title: string
 	description: ReactNode
 	/** Asks about something irreversible, so a press outside the dialog does not dismiss it. */
@@ -18,7 +15,6 @@ interface ModalDialogProperties {
 export function ModalDialog({
 	open,
 	onOpenChange,
-	section,
 	title,
 	description,
 	alert = false,
@@ -30,12 +26,10 @@ export function ModalDialog({
 				<Dialog.Backdrop className="fixed inset-0 bg-dialog-backdrop" />
 				<Dialog.Popup
 					role={alert ? "alertdialog" : "dialog"}
-					className="fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-tr-panel bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog md:inset-x-auto md:top-44 md:bottom-auto md:left-1/2 md:max-h-[calc(100dvh-13rem)] md:w-full md:max-w-[480px] md:-translate-x-1/2 md:rounded-b-field md:pb-0"
+					className="fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-panel bg-surface pb-[env(safe-area-inset-bottom)] shadow-dialog md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:w-full md:max-w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-panel md:pb-0"
 				>
-					<Dialog.Title className={`px-3.5 py-2.5 text-sm font-bold ${panelHeadingClasses(section)}`}>
-						{title}
-					</Dialog.Title>
-					<div className="flex flex-col gap-3 p-4">
+					<Dialog.Title className="px-5 pt-5 text-section-title font-semibold text-heading">{title}</Dialog.Title>
+					<div className="flex flex-col gap-4 px-5 pt-2 pb-5">
 						<Dialog.Description className="text-field-label">{description}</Dialog.Description>
 						{children}
 					</div>

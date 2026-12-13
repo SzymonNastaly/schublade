@@ -1,14 +1,14 @@
-import { FileIcon } from "@phosphor-icons/react"
+import { FileTextIcon } from "@phosphor-icons/react"
 import { useState } from "react"
 
 /** A small picture of the document's first page, or a file icon when there is none. */
 export function DocumentThumbnail({ documentId, className }: { documentId: string; className: string }) {
 	const [unavailable, setUnavailable] = useState(false)
-	const frame = `${className} flex-none rounded-xs border border-outline shadow-thumbnail`
+	const frame = `${className} flex-none rounded-sm border border-outline shadow-thumbnail`
 	if (unavailable) {
 		return (
-			<span className={`${frame} flex items-center justify-center bg-table-label text-caption`}>
-				<FileIcon size={16} />
+			<span className={`${frame} flex items-center justify-center bg-inset text-caption`}>
+				<FileTextIcon size={20} aria-hidden />
 			</span>
 		)
 	}

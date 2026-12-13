@@ -21,12 +21,6 @@ function dateLabel(document: RetrievedDocument): string {
 	return document.documentDate === null ? "" : formatDocumentDate(document.documentDate)
 }
 
-/** Blue is still at work, and red has failed. */
-function rowEdgeColour(document: RetrievedDocument): string {
-	if (document.status === "failed") return "bg-failure"
-	return document.status === "archived" ? "bg-row-edge" : "bg-documents"
-}
-
 function DocumentStateBadge({ document }: { document: RetrievedDocument }) {
 	if (document.status === "archived") return null
 	const badge = documentStatusBadges[document.status]
@@ -38,30 +32,35 @@ function MatchingPassage({ document }: { document: RetrievedDocument }) {
 	return <span className="line-clamp-2 text-fine break-words text-caption">{document.matchingPassage}</span>
 }
 
-/** A stacked row per document below the md breakpoint, and a table from md upward. Every row opens its document. */
+/** A stacked list or a table according to the width of the document frame. */
 export function DocumentList({ documents }: { documents: Array<RetrievedDocument> }) {
 	return (
 		<>
-			<ul className="flex flex-col @xl:hidden">
+			<ul className="flex flex-col divide-y divide-table-rule @xl:hidden">
 				{documents.map((document) => (
 					<li key={document.id}>
 						<Link
 							to="/documents/$documentId"
 							params={{ documentId: document.id }}
-							className="flex items-stretch gap-2.5 border-b border-dotted border-row-rule py-2.5 pr-3 pl-1.5"
+							className="flex items-center gap-3 px-3.5 py-3.5 -outline-offset-2 hover:bg-row-hover"
 						>
-							<span className={`w-[5px] flex-none rounded-[3px] ${rowEdgeColour(document)}`} />
-							<DocumentThumbnail documentId={document.id} className="h-12 w-9 self-start" />
+							<DocumentThumbnail documentId={document.id} className="h-13 w-10" />
 							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-								<span className="text-sm font-bold break-words text-link">{document.title ?? "Untitled document"}</span>
-								<span className="text-fine break-words text-caption">{document.senderName}</span>
-								<span className="flex justify-between gap-2 text-fine text-caption">
+								<span className="font-semibold wrap-anywhere text-heading">
+									{document.title ?? "Untitled document"}
+								</span>
+								{document.senderName && (
+									<span className="text-fine wrap-anywhere text-caption">{document.senderName}</span>
+								)}
+								<span className="flex flex-wrap justify-between gap-2 text-fine wrap-anywhere text-caption">
 									<span>{[dateLabel(document), personLabel(document)].filter(Boolean).join(" · ")}</span>
-									<span className="font-bold whitespace-nowrap text-foreground">{primaryAmount(document)}</span>
+									<span className="font-semibold whitespace-nowrap text-foreground">{primaryAmount(document)}</span>
 								</span>
-								<span>
-									<DocumentStateBadge document={document} />
-								</span>
+								{document.status !== "archived" && (
+									<span>
+										<DocumentStateBadge document={document} />
+									</span>
+								)}
 								<MatchingPassage document={document} />
 							</span>
 						</Link>
@@ -69,42 +68,38 @@ export function DocumentList({ documents }: { documents: Array<RetrievedDocument
 				))}
 			</ul>
 			<table className="hidden w-full table-fixed border-collapse @xl:table">
-				<thead>
-					<tr className="border-b border-table-rule text-left text-fine text-caption">
-						<th className="w-[13px]" />
-						<th className="w-[52px]">
+				<thead className="border-b border-table-rule text-left text-fine text-caption">
+					<tr className="[&>th]:py-3 [&>th]:font-medium">
+						<th className="w-18 pl-5">
 							<span className="sr-only">Preview</span>
 						</th>
-						<th className="py-2 pr-3 font-bold">Document</th>
-						<th className="hidden w-[132px] py-2 pr-3 font-bold @2xl:table-cell">Category</th>
-						<th className="hidden w-[142px] py-2 pr-3 font-bold @4xl:table-cell">Person</th>
-						<th className="w-[108px] py-2 pr-3 font-bold">Date</th>
-						<th className="w-[104px] py-2 pr-3.5 text-right font-bold">Amount</th>
+						<th>Document</th>
+						<th className="hidden w-[17%] @2xl:table-cell">Category</th>
+						<th className="hidden w-[16%] @4xl:table-cell">Person</th>
+						<th className="w-32">Date</th>
+						<th className="w-32 pr-5 text-right">Amount</th>
 					</tr>
 				</thead>
 				<tbody>
 					{documents.map((document) => (
 						<tr
 							key={document.id}
-							className="relative cursor-pointer border-b border-dotted border-row-rule hover:bg-row-hover"
+							className="relative cursor-pointer border-b border-table-rule last:border-b-0 focus-within:bg-row-hover hover:bg-row-hover"
 						>
-							<td className="py-2 pl-2">
-								<span className={`block h-11 w-[5px] rounded-[3px] ${rowEdgeColour(document)}`} />
-							</td>
-							<td className="py-2 pl-1.5">
-								<DocumentThumbnail documentId={document.id} className="block h-[46px] w-[34px]" />
+							<td className="py-3 pl-5">
+								<DocumentThumbnail documentId={document.id} className="block h-12 w-9" />
 							</td>
 							<td className="py-2 pr-3">
 								<span className="flex min-w-0 flex-col gap-0.5">
 									<Link
 										to="/documents/$documentId"
 										params={{ documentId: document.id }}
-										className="text-[13.5px] font-bold break-words text-link after:absolute after:inset-0"
+										className="font-semibold wrap-anywhere text-heading after:absolute after:inset-0 hover:text-link"
 									>
 										{document.title ?? "Untitled document"}
 									</Link>
 									<span className="flex flex-wrap items-center gap-2 text-fine text-caption">
-										{document.senderName !== null && <span>from {document.senderName}</span>}
+										{document.senderName !== null && <span>{document.senderName}</span>}
 										<span className="@4xl:hidden">{personLabel(document)}</span>
 										<span className="@2xl:hidden">{document.categoryName}</span>
 										<DocumentStateBadge document={document} />
@@ -112,10 +107,14 @@ export function DocumentList({ documents }: { documents: Array<RetrievedDocument
 									<MatchingPassage document={document} />
 								</span>
 							</td>
-							<td className="hidden py-2 pr-3 break-words @2xl:table-cell">{document.categoryName}</td>
-							<td className="hidden py-2 pr-3 break-words @4xl:table-cell">{personLabel(document)}</td>
-							<td className="py-2 pr-3 whitespace-nowrap tabular-nums">{dateLabel(document)}</td>
-							<td className="py-2 pr-3.5 text-right whitespace-nowrap tabular-nums">{primaryAmount(document)}</td>
+							<td className="hidden py-2 pr-3 wrap-anywhere text-field-label @2xl:table-cell">
+								{document.categoryName}
+							</td>
+							<td className="hidden py-2 pr-3 wrap-anywhere text-field-label @4xl:table-cell">
+								{personLabel(document)}
+							</td>
+							<td className="py-2 pr-3 whitespace-nowrap text-field-label tabular-nums">{dateLabel(document)}</td>
+							<td className="py-2 pr-5 text-right font-medium tabular-nums">{primaryAmount(document)}</td>
 						</tr>
 					))}
 				</tbody>

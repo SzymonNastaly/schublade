@@ -1,1 +1,1 @@
-export const textLinkClasses = "text-link underline decoration-dotted underline-offset-2 hover:text-link-hover"
+export const textLinkClasses = "text-link underline-offset-2 hover:text-link-hover hover:underline"

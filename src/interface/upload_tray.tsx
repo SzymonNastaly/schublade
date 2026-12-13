@@ -7,7 +7,6 @@ import { submitDocumentDeletion, submitDocumentIngestionRetry } from "../utiliti
 import { ActionConfirmation, documentDeletionDescription } from "./action_confirmation"
 import { ActionButton } from "./controls/action_button"
 import { FailureMessage } from "./controls/form_fields"
-import { panelHeadingClasses } from "./controls/section_panel"
 import { StatusBadge } from "./controls/status_badge"
 import { textLinkClasses } from "./controls/text_link"
 import { documentFailureSentences, documentStatusBadges } from "./document_status_presentation"
@@ -105,9 +104,9 @@ export function FailedDocumentActions({ documentId, title }: { documentId: strin
 
 function RowFrame({ name, trailing, children }: { name: string; trailing: ReactNode; children?: ReactNode }) {
 	return (
-		<li className="flex flex-col gap-1 border-b border-dotted border-row-rule px-3.5 py-2 last:border-b-0">
+		<li className="flex flex-col gap-1 border-b border-table-rule px-3.5 py-2 last:border-b-0">
 			<div className="flex items-center justify-between gap-2">
-				<span className="min-w-0 font-bold wrap-anywhere">{name}</span>
+				<span className="min-w-0 font-semibold wrap-anywhere">{name}</span>
 				<span className="shrink-0">{trailing}</span>
 			</div>
 			{children}
@@ -190,17 +189,15 @@ export function UploadTray() {
 			<div aria-hidden className="h-[50vh] md:hidden" />
 			<section
 				aria-label="Uploads"
-				className="fixed inset-x-0 bottom-[calc(3.875rem+env(safe-area-inset-bottom))] flex max-h-[50vh] flex-col overflow-hidden rounded-tr-panel border-t border-documents-border bg-surface shadow-tray md:inset-x-auto md:right-4 md:bottom-4 md:max-h-[60vh] md:w-[360px] md:rounded-b-field md:border"
+				className="fixed inset-x-0 bottom-[calc(3.875rem+env(safe-area-inset-bottom))] flex max-h-[50vh] flex-col overflow-hidden rounded-t-panel border-t border-outline bg-surface shadow-tray md:inset-x-auto md:right-4 md:bottom-4 md:max-h-[60vh] md:w-[360px] md:rounded-b-panel md:border"
 			>
-				<header
-					className={`flex items-center justify-between gap-2 py-1 pr-1.5 pl-3 ${panelHeadingClasses("documents")}`}
-				>
-					<h2 className="font-bold">Uploads</h2>
+				<header className="flex items-center justify-between gap-2 border-b border-table-rule py-2 pr-2 pl-4">
+					<h2 className="font-semibold">Uploads</h2>
 					<button
 						type="button"
 						disabled={!uploads.some(isFinishedUpload)}
 						onClick={() => dispatch({ kind: "finished_cleared" })}
-						className="min-h-11 cursor-pointer px-2 text-fine font-bold underline decoration-dotted underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:min-h-7"
+						className="min-h-11 cursor-pointer px-2 text-fine font-medium text-link hover:underline disabled:cursor-not-allowed disabled:opacity-60 md:min-h-7"
 					>
 						Clear finished
 					</button>

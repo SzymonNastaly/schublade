@@ -1,9 +1,13 @@
 import {
 	ArrowClockwiseIcon,
+	CaretDownIcon,
 	ClockCounterClockwiseIcon,
+	DownloadSimpleIcon,
 	KeyIcon,
 	LockOpenIcon,
 	PlugsConnectedIcon,
+	PlugsIcon,
+	ProhibitIcon,
 	TrashIcon,
 } from "@phosphor-icons/react"
 import { useMutation } from "@tanstack/react-query"
@@ -13,7 +17,6 @@ import { ActionConfirmation } from "../interface/action_confirmation"
 import { ActionButton } from "../interface/controls/action_button"
 import { CopyableText } from "../interface/controls/copyable_text"
 import { EmptyState } from "../interface/controls/empty_state"
-import { FilterTab, FilterTabs } from "../interface/controls/filter_tabs"
 import { FailureMessage, SelectionField, TextField } from "../interface/controls/form_fields"
 import { NoticeBox } from "../interface/controls/notice_box"
 import {
@@ -24,7 +27,7 @@ import {
 	PageHeading,
 	SectionHeading,
 } from "../interface/controls/page_layout"
-import { SectionPanel, panelRowClasses } from "../interface/controls/section_panel"
+import { panelRowClasses } from "../interface/controls/section_panel"
 import { SwitchField } from "../interface/controls/switch_field"
 import { textLinkClasses } from "../interface/controls/text_link"
 import { formatTimestamp } from "../interface/document_formatting"
@@ -73,12 +76,12 @@ const levelLabels: Record<ApiTokenListing["level"], string> = {
 	administer: "Reads, adds, and deletes documents",
 }
 
-const headerCell = "py-2 pr-3 text-left font-bold first:pl-3.5"
-const bodyCell = "py-1.5 pr-3 first:pl-3.5 @max-2xl:py-0.5 @max-2xl:pl-3.5 @max-2xl:text-fine @max-2xl:text-caption"
+const headerCell = "py-3 pr-3 text-left font-medium first:pl-3.5"
+const bodyCell = "py-3 pr-3 first:pl-3.5 @max-2xl:py-0.5 @max-2xl:pl-3.5 @max-2xl:text-fine @max-2xl:text-caption"
 const primaryBodyCell =
-	"py-1.5 pr-3 font-bold wrap-anywhere first:pl-3.5 @max-2xl:py-0.5 @max-2xl:pl-3.5 @max-2xl:text-body @max-2xl:text-foreground"
-const bodyRow = "border-b border-dotted border-row-rule @max-2xl:flex @max-2xl:flex-col @max-2xl:py-2.5"
-const actionCell = "py-1.5 pr-3.5 @2xl:text-right @max-2xl:pt-2 @max-2xl:pl-3.5"
+	"py-3 pr-3 font-semibold wrap-anywhere first:pl-3.5 @max-2xl:py-0.5 @max-2xl:pl-3.5 @max-2xl:text-body @max-2xl:text-foreground"
+const bodyRow = "border-b border-table-rule last:border-b-0 @max-2xl:flex @max-2xl:flex-col @max-2xl:py-2.5"
+const actionCell = "py-3 pr-3.5 @2xl:text-right @max-2xl:pt-2 @max-2xl:pl-3.5"
 
 function formatTime(time: Date | null): string {
 	return time === null ? "Never" : formatTimestamp(time)
@@ -148,7 +151,7 @@ function TokenIssuance() {
 				}
 			}}
 		>
-			<div className="grid grid-cols-1 gap-3 rounded-list border border-table-border bg-menu-row p-3.5 md:grid-cols-[1fr_auto_auto_auto] md:items-end">
+			<div className="grid grid-cols-1 gap-3 rounded-list border border-outline bg-surface p-4 md:grid-cols-2 md:items-end xl:grid-cols-[1fr_auto_auto_auto]">
 				<TextField
 					label="Description"
 					placeholder="Schublade on Jonas's Mac"
@@ -173,7 +176,7 @@ function TokenIssuance() {
 			</div>
 			{issuance.isError && <FailureMessage>{issuance.error.message}</FailureMessage>}
 			{issuance.data && (
-				<NoticeBox tone="settings" title="Copy this token now">
+				<NoticeBox title="Copy this token now">
 					<span className="text-field-label">
 						Schublade stores only a digest of the token and cannot show it again.
 					</span>
@@ -196,7 +199,7 @@ function TokenTable({ tokens }: { tokens: Array<ApiTokenListing> }) {
 				<EmptyState
 					icon={<KeyIcon size={32} />}
 					title="No tokens"
-					description="Select Connect in the Schublade app on your Mac or iPhone."
+					description="Each device you connect will appear here."
 				/>
 			</ListFrame>
 		)
@@ -206,16 +209,16 @@ function TokenTable({ tokens }: { tokens: Array<ApiTokenListing> }) {
 			{tokens.map((token) => (
 				<tr key={token.id} className={bodyRow}>
 					<td className={primaryBodyCell}>{token.description}</td>
-					<td className={`${bodyCell} whitespace-nowrap`}>{levelLabels[token.level]}</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} wrap-anywhere`}>{levelLabels[token.level]}</td>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Issued</PhoneCaption>
 						{formatTime(token.createdAt)}
 					</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Expires</PhoneCaption>
 						{formatTime(token.expiresAt)}
 					</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Last used:</PhoneCaption>
 						{formatTime(token.lastUsedAt)}
 					</td>
@@ -223,7 +226,7 @@ function TokenTable({ tokens }: { tokens: Array<ApiTokenListing> }) {
 						<ActionButton
 							variant="secondaryDestructive"
 							size="compact"
-							icon={TrashIcon}
+							icon={ProhibitIcon}
 							pending={revocation.isPending && revocation.variables === token.id}
 							onClick={() => revocation.mutate(token.id)}
 						>
@@ -262,11 +265,11 @@ function AuthorizedClientTable({ clients }: { clients: Array<AuthorizedClientLis
 						<PhoneCaption>May read:</PhoneCaption>
 						{client.accessSummary}
 					</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Connected</PhoneCaption>
 						{formatTime(client.authorizedAt)}
 					</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Expires</PhoneCaption>
 						{formatTime(client.expiresAt)}
 					</td>
@@ -274,7 +277,7 @@ function AuthorizedClientTable({ clients }: { clients: Array<AuthorizedClientLis
 						<ActionButton
 							variant="secondaryDestructive"
 							size="compact"
-							icon={TrashIcon}
+							icon={PlugsIcon}
 							pending={revocation.isPending && revocation.variables === client.grantId}
 							onClick={() => revocation.mutate(client.grantId)}
 						>
@@ -292,10 +295,7 @@ function ReleaseStandingDescription({ standing }: { standing: ReleaseStanding })
 	const { running, available } = standing
 	if (available !== undefined && running?.release !== undefined) {
 		return (
-			<NoticeBox
-				tone="settings"
-				title={`Archive ${available.number} is available. This archive runs archive ${running.release}.`}
-			>
+			<NoticeBox title={`Archive ${available.number} is available. This archive runs archive ${running.release}.`}>
 				<a href={available.changesUrl} target="_blank" rel="noreferrer" className={`${textLinkClasses} w-fit`}>
 					What's new
 				</a>
@@ -380,11 +380,11 @@ function TrashedDocumentTable({ documents }: { documents: Array<TrashedDocument>
 			{documents.map((document) => (
 				<tr key={document.id} className={bodyRow}>
 					<td className={primaryBodyCell}>{document.title ?? "Untitled document"}</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Deleted</PhoneCaption>
 						{formatTime(document.deletedAt)}
 					</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Permanent deletion</PhoneCaption>
 						{formatTime(document.purgeAt)}
 					</td>
@@ -400,7 +400,6 @@ function TrashedDocumentTable({ documents }: { documents: Array<TrashedDocument>
 								Restore
 							</ActionButton>
 							<ActionConfirmation
-								section="settings"
 								title="Delete permanently?"
 								description={`Schublade permanently deletes the original file, extracted text, and all records of “${document.title ?? "Untitled document"}”. You cannot undo this.`}
 								confirmationLabel="Delete permanently"
@@ -454,7 +453,7 @@ function ClientRegistrationControl({
 	})
 	if (windowState.open && windowState.openUntil !== null) {
 		return (
-			<NoticeBox tone="settings" title={`Registration is open until ${formatTimestamp(windowState.openUntil)}`}>
+			<NoticeBox title={`Registration is open until ${formatTimestamp(windowState.openUntil)}`}>
 				<span className="text-field-label">
 					Add this address to Claude or another MCP client. Schublade will ask what it may read, and registration closes
 					automatically after 15 minutes.
@@ -471,8 +470,8 @@ function ClientRegistrationControl({
 	}
 	return (
 		<div className="flex flex-col gap-2">
-			<div className="flex flex-wrap items-center justify-between gap-3 rounded-list border border-table-border bg-menu-row p-3.5">
-				<span className="text-field-label">
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-list border border-outline bg-surface p-4">
+				<span className="min-w-0 flex-[1_1_300px] text-field-label">
 					New client registration is closed by default. Open a 15-minute window to get the server address and connect an
 					assistant.
 				</span>
@@ -516,7 +515,7 @@ function AuditEventTable({ events }: { events: Array<AuditEventRecord> }) {
 						<PhoneCaption>Detail:</PhoneCaption>
 						{event.detail ?? event.targetIdentifier ?? "—"}
 					</td>
-					<td className={`${bodyCell} whitespace-nowrap tabular-nums`}>
+					<td className={`${bodyCell} text-fine text-caption tabular-nums`}>
 						<PhoneCaption>Time</PhoneCaption>
 						{formatTime(event.createdAt)}
 					</td>
@@ -528,56 +527,78 @@ function AuditEventTable({ events }: { events: Array<AuditEventRecord> }) {
 }
 
 const sections = [
-	{ key: "tokens", identifier: "api-tokens", title: "API tokens" },
-	{ key: "clients", identifier: "connected-clients", title: "Connected clients" },
-	{ key: "trash", identifier: "trash", title: "Trash" },
-	{ key: "activity", identifier: "security-activity", title: "Security activity" },
-	{ key: "releases", identifier: "archive-releases", title: "Archive releases" },
+	{ key: "tokens", identifier: "api-tokens", title: "API tokens", icon: KeyIcon },
+	{ key: "clients", identifier: "connected-clients", title: "Connected clients", icon: PlugsConnectedIcon },
+	{ key: "trash", identifier: "trash", title: "Trash", icon: TrashIcon },
+	{ key: "activity", identifier: "security-activity", title: "Security activity", icon: ClockCounterClockwiseIcon },
+	{ key: "releases", identifier: "archive-releases", title: "Archive releases", icon: DownloadSimpleIcon },
 ] as const
 
 function SettingsPage() {
 	const { tokens, authorizedClients, registrationWindow, trashedDocuments, auditEvents } = Route.useLoaderData()
 	const { origin } = useRouter()
-	const [phoneSection, setPhoneSection] = useState<(typeof sections)[number]["key"]>("tokens")
-	const sectionVisibility = (key: typeof phoneSection) => (key === phoneSection ? "" : "max-md:hidden")
+	const [phoneSection, setPhoneSection] = useState<(typeof sections)[number]>(sections[0])
+	const sectionVisibility = (key: typeof phoneSection.key) => (key === phoneSection.key ? "" : "max-md:hidden")
 	return (
 		<PageContent>
 			<BreadcrumbTrail current="Settings" />
+			<PageHeading title="Settings" subtitle={null} />
 			<PageColumns
 				panels={
-					<SectionPanel section="settings" heading="Settings">
-						{sections.map(({ identifier, title }) => (
-							<a key={identifier} href={`#${identifier}`} className={panelRowClasses({ section: "settings" })}>
-								<span aria-hidden>›</span>
+					<nav
+						aria-label="Settings sections"
+						className="overflow-hidden rounded-list border border-outline bg-surface py-1.5"
+					>
+						{sections.map(({ identifier, title, icon: SectionIcon }) => (
+							<a key={identifier} href={`#${identifier}`} className={panelRowClasses()}>
+								<SectionIcon size={19} aria-hidden className="text-caption" />
 								{title}
 							</a>
 						))}
-					</SectionPanel>
+					</nav>
 				}
 			>
-				<PageHeading title="Settings" subtitle="Connect your Schublade apps and assistants to your archive." />
-				<div className="md:hidden">
-					<FilterTabs label="Settings sections">
+				<label className="relative flex items-center md:hidden">
+					<phoneSection.icon size={20} aria-hidden className="pointer-events-none absolute left-4 text-caption" />
+					<select
+						aria-label="Settings section"
+						className="h-12 w-full appearance-none rounded-list border border-outline bg-surface px-12 font-medium text-heading"
+						value={phoneSection.key}
+						onChange={(event) => {
+							const selected = sections.find(({ key }) => key === event.target.value)
+							if (selected) setPhoneSection(selected)
+						}}
+					>
 						{sections.map(({ key, title }) => (
-							<FilterTab key={key} selected={key === phoneSection} onSelect={() => setPhoneSection(key)}>
+							<option key={key} value={key}>
 								{title}
-							</FilterTab>
+							</option>
 						))}
-					</FilterTabs>
-					<div className="border-t border-outline" />
-				</div>
-				<section id="api-tokens" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("tokens")}`}>
+					</select>
+					<CaretDownIcon size={16} aria-hidden className="pointer-events-none absolute right-4 text-caption" />
+				</label>
+				<section id="api-tokens" className={`flex scroll-mt-6 flex-col gap-3 md:mb-4 ${sectionVisibility("tokens")}`}>
 					<div className="max-md:hidden">
 						<SectionHeading>API tokens</SectionHeading>
 					</div>
 					<p className="max-w-[760px] text-field-label">
-						To connect an iPhone or Mac, enter this archive’s address in Schublade and choose Connect. Each device gets
-						its own token. You can revoke access here or issue a token manually for an older app.
+						Enter this archive’s address in the iPhone or Mac app and choose Connect. You can revoke each device’s
+						access here.
 					</p>
-					<TokenIssuance />
 					<TokenTable tokens={tokens} />
+					<details className="group">
+						<summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-link hover:underline [&::-webkit-details-marker]:hidden">
+							<KeyIcon size={18} aria-hidden />
+							Issue an app token manually
+							<CaretDownIcon size={14} className="group-open:rotate-180" aria-hidden />
+						</summary>
+						<TokenIssuance />
+					</details>
 				</section>
-				<section id="connected-clients" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("clients")}`}>
+				<section
+					id="connected-clients"
+					className={`flex scroll-mt-6 flex-col gap-3 md:mb-4 ${sectionVisibility("clients")}`}
+				>
 					<div className="max-md:hidden">
 						<SectionHeading>Connected clients</SectionHeading>
 					</div>
@@ -591,7 +612,7 @@ function SettingsPage() {
 					/>
 					<AuthorizedClientTable clients={authorizedClients} />
 				</section>
-				<section id="trash" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("trash")}`}>
+				<section id="trash" className={`flex scroll-mt-6 flex-col gap-3 md:mb-4 ${sectionVisibility("trash")}`}>
 					<div className="max-md:hidden">
 						<SectionHeading>Trash</SectionHeading>
 					</div>
@@ -601,7 +622,10 @@ function SettingsPage() {
 					</p>
 					<TrashedDocumentTable documents={trashedDocuments} />
 				</section>
-				<section id="security-activity" className={`flex flex-col gap-3 md:mb-3 ${sectionVisibility("activity")}`}>
+				<section
+					id="security-activity"
+					className={`flex scroll-mt-6 flex-col gap-3 md:mb-4 ${sectionVisibility("activity")}`}
+				>
 					<div className="max-md:hidden">
 						<SectionHeading>Security activity</SectionHeading>
 					</div>
@@ -611,7 +635,7 @@ function SettingsPage() {
 					</p>
 					<AuditEventTable events={auditEvents} />
 				</section>
-				<section id="archive-releases" className={`flex flex-col gap-3 ${sectionVisibility("releases")}`}>
+				<section id="archive-releases" className={`flex scroll-mt-6 flex-col gap-3 ${sectionVisibility("releases")}`}>
 					<div className="max-md:hidden">
 						<SectionHeading>Archive releases</SectionHeading>
 					</div>

@@ -3,13 +3,11 @@ import { useState } from "react"
 import { ActionButton } from "./controls/action_button"
 import { FailureMessage } from "./controls/form_fields"
 import { ModalDialog } from "./controls/modal_dialog"
-import type { ArchiveSection } from "./archive_sections"
 import type { ComponentProps, ReactNode } from "react"
 
 interface ActionConfirmationProperties {
 	/** The control that opens the dialog. */
 	trigger: (open: () => void) => ReactNode
-	section?: ArchiveSection
 	title: string
 	/** What the action does, named so the member can decide before anything changes. */
 	description: ReactNode
@@ -27,7 +25,6 @@ export function documentDeletionDescription(title: string | null): string {
 /** A control for an action that cannot be undone, which runs the action only after the member confirms it in a dialog. */
 export function ActionConfirmation({
 	trigger,
-	section = "documents",
 	title,
 	description,
 	confirmationLabel,
@@ -46,7 +43,7 @@ export function ActionConfirmation({
 	return (
 		<>
 			{trigger(() => setOpen(true))}
-			<ModalDialog open={open} onOpenChange={setOpen} section={section} title={title} description={description} alert>
+			<ModalDialog open={open} onOpenChange={setOpen} title={title} description={description} alert>
 				{mutation.isError && <FailureMessage>{mutation.error.message}</FailureMessage>}
 				<div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
 					<ActionButton variant="secondary" stretchOnPhone onClick={() => setOpen(false)}>

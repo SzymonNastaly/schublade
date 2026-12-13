@@ -88,7 +88,7 @@ export function TaxonomyRecordDialog({ record, onClose, onChange }: TaxonomyReco
 			onOpenChange={(open) => {
 				if (!open) onClose()
 			}}
-			section="documents"
+
 			title={`${heading}: ${record.name}`}
 			description={`${referringDocumentCount(record.documentCount)} to this ${label}.`}
 		>
@@ -108,14 +108,14 @@ export function TaxonomyRecordDialog({ record, onClose, onChange }: TaxonomyReco
 			</form>
 			{rename.error && <FailureMessage>{rename.error.message}</FailureMessage>}
 			{proposedTarget && (
-				<NoticeBox tone="documents" title={`The ${label} ${proposedTarget.name} already has this name`}>
+				<NoticeBox title={`The ${label} ${proposedTarget.name} already has this name`}>
 					<div>
 						<TaxonomyMergeConfirmation record={record} target={proposedTarget} variant="primary" onChange={onChange} />
 					</div>
 				</NoticeBox>
 			)}
 			{record.mergeTargets.length > 0 && (
-				<div className="flex flex-col gap-2 border-t border-documents-rule pt-3">
+				<div className="flex flex-col gap-2 border-t border-table-rule pt-3">
 					<SelectionField
 						label={`Merge into another ${label}`}
 						placeholder={`Choose a ${label}`}
@@ -133,7 +133,7 @@ export function TaxonomyRecordDialog({ record, onClose, onChange }: TaxonomyReco
 					</div>
 				</div>
 			)}
-			<div className="flex flex-col-reverse gap-2 border-t border-documents-rule pt-3 md:flex-row md:justify-end">
+			<div className="flex flex-col-reverse gap-2 border-t border-table-rule pt-3 md:flex-row md:justify-end">
 				{record.documentCount === 0 && (
 					<div className="md:mr-auto">
 						<ActionConfirmation

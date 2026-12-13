@@ -76,7 +76,7 @@ export function DocumentFilePicker({ children }: { children: ReactNode }) {
 			<ModalDialog
 				open={open}
 				onOpenChange={close}
-				section="documents"
+
 				title="Upload documents"
 				description="Choose PDFs or saved email messages (.eml). Your browser extracts the attachments. Only selected PDFs are uploaded."
 			>
@@ -94,14 +94,14 @@ export function DocumentFilePicker({ children }: { children: ReactNode }) {
 				/>
 				{candidates.length === 0 || reading ? (
 					<div className="flex flex-col items-center gap-3 rounded-list border border-dashed border-control-border bg-chip px-3 py-5">
-						<FilesIcon className="text-primary" size={36} weight="duotone" />
-						<span className="font-bold text-heading">Drop PDFs or email files here</span>
+						<FilesIcon className="text-link" size={36} weight="duotone" />
+						<span className="font-semibold text-heading">Drop PDFs or email files here</span>
 						<ActionButton variant="secondary" pending={reading} onClick={() => fileInput.current?.click()}>
 							{reading ? "Looking for PDFs…" : "Choose files"}
 						</ActionButton>
 					</div>
 				) : (
-					<div className="max-h-60 divide-y divide-table-rule overflow-y-auto rounded-list border border-table-border">
+					<div className="max-h-60 divide-y divide-table-rule overflow-y-auto rounded-list border border-outline">
 						{candidates.map(({ file, selected: checked }, index) => (
 							<label
 								key={index}
@@ -119,8 +119,8 @@ export function DocumentFilePicker({ children }: { children: ReactNode }) {
 										)
 									}}
 								/>
-								<FilePdfIcon className="shrink-0 text-primary" size={23} />
-								<span className="min-w-0 flex-1 truncate font-bold" title={file.name}>
+								<FilePdfIcon className="shrink-0 text-link" size={23} />
+								<span className="min-w-0 flex-1 truncate font-semibold" title={file.name}>
 									{file.name}
 								</span>
 								<span className="text-fine text-caption">{Math.ceil(file.size / 1000)} KB</span>

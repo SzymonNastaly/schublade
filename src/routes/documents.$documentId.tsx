@@ -28,11 +28,7 @@ export const Route = createFileRoute("/documents/$documentId")({
 	component: DocumentPage,
 	notFoundComponent: () => (
 		<PageContent>
-			<BreadcrumbTrail current="Document not found">
-				<Link to="/" className={textLinkClasses}>
-					Documents
-				</Link>
-			</BreadcrumbTrail>
+			<BreadcrumbTrail current="Document not found" />
 			<EmptyState
 				icon={<FileXIcon size={32} />}
 				title="This document does not exist"
@@ -60,9 +56,6 @@ function DocumentWorkspace() {
 			<PhoneReturnBar to="/">Documents</PhoneReturnBar>
 			<PageContent>
 				<BreadcrumbTrail current={title}>
-					<Link to="/" className={textLinkClasses}>
-						Documents
-					</Link>
 					{category !== undefined && (
 						<Link to="/" search={{ category: category.id }} className={textLinkClasses}>
 							{category.name}

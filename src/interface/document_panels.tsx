@@ -1,3 +1,4 @@
+import { ArrowRightIcon, ArrowSquareOutIcon, FileTextIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react"
 import { Link, useRouter } from "@tanstack/react-router"
 import { submitDocumentDeletion } from "../utilities/server_functions"
 import { MAIL_MEDIA_TYPE } from "../ingestion/source_file"
@@ -22,10 +23,10 @@ export function DocumentPanels({ document, sender, senderDocuments, onEdit, onDe
 	const relatedDocuments = senderDocuments.filter((other) => other.id !== document.id)
 	return (
 		<>
-			<SectionPanel section="documents" heading="Actions">
+			<SectionPanel heading="Actions">
 				{archived && (
-					<PanelRowButton section="documents" onClick={onEdit}>
-						<span aria-hidden>›</span>Edit details
+					<PanelRowButton onClick={onEdit}>
+						<PencilSimpleIcon size={18} aria-hidden /> Edit details
 					</PanelRowButton>
 				)}
 				{document.mimeType !== MAIL_MEDIA_TYPE && (
@@ -33,16 +34,16 @@ export function DocumentPanels({ document, sender, senderDocuments, onEdit, onDe
 						href={`/api/documents/${document.id}/original`}
 						target="_blank"
 						rel="noopener"
-						className={panelRowClasses({ section: "documents" })}
+						className={panelRowClasses()}
 					>
-						<span aria-hidden>›</span>Open original
+						<ArrowSquareOutIcon size={18} aria-hidden /> Open original
 					</a>
 				)}
 				{archived && (
 					<ActionConfirmation
 						trigger={(open) => (
-							<PanelRowButton section="documents" destructive onClick={open}>
-								<span aria-hidden>›</span>Delete document
+							<PanelRowButton destructive onClick={open}>
+								<TrashIcon size={18} aria-hidden /> Delete document
 							</PanelRowButton>
 						)}
 						title="Delete this document?"
@@ -58,23 +59,24 @@ export function DocumentPanels({ document, sender, senderDocuments, onEdit, onDe
 				)}
 			</SectionPanel>
 			{sender !== undefined && relatedDocuments.length > 0 && (
-				<SectionPanel section="documents" heading="More from this sender">
+				<SectionPanel heading="More from this sender">
 					{relatedDocuments.slice(0, MAXIMUM_RELATED_DOCUMENTS).map((related) => (
 						<Link
 							key={related.id}
 							to="/documents/$documentId"
 							params={{ documentId: related.id }}
-							className={panelRowClasses({ section: "documents" })}
+							className={panelRowClasses()}
 						>
+							<FileTextIcon size={18} aria-hidden className="text-caption" />
 							<span className="min-w-0 wrap-anywhere">{related.title ?? "Untitled document"}</span>
 						</Link>
 					))}
 					<Link
 						to="/"
 						search={{ sender: sender.id }}
-						className="flex min-h-11 items-center px-3 text-fine font-bold text-link md:min-h-9"
+						className="flex min-h-11 items-center gap-2 px-4 font-medium text-link hover:underline"
 					>
-						All {senderDocuments.length} documents ›
+						All {senderDocuments.length} documents <ArrowRightIcon size={16} aria-hidden />
 					</Link>
 				</SectionPanel>
 			)}

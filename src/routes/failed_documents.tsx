@@ -1,4 +1,4 @@
-import { SealCheckIcon } from "@phosphor-icons/react"
+import { CheckCircleIcon } from "@phosphor-icons/react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { EmptyState } from "../interface/controls/empty_state"
 import { BreadcrumbTrail, ListFrame, PageContent, PageHeading } from "../interface/controls/page_layout"
@@ -16,13 +16,13 @@ export const Route = createFileRoute("/failed_documents")({
 
 function FailedDocumentRow({ document }: { document: FailedDocument }) {
 	return (
-		<li className="flex items-start gap-3 border-b border-dotted border-row-rule px-3.5 py-2.5 last:border-b-0">
+		<li className="flex items-start gap-3 border-b border-table-rule px-4 py-4 last:border-b-0">
 			<DocumentThumbnail documentId={document.id} className="h-[46px] w-[34px]" />
 			<div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
 				<Link
 					to="/documents/$documentId"
 					params={{ documentId: document.id }}
-					className={`text-[13.5px] font-bold wrap-anywhere ${textLinkClasses}`}
+					className={`text-body font-semibold wrap-anywhere ${textLinkClasses}`}
 				>
 					{document.title ?? "Untitled document"}
 				</Link>
@@ -49,7 +49,7 @@ function FailedDocumentsPage() {
 			<ListFrame>
 				{failedDocuments.length === 0 ? (
 					<EmptyState
-						icon={<SealCheckIcon size={56} weight="fill" />}
+						icon={<CheckCircleIcon size={40} />}
 						title="No failed documents"
 						description="A document that Schublade cannot archive appears here."
 					/>

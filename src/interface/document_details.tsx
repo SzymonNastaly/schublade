@@ -13,9 +13,9 @@ import { documentStatusBadges } from "./document_status_presentation"
 import { documentBoxFrame } from "./pdf_page_box"
 import type { ArchiveFacets, ListedDocument } from "../archive/document_listing"
 
-const labelCell = "border-b border-table-rule bg-table-label px-3 py-2.5 text-field-label"
+const labelCell = "border-b border-table-rule px-4 py-3 text-caption"
 const valueCell =
-	"m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-table-rule px-3 py-2.5 font-bold wrap-anywhere"
+	"m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-table-rule pr-4 py-3 font-medium wrap-anywhere"
 
 function DocumentStatusValue({ document }: { document: ListedDocument }) {
 	if (document.status !== "archived") {
@@ -24,7 +24,7 @@ function DocumentStatusValue({ document }: { document: ListedDocument }) {
 	}
 	return (
 		<>
-			<CheckCircleIcon size={18} weight="fill" className="text-primary" />
+			<CheckCircleIcon size={18} weight="fill" className="text-success" />
 			Archived
 		</>
 	)
@@ -32,7 +32,7 @@ function DocumentStatusValue({ document }: { document: ListedDocument }) {
 
 function DocumentDetailTable({ document, facets }: { document: ListedDocument; facets: ArchiveFacets }) {
 	return (
-		<dl className="grid grid-cols-[112px_minmax(0,1fr)] overflow-hidden rounded-table border border-table-border [&>*:nth-last-child(-n+2)]:border-b-0">
+		<dl className="grid grid-cols-[minmax(102px,35%)_minmax(0,1fr)] overflow-hidden rounded-list border border-outline bg-surface [&>*:nth-last-child(-n+2)]:border-b-0">
 			<dt className={labelCell}>Status</dt>
 			<dd className={valueCell}>
 				<DocumentStatusValue document={document} />
@@ -104,7 +104,9 @@ interface DocumentDetailsProperties {
 export function DocumentDetails({ document, facets, editing, onEditingConcluded }: DocumentDetailsProperties) {
 	return (
 		<section aria-label="Details" className="flex min-w-0 flex-[2_1_280px] flex-col gap-3">
-			<SectionHeading>Details</SectionHeading>
+			<div className="flex items-center md:min-h-10">
+				<SectionHeading>Details</SectionHeading>
+			</div>
 			{editing ? (
 				<DocumentRevisionForm document={document} facets={facets} onConcluded={onEditingConcluded} />
 			) : (

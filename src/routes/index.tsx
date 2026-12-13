@@ -40,34 +40,32 @@ function ArchiveOverview() {
 			replace: true,
 		})
 	return (
-		<>
+		<PageContent>
 			<ArchiveFilterBar
 				criteria={criteria}
 				facets={facets}
 				documentCount={documents.length}
 				onChange={changeCriteria}
 			/>
-			<PageContent>
-				<ListFrame>
-					{documents.length === 0 ? (
-						Object.keys(criteria).length > 0 ? (
-							<EmptyState
-								icon={<MagnifyingGlassIcon size={32} />}
-								title="No matching documents"
-								description="Search for other words or remove a filter."
-							/>
-						) : (
-							<EmptyState
-								icon={<FilesIcon size={32} />}
-								title="No documents"
-								description="Drop a PDF or a saved email here, or choose Upload documents to select files."
-							/>
-						)
+			<ListFrame>
+				{documents.length === 0 ? (
+					Object.keys(criteria).length > 0 ? (
+						<EmptyState
+							icon={<MagnifyingGlassIcon size={32} />}
+							title="No matching documents"
+							description="Search for other words or remove a filter."
+						/>
 					) : (
-						<DocumentList documents={documents} />
-					)}
-				</ListFrame>
-			</PageContent>
-		</>
+						<EmptyState
+							icon={<FilesIcon size={32} />}
+							title="No documents"
+							description="Drop a PDF or a saved email here, or choose Upload to select files."
+						/>
+					)
+				) : (
+					<DocumentList documents={documents} />
+				)}
+			</ListFrame>
+		</PageContent>
 	)
 }

@@ -26,11 +26,11 @@ export function TagField({ label, value, onChange, limit }: TagFieldProperties) 
 	return (
 		<div className="flex min-w-0 flex-col gap-1 text-fine text-field-label">
 			<label htmlFor={inputIdentifier}>{label}</label>
-			<div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-field border border-field-border bg-surface p-1 md:min-h-9">
+			<div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-field border border-field-border bg-surface p-1 focus-within:border-link md:min-h-10">
 				{value.map((tag) => (
 					<span
 						key={tag}
-						className="inline-flex max-w-full items-center gap-1 rounded-badge border border-chip-border bg-chip py-0.5 pr-0.5 pl-2 text-on-accent"
+						className="inline-flex max-w-full items-center gap-1 rounded-full border border-chip-border bg-chip py-0.5 pr-0.5 pl-2 text-link"
 					>
 						<span className="truncate">{tag}</span>
 						<button
@@ -39,7 +39,7 @@ export function TagField({ label, value, onChange, limit }: TagFieldProperties) 
 							className="flex size-6 cursor-pointer items-center justify-center"
 							onClick={() => onChange(value.filter((other) => other !== tag))}
 						>
-							<XIcon size={10} weight="bold" />
+							<XIcon size={14} weight="bold" />
 						</button>
 					</span>
 				))}

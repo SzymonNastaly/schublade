@@ -13,10 +13,9 @@ interface ActionAppearance {
 
 const variantClasses: Record<ActionVariant, string> = {
 	primary: "border border-transparent bg-primary text-on-primary hover:bg-primary-hover",
-	secondary: "border border-control-border bg-control text-control-foreground hover:border-control-foreground",
+	secondary: "border border-control-border bg-surface text-foreground hover:bg-inset",
 	destructive: "border border-transparent bg-destructive text-on-primary hover:bg-destructive-hover",
-	secondaryDestructive:
-		"border border-destructive-border bg-control text-destructive-text hover:border-destructive-text",
+	secondaryDestructive: "border border-control-border bg-surface text-failure-text hover:bg-failure-badge",
 	plain: "border border-transparent text-link hover:text-link-hover",
 }
 
@@ -26,7 +25,7 @@ const sizeClasses = {
 }
 
 function actionClasses({ variant, size = "regular", stretchOnPhone = false }: ActionAppearance): string {
-	return `inline-flex cursor-pointer items-center justify-center gap-2 rounded-control font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55 ${variantClasses[variant]} ${sizeClasses[size]} ${stretchOnPhone ? "max-md:w-full" : ""}`
+	return `inline-flex cursor-pointer items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${variantClasses[variant]} ${sizeClasses[size]} ${stretchOnPhone ? "max-md:w-full" : ""}`
 }
 
 interface ActionButtonProperties
@@ -54,7 +53,7 @@ export function ActionButton({
 			className={actionClasses({ variant, size, stretchOnPhone })}
 			{...button}
 		>
-			{pending ? <ProgressSpinner /> : ActionIcon && <ActionIcon size={16} />}
+			{pending ? <ProgressSpinner /> : ActionIcon && <ActionIcon aria-hidden size={size === "compact" ? 16 : 19} />}
 			{children}
 		</button>
 	)

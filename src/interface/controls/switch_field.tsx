@@ -16,9 +16,9 @@ export function SwitchField({ label, checked, pending = false, onCheckedChange }
 				checked={checked}
 				disabled={pending}
 				onCheckedChange={(next) => onCheckedChange(next)}
-				className="relative flex h-6 w-10 flex-none rounded-badge border border-control-border bg-outline p-0.5 transition-colors data-[checked]:border-settings-border data-[checked]:bg-settings data-[disabled]:opacity-60"
+				className="relative flex h-6 w-10 flex-none rounded-full border border-control-border bg-outline p-0.5 transition-colors data-[checked]:border-primary data-[checked]:bg-primary data-[disabled]:opacity-60"
 			>
-				<Switch.Thumb className="size-[18px] rounded-full bg-surface shadow-sm transition-transform data-[checked]:translate-x-4" />
+				<Switch.Thumb className="size-[18px] rounded-full bg-on-primary shadow-sm transition-transform data-[checked]:translate-x-4" />
 			</Switch.Root>
 			{label}
 		</label>

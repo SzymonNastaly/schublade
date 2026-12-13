@@ -1,8 +1,8 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react"
 
-const fieldLabelClasses = "flex min-w-0 flex-col gap-1 text-fine text-field-label"
+const fieldLabelClasses = "flex min-w-0 flex-col gap-1.5 text-fine font-medium text-field-label"
 const fieldControlClasses =
-	"h-11 w-full min-w-0 rounded-field border border-field-border bg-surface px-2 text-body text-foreground md:h-9"
+	"h-11 w-full min-w-0 rounded-field border border-field-border bg-surface px-3 text-body font-normal text-foreground md:h-10"
 
 interface TextFieldProperties extends Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "style"> {
 	label: ReactNode

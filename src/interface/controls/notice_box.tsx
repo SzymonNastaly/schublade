@@ -1,20 +1,13 @@
+import { InfoIcon } from "@phosphor-icons/react"
 import type { ReactNode } from "react"
 
-const toneClasses = {
-	documents: "border-documents-badge-border bg-documents-badge",
-	settings: "border-settings-border bg-settings-surface",
-}
-
-interface NoticeBoxProperties {
-	tone: keyof typeof toneClasses
-	title: string
-	children: ReactNode
-}
-
-export function NoticeBox({ tone, title, children }: NoticeBoxProperties) {
+export function NoticeBox({ title, children }: { title: string; children: ReactNode }) {
 	return (
-		<div role="status" className={`flex flex-col gap-2 rounded-list border px-3.5 py-3 ${toneClasses[tone]}`}>
-			<strong className="wrap-anywhere">{title}</strong>
+		<div role="status" className="flex flex-col gap-2 rounded-list bg-chip p-4">
+			<strong className="flex items-center gap-2 font-semibold wrap-anywhere text-heading">
+				<InfoIcon size={20} className="text-link" aria-hidden />
+				{title}
+			</strong>
 			{children}
 		</div>
 	)
