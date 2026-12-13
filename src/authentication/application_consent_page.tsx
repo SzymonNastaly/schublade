@@ -84,7 +84,7 @@ export function renderApplicationConsent(host: string, device: string, handle: s
 									Read and add documents
 								</div>
 								<label>
-									<input name="level" type="checkbox" value="administer" />
+									<input name="level" type="checkbox" value="administer" defaultChecked />
 									Also allow category changes and deletion
 								</label>
 							</section>

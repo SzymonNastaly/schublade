@@ -44,10 +44,13 @@ async function consent(clientId: string) {
 	const text = await page.text()
 	expect(page.headers.get("Cache-Control")).toBe("no-store")
 	expect(text).toContain(clientId === iphone ? "Connect this iPhone?" : "Connect this Mac?")
+	const permission = /<input [^>]*name="level"[^>]*>/.exec(text)?.[0]
+	expect(permission).toContain('checked=""')
+	expect(permission).toContain('value="administer"')
 	const handle = /name="handle" value="([^"]+)"/.exec(text)?.[1]
 	const cookie = page.headers.get("Set-Cookie")?.split(";")[0]
 	if (!handle || !cookie) throw new Error("Missing browser consent")
-	return (decision = "approve", level = "read", browserCookie = cookie) =>
+	return (decision = "approve", level = "administer", browserCookie = cookie) =>
 		signedIn(
 			new Request(origin + consentPath, {
 				method: "POST",
@@ -85,7 +88,7 @@ function exchange(code: string, clientId = iphone, proof = verifier, archive = o
 test("a member connects one iPhone, the code is bound to the archive, app and proof key, and Settings can revoke it", async () => {
 	const decide = await consent(iphone)
 	expect((await decide("approve", "read", "")).status).toBe(400)
-	const granted = await decide()
+	const granted = await decide("approve", "read")
 	expect(granted.status).toBe(303)
 	const location = new URL(granted.headers.get("Location") ?? "about:blank")
 	const code = location.searchParams.get("code") ?? ""
@@ -139,7 +142,7 @@ test("a Mac can be declined or approved with deletion permission and an expired 
 	expect(location.searchParams.get("error")).toBe("access_denied")
 	expect(location.searchParams.has("code")).toBe(false)
 	const approve = async () => {
-		const response = await (await consent(mac))("approve", "administer")
+		const response = await (await consent(mac))()
 		return new URL(response.headers.get("Location") ?? "about:blank").searchParams.get("code") ?? ""
 	}
 	const expired = await approve()

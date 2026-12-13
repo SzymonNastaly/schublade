@@ -13,7 +13,7 @@ The browser opens `GET /connect/application` behind Cloudflare Access. The reque
 | `org.schublade.iphone` | `org.schublade.iphone:/authorization` |
 | `org.schublade.application` | `org.schublade.application:/authorization` |
 
-Both the state and the proof key are 32 independent random bytes each, encoded as unpadded base64url. The verifier stays in the app. A member approves or declines with a browser-bound POST. The default grants reading and adding documents until revoked. Category changes and deletion require explicit approval. The callback carries `state`, the archive origin as `iss`, and either `error=access_denied` or a code valid for 60 seconds.
+Both the state and the proof key are 32 independent random bytes each, encoded as unpadded base64url. The verifier stays in the app. A member approves or declines with a browser-bound POST. The form preselects category changes and deletion. Clearing that checkbox limits the device to reading and adding documents. Access lasts until revoked unless the member selects an expiration. The callback carries `state`, the archive origin as `iss`, and either `error=access_denied` or a code valid for 60 seconds.
 
 The app checks the callback, issuer and state, then sends `POST /api/v1/application_token` to the original archive without following redirects. This is the one exchange under the client prefix before the bearer token exists. The form body has `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. A conditional D1 update claims the code once for its origin, client and proof key. A malformed request returns 400 with `invalid_request`. A wrong, expired or spent grant returns 400 with `invalid_grant`.
 
