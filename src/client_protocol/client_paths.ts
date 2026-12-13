@@ -7,6 +7,9 @@ import type { ReceptionRoute } from "../ingestion/document_reception"
  */
 export const CLIENT_PATH_PREFIX = "/api/v1"
 
+/** This one POST authenticates the authorization code and proof key instead of a bearer token. */
+export const APPLICATION_TOKEN_PATH = `${CLIENT_PATH_PREFIX}/application_token`
+
 const DIGEST = "[0-9a-f]{64}"
 const DOCUMENT_IDENTIFIER = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 
@@ -138,10 +141,14 @@ export const clientRouteDefinitions: ReadonlyArray<RouteDefinition> = [
 
 /** A path of the table, with the route of the request's method, or else the methods its routes take. */
 export type ClientRouteMatch =
+	| { kind: "application_token" }
 	| { kind: "route"; matchedRoute: MatchedRoute }
 	| { kind: "method_not_allowed"; allowedMethods: ReadonlyArray<ClientMethod> }
 
 export function matchClientRoute(method: string, pathname: string): ClientRouteMatch | undefined {
+	if (pathname === APPLICATION_TOKEN_PATH) {
+		return method === "POST" ? { kind: "application_token" } : { kind: "method_not_allowed", allowedMethods: ["POST"] }
+	}
 	const allowedMethods: Array<ClientMethod> = []
 	for (const { pattern, route, ...requirements } of clientRouteDefinitions) {
 		const match = pattern.exec(pathname)

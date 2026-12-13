@@ -7,6 +7,7 @@ public enum InterfaceIdentifier {
 	public static let mainWindow = NSUserInterfaceItemIdentifier("schublade.mainWindow")
 	public static let connectionAddressField = "schublade.connection.addressField"
 	public static let connectionTokenField = "schublade.connection.tokenField"
+	public static let connectionChangeMethod = "schublade.connection.changeMethod"
 	public static let connectionSubmitButton = "schublade.connection.submitButton"
 	public static let connectionCancelButton = "schublade.connection.cancelButton"
 	public static let connectionRefusalLabel = "schublade.connection.refusalLabel"

@@ -75,6 +75,7 @@ test("the migrations turn an archive written under the first schema into the cur
 			"0009_journal_record_changes.sql",
 			"0010_record_release_monitoring.sql",
 			"0011_security_hardening_tables.sql",
+			"0012_record_application_authorization_codes.sql",
 		],
 		categories: [
 			{

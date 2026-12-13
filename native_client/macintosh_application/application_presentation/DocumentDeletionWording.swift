@@ -44,7 +44,7 @@ public struct DocumentDeletionNotice: Equatable, Sendable {
 	public let message: String
 	public let information: String
 	public let offersTokenReplacement: Bool
-	public static let replaceTokenTitle = "Replace Token…"
+	public static let replaceTokenTitle = "Reconnect Archive…"
 }
 
 public enum DocumentDeletionWording {
@@ -72,9 +72,7 @@ public enum DocumentDeletionWording {
 
 	public static let tokenCannotDelete = DocumentDeletionNotice(
 		message: "This Token Cannot Delete Documents",
-		information: "Tokens issued before deletion read and add documents only. "
-			+ "In your archive's Settings in the browser, issue a token for the Schublade app, "
-			+ "then replace the token here.",
+		information: "Reconnect to your archive and allow this Mac to delete documents.",
 		offersTokenReplacement: true
 	)
 

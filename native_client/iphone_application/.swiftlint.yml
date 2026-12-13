@@ -3,6 +3,8 @@ included:
   - application
   - application_end_to_end_tests
   - application_interface
+  - ../application_authorization
+  - ../application_authorization_tests
   - control_extension
   - scan_document_intent
   - scan_request

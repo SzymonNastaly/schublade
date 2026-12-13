@@ -13,7 +13,7 @@ public enum ConnectionFormPurpose: Equatable, Sendable {
 	public var title: String {
 		switch self {
 		case .welcome: "Connect Your Archive"
-		case .replaceToken: "Replace Token"
+		case .replaceToken: "Reconnect Archive"
 		}
 	}
 

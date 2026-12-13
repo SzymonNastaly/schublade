@@ -41,6 +41,17 @@ final class ApplicationGateway: ApplicationCommands, LibraryQueries, CollectorCo
 		}
 	}
 
+	func authorizationOrigin(address: String) async throws(ConnectionRefusal) -> String {
+		guard let core else {
+			throw .Application(fault: .Stopped)
+		}
+		return try await narrowing {
+			try await core.authorizationOrigin(address: address)
+		} otherwise: { detail in
+			ConnectionRefusal.Application(fault: .Unexpected(detail: detail))
+		}
+	}
+
 	func connectArchive(address: String, token: String) async throws(ConnectionRefusal) -> ConnectionGrant {
 		guard let core else {
 			throw .Application(fault: .Stopped)

@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm"
 import { z } from "zod"
+import { auditActorFromCaller, recordAuditEvent } from "../archive/audit_events"
 import { apiTokens } from "../database/schema"
 import type { ArchiveDatabase } from "../database/client"
 import type { Caller, PermissionLevel } from "../authorization/caller_authorization"
@@ -45,7 +46,7 @@ function encodeBase64Url(bytes: Uint8Array): string {
 		.replace(/=+$/, "")
 }
 
-async function digestToken(token: string): Promise<string> {
+export async function credentialDigest(token: string): Promise<string> {
 	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))
 	return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
@@ -65,7 +66,7 @@ export async function issueApiToken(
 		.insert(apiTokens)
 		.values({
 			description: issuance.description,
-			tokenSha256: await digestToken(token),
+			tokenSha256: await credentialDigest(token),
 			authorizationScope: { level: issuance.level },
 			expiresAt,
 		})
@@ -82,6 +83,22 @@ export async function issueApiToken(
 			expiresAt: record.expiresAt,
 		},
 	}
+}
+
+/** Settings and the application sign-in record the same revocable credential and audit event. */
+export async function issueApplicationToken(
+	database: ArchiveDatabase,
+	caller: Caller,
+	issuance: z.infer<typeof apiTokenIssuanceSchema>,
+) {
+	const issued = await issueApiToken(database, { ...issuance, level: issuance.level ?? "administer" })
+	await recordAuditEvent(database, {
+		...auditActorFromCaller(caller),
+		action: "api_token_issued",
+		targetIdentifier: issued.listing.id,
+		detail: `${issued.listing.description} (${issued.listing.level})`,
+	})
+	return issued
 }
 
 export async function listApiTokens(database: ArchiveDatabase): Promise<Array<ApiTokenListing>> {
@@ -124,7 +141,7 @@ export async function authenticateApiToken(
 			expiresAt: apiTokens.expiresAt,
 		})
 		.from(apiTokens)
-		.where(eq(apiTokens.tokenSha256, await digestToken(token)))
+		.where(eq(apiTokens.tokenSha256, await credentialDigest(token)))
 	if (!record) return undefined
 	if (record.expiresAt !== null && record.expiresAt <= now) return undefined
 	if (

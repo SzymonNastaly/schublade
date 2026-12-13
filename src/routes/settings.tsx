@@ -196,7 +196,7 @@ function TokenTable({ tokens }: { tokens: Array<ApiTokenListing> }) {
 				<EmptyState
 					icon={<KeyIcon size={32} />}
 					title="No tokens"
-					description="Issue a token for the Schublade app on a Mac or an iPhone."
+					description="Select Connect in the Schublade app on your Mac or iPhone."
 				/>
 			</ListFrame>
 		)
@@ -571,9 +571,8 @@ function SettingsPage() {
 						<SectionHeading>API tokens</SectionHeading>
 					</div>
 					<p className="max-w-[760px] text-field-label">
-						The Schublade app on a Mac or an iPhone connects with a token of its own. Choose whether a device can only
-						read and add documents or also move documents to Trash, optionally set an expiration date, and revoke a
-						token when the device is gone.
+						To connect an iPhone or Mac, enter this archive’s address in Schublade and choose Connect. Each device gets
+						its own token. You can revoke access here or issue a token manually for an older app.
 					</p>
 					<TokenIssuance />
 					<TokenTable tokens={tokens} />

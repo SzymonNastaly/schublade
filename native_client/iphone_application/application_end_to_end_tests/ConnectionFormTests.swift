@@ -21,6 +21,9 @@ final class ConnectionFormTests: XCTestCase {
 		form.didMove(toParent: host)
 		window.layoutIfNeeded()
 
+		XCTAssertNil(form.dataSource?.indexPath(for: .token))
+		form.changeMethod()
+		window.layoutIfNeeded()
 		let list = form.collectionView
 		let path = try XCTUnwrap(form.dataSource?.indexPath(for: .token))
 		list.scrollToItem(at: path, at: .centeredVertically, animated: false)

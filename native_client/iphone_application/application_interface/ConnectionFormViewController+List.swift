@@ -11,7 +11,7 @@ extension ConnectionFormViewController {
 			collectionView: collectionView
 		) { collectionView, indexPath, row in
 			switch row {
-			case .address, .token, .connect:
+			case .address, .token, .connect, .changeMethod:
 				collectionView.dequeueConfiguredReusableCell(using: fieldRegistration, for: indexPath, item: row)
 			case .tokenQuestion, .tokenStep, .setupGuide:
 				collectionView.dequeueConfiguredReusableCell(using: guidanceRegistration, for: indexPath, item: row)
@@ -22,24 +22,59 @@ extension ConnectionFormViewController {
 		}
 		self.dataSource = dataSource
 
-		var sections: [FormSection] = [.fields, .connect, .tokenGuidance]
+		applyConnectionRows()
+	}
+
+	func applyConnectionRows() {
+		guard let dataSource else { return }
+		var sections: [FormSection] = [.fields, .connect]
+		if enteringToken {
+			sections.append(.tokenGuidance)
+		}
 		if purpose == .firstConnection {
 			sections.append(.setup)
 		}
 		var snapshot = NSDiffableDataSourceSnapshot<FormSection, FormRow>()
 		snapshot.appendSections(sections)
-		snapshot.appendItems([.address, .token], toSection: .fields)
-		snapshot.appendItems([.connect], toSection: .connect)
+		snapshot.appendItems(enteringToken ? [.address, .token] : [.address], toSection: .fields)
+		snapshot.appendItems([.connect, .changeMethod], toSection: .connect)
 		if purpose == .firstConnection {
 			snapshot.appendItems([.setupGuide], toSection: .setup)
 		}
 		dataSource.apply(snapshot, animatingDifferences: false)
 
+		guard enteringToken else { return }
 		// The steps hang under their question, folded until a person opens it.
 		var guidance = NSDiffableDataSourceSectionSnapshot<FormRow>()
 		guidance.append([.tokenQuestion])
 		guidance.append(ConnectionWording.guidance.tokenSteps.indices.map(FormRow.tokenStep), to: .tokenQuestion)
 		dataSource.apply(guidance, to: .tokenGuidance, animatingDifferences: false)
+	}
+
+	/// Where to issue a token, or why the archive refused the last one, in red.
+	var footerContent: UIListContentConfiguration {
+		var content = UIListContentConfiguration.footer()
+		if let refusal {
+			content.text = refusal
+			content.textProperties.color = .systemRed
+		} else if !enteringToken {
+			content.text = ConnectionGuidance.browserNote
+		} else if case .tokenReplacement = purpose {
+			content.text = ConnectionWording.replacementNote
+		} else {
+			content.text = ConnectionWording.firstConnectionNote
+		}
+		return content
+	}
+
+	func show(refusal: String?) {
+		self.refusal = refusal
+		let footer = collectionView.supplementaryView(
+			forElementKind: UICollectionView.elementKindSectionFooter,
+			at: IndexPath(item: 0, section: 0)
+		) as? UICollectionViewListCell
+		footer?.contentConfiguration = footerContent
+		collectionView.collectionViewLayout.invalidateLayout()
 	}
 
 	private func supplementaryView(
@@ -110,7 +145,7 @@ extension ConnectionFormViewController {
 			arrow.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .default)
 			cell.accessories = [.customView(configuration: .init(customView: arrow, placement: .trailing()))]
 			cell.accessibilityTraits = .link
-		case .address, .token, .connect:
+		case .address, .token, .connect, .changeMethod:
 			break
 		}
 		cell.contentConfiguration = content

@@ -132,7 +132,7 @@ extension SettingsRow {
 		case .replaceToken:
 			content = .cell()
 			content.image = UIImage(systemName: "key")
-			content.text = "Replace Token"
+			content.text = "Reconnect Archive"
 			accessories = [.disclosureIndicator()]
 		case let .keepOriginals(limit):
 			content = .valueCell()

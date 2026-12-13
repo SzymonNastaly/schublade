@@ -1,5 +1,6 @@
 import { ARCHIVE_CHANGES_PATH, connectToArchiveChanges } from "./archive/archive_changes"
 import { isAccessConfigured, requireAccess } from "./authentication/access_verification"
+import { APPLICATION_CONSENT_PATH, serveApplicationConsent } from "./authentication/application_authorization"
 import { crossSiteRequestRejection } from "./authentication/cross_site_requests"
 import { matchClientRoute } from "./client_protocol/client_paths"
 import { serveClientRequest } from "./client_protocol/client_requests"
@@ -84,6 +85,7 @@ export function createRequestDispatcher(serveApplication: ApplicationHandler, de
 		}
 		const serveMember: ApplicationHandler = (memberRequest, caller) => {
 			if (pathname === ARCHIVE_CHANGES_PATH) return connectToArchiveChanges(environment, memberRequest)
+			if (pathname === APPLICATION_CONSENT_PATH) return serveApplicationConsent(environment, memberRequest, caller)
 			if (pathname === CONSENT_PATH) return serveGrantConsent(environment, memberRequest, caller)
 			// Matched here so that the body reaches the reception as the stream workerd made.
 			const memberReception = MEMBER_RECEPTION_PATTERN.exec(pathname)

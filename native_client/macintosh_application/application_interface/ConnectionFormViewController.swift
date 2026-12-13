@@ -22,6 +22,9 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 	let addressField = NSTextField()
 	let tokenField = NSSecureTextField()
 	let submitButton = NSButton()
+	let changeMethodButton = NSButton()
+	var manualRows: [NSGridRow] = []
+	private var enteringToken = false
 	let cancelButton = NSButton()
 	let progressIndicator = NSProgressIndicator()
 	let noteLabel = NSTextField(wrappingLabelWithString: ConnectionFormPurpose.guidance.tokenNote)
@@ -78,12 +81,13 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 
 	override public func viewDidAppear() {
 		super.viewDidAppear()
-		view.window?.makeFirstResponder(purpose.address == nil ? addressField : tokenField)
+		view.window?.makeFirstResponder(addressField)
 	}
 
 	/// Shows a refusal without connecting, for the offscreen renderer.
 	public func exhibitRefusal(address: String, refusal: ConnectionRefusal) {
 		loadViewIfNeeded()
+		selectMethod(enteringToken: true)
 		addressField.stringValue = address
 		tokenField.stringValue = "exhibited-token"
 		showRefusal(ApplicationFailureWording.connectionRefusalSentence(refusal))
@@ -92,6 +96,7 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 	/// Unfolds the steps to a token, for the offscreen renderer.
 	public func exhibitTokenGuidance() {
 		loadViewIfNeeded()
+		selectMethod(enteringToken: true)
 		guidanceTriangle.state = .on
 		showGuidance(true)
 	}
@@ -177,7 +182,7 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 			showRefusal("Enter the address of your Schublade archive, such as \(ConnectionGuidance.addressExample).")
 			return
 		}
-		if token.isEmpty {
+		if enteringToken, token.isEmpty {
 			showRefusal("Paste a token from your archive's Settings.")
 			return
 		}
@@ -189,6 +194,24 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 		Task {
 			await performConnect(address: address, token: token)
 		}
+	}
+
+	@objc private func changeMethod() {
+		selectMethod(enteringToken: !enteringToken)
+		view.window?.makeFirstResponder(enteringToken && !addressField.stringValue.isEmpty ? tokenField : addressField)
+	}
+
+	func selectMethod(enteringToken: Bool) {
+		self.enteringToken = enteringToken
+		showRefusal(nil)
+		for row in manualRows {
+			row.isHidden = !enteringToken
+		}
+		guidanceTriangle.state = .off
+		showGuidance(false)
+		tokenField.stringValue = ""
+		noteLabel.stringValue = enteringToken ? Self.guidance.tokenNote : ConnectionGuidance.browserNote
+		changeMethodButton.title = enteringToken ? ConnectionGuidance.useBrowser : ConnectionGuidance.useToken
 	}
 
 	@objc private func toggleGuidance(_ sender: NSButton) {
@@ -205,16 +228,25 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 
 	private func performConnect(address: String, token: String) async {
 		do {
-			_ = try await commands.connectArchive(address: address, token: token)
+			if enteringToken {
+				_ = try await commands.connectArchive(address: address, token: token)
+			} else {
+				guard let window = view.window else { throw ApplicationAuthorizationFailure.unavailable }
+				let origin = try await commands.authorizationOrigin(address: address)
+				let credential = try await ApplicationAuthorization(anchor: window).token(for: origin)
+				_ = try await commands.connectArchive(address: origin, token: credential)
+			}
 			hasConnected = true
 			tokenField.stringValue = ""
-			isConnecting = false
-			updateControlsForConnectionState()
-			onConnected()
+		} catch let failure as ConnectionRefusal {
+			showRefusal(ApplicationFailureWording.connectionRefusalSentence(failure))
 		} catch {
-			isConnecting = false
-			updateControlsForConnectionState()
-			showRefusal(ApplicationFailureWording.connectionRefusalSentence(error))
+			showRefusal(ApplicationAuthorizationFailure.sentence(for: error))
+		}
+		isConnecting = false
+		updateControlsForConnectionState()
+		if hasConnected {
+			onConnected()
 		}
 	}
 
@@ -223,6 +255,7 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 		addressField.isEnabled = controlsEnabled
 		tokenField.isEnabled = controlsEnabled
 		submitButton.isEnabled = controlsEnabled
+		changeMethodButton.isEnabled = controlsEnabled
 		cancelButton.isEnabled = controlsEnabled
 		if isConnecting {
 			showRefusal(nil)
@@ -257,7 +290,7 @@ public final class ConnectionFormViewController: NSViewController, NSTextFieldDe
 
 private extension ConnectionFormViewController {
 	func configureControls() {
-		addressField.placeholderString = ConnectionGuidance.addressExample
+		addressField.placeholderString = ConnectionGuidance.domainExample
 		addressField.stringValue = purpose.address ?? ""
 		addressField.delegate = self
 		addressField.contentType = .URL
@@ -270,6 +303,13 @@ private extension ConnectionFormViewController {
 		tokenField.contentType = .oneTimeCode
 		tokenField.setAccessibilityIdentifier(InterfaceIdentifier.connectionTokenField)
 		tokenField.setAccessibilityHelp(Self.guidance.tokenNote)
+
+		changeMethodButton.bezelStyle = .inline
+		changeMethodButton.isBordered = false
+		changeMethodButton.contentTintColor = .linkColor
+		changeMethodButton.target = self
+		changeMethodButton.action = #selector(changeMethod)
+		changeMethodButton.setAccessibilityIdentifier(InterfaceIdentifier.connectionChangeMethod)
 
 		submitButton.title = "Connect"
 		submitButton.bezelStyle = .push

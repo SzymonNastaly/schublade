@@ -57,6 +57,14 @@ private extension ApplicationEndToEndTests {
 			identifier: InterfaceIdentifier.connectionAddressField,
 			as: NSTextField.self
 		)
+		let method = try await waitForView(
+			"the manual connection option",
+			in: window,
+			identifier: InterfaceIdentifier.connectionChangeMethod,
+			as: NSButton.self
+		)
+		XCTAssertEqual(method.title, "Use an App Token")
+		method.performClick(nil)
 		let tokenField = try await waitForView(
 			"the connection token field",
 			in: window,

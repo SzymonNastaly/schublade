@@ -2,7 +2,24 @@
 
 The routes under `/api/v1` that a native client reaches with a bearer token, agreed on 2026-11-22. `src/client_protocol/` serves them in the Worker, and `archive_access`, `archive_replica`, and `collection_core` in `native_client/` speak them. `notes/native_client_design.md` explains the design this protocol serves. Cloudflare Access bypasses the prefix `/api/v1` through the application "schublade &lt;worker&gt;: token ingestion", so no Access application changes.
 
-## Routes
+## Connecting an Apple application
+
+An iPhone or Mac can obtain its own token from the archive. The app first checks the address with `ApplicationCore::authorization_origin`, including the Mac collector's origin lock. It opens an `ASWebAuthenticationSession` at that HTTPS origin. A member can also issue a token in Settings and paste it into either app.
+
+The browser opens `GET /connect/application` behind Cloudflare Access. The request uses `response_type=code`, a fresh `state`, a fresh S256 PKCE challenge (`code_challenge` and `code_challenge_method=S256`), and exactly one of these pairs.
+
+| `client_id` | `redirect_uri` |
+| --- | --- |
+| `org.schublade.iphone` | `org.schublade.iphone:/authorization` |
+| `org.schublade.application` | `org.schublade.application:/authorization` |
+
+Both the state and the proof key are 32 independent random bytes each, encoded as unpadded base64url. The verifier stays in the app. A member approves or declines with a browser-bound POST. The default grants reading and adding documents until revoked. Category changes and deletion require explicit approval. The callback carries `state`, the archive origin as `iss`, and either `error=access_denied` or a code valid for 60 seconds.
+
+The app checks the callback, issuer and state, then sends `POST /api/v1/application_token` to the original archive without following redirects. This is the one exchange under the client prefix before the bearer token exists. The form body has `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. A conditional D1 update claims the code once for its origin, client and proof key. A malformed request returns 400 with `invalid_request`. A wrong, expired or spent grant returns 400 with `invalid_grant`.
+
+The uncached JSON response has `token_type=Bearer`, `access_token`, `scope` (`read` or `administer`) and, for expiring tokens, `expires_in` in seconds. The usual authorization check below runs before Keychain storage. Settings lists and revokes each token independently. The read-only MCP grants have separate consent cookies, callbacks and token handling.
+
+## Bearer token routes
 
 | Method | Path                                   | Level      | Success           | Other answers of the route  |
 | ------ | -------------------------------------- | ---------- | ----------------- | --------------------------- |
@@ -25,7 +42,7 @@ Every route also answers 401, 403 for a token below its level, 405, and 500, and
 
 `test_fixtures/client_protocol/authorization.json` and `changes_page.json` hold one answer of each route, the wire format for both implementations. `client_requests.workerd.test.ts` seeds an archive with their identifiers and times and compares the Worker's answers with them, the page's entries as a map keyed by record kind and identifier, because no order is promised. The native client parses the same files.
 
-## Rules every route shares
+## Rules every bearer token route shares
 
 ### Order of checks
 

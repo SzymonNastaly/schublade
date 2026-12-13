@@ -127,9 +127,9 @@ enum ConnectionAttention: Equatable {
 	var detail: String {
 		switch self {
 		case .tokenRefused:
-			"The archive no longer accepts this iPhone's token. Replace it to send and to read new documents."
+			"Reconnect this iPhone to send and read new documents."
 		case .tokenLacksPermission:
-			"This token can no longer read your archive. Replace it."
+			"Reconnect with permission to read your archive."
 		case .archiveOutdated:
 			"Update your archive, then open Schublade again."
 		}

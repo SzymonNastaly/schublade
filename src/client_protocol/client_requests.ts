@@ -1,3 +1,4 @@
+import { exchangeApplicationCode } from "../authentication/application_authorization"
 import { authenticateApiToken } from "../authentication/api_tokens"
 import { isRestrictedScope, permits } from "../authorization/caller_authorization"
 import { connectDatabase } from "../database/client"
@@ -44,8 +45,9 @@ async function answerClientRequest(
 		const { allowedMethods } = match
 		return problem(405, `Send this request with ${allowedMethods.join(" or ")}`, { Allow: allowedMethods.join(", ") })
 	}
-	const { level, restrictedScope, route } = match.matchedRoute
 	const database = connectDatabase(environment.DATABASE)
+	if (match.kind === "application_token") return exchangeApplicationCode(database, request)
+	const { level, restrictedScope, route } = match.matchedRoute
 	const caller = await authenticateApiToken(database, request.headers.get("Authorization"))
 	if (caller === undefined) {
 		return problem(401, "Send a valid API token in the Authorization header", { "WWW-Authenticate": "Bearer" })

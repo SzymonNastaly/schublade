@@ -187,6 +187,33 @@ export const apiTokens = sqliteTable(
 	(table) => [uniqueIndex("api_tokens_token_sha256_index").on(table.tokenSha256)],
 )
 
+const applicationPermissions = ["read", "administer"] as const
+
+/** A member's approval lasts one minute. Keep the consumed row beyond the browser consent's
+ * lifetime so that even concurrent approvals of the same form can issue only one credential. */
+export const applicationAuthorizationCodes = sqliteTable(
+	"application_authorization_codes",
+	{
+		id: identifier(),
+		consentSha256: text("consent_sha256").notNull(),
+		codeSha256: text("code_sha256").notNull(),
+		codeChallenge: text("code_challenge").notNull(),
+		archiveOrigin: text("archive_origin").notNull(),
+		clientId: text("client_id").notNull(),
+		description: text("description").notNull(),
+		level: text("level", { enum: applicationPermissions }).notNull(),
+		tokenLifetimeDays: integer("token_lifetime_days"),
+		memberEmail: text("member_email"),
+		createdAt: creationTime(),
+		expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+		redeemedAt: integer("redeemed_at", { mode: "timestamp" }),
+	},
+	(table) => [
+		uniqueIndex("application_authorization_codes_consent_sha256_index").on(table.consentSha256),
+		uniqueIndex("application_authorization_codes_code_sha256_index").on(table.codeSha256),
+	],
+)
+
 export const authorizationGrants = sqliteTable(
 	"authorization_grants",
 	{
@@ -327,6 +354,7 @@ export const journaledTables = {
 export const tablesNotReplicated = [
 	"contents",
 	"api_tokens",
+	"application_authorization_codes",
 	"authorization_grants",
 	"change_journal",
 	"change_journal_identity",
@@ -390,6 +418,14 @@ export const apiTokenInsertSchema = createInsertSchema(apiTokens, {
 	tokenSha256: (schema) => schema.regex(/^[0-9a-f]{64}$/),
 	authorizationScope: authorizationScopeSchema,
 }).omit({ ...managedColumns, lastUsedAt: true })
+
+export const applicationAuthorizationCodeInsertSchema = createInsertSchema(applicationAuthorizationCodes, {
+	description: (schema) => schema.trim().min(1).max(200),
+	codeSha256: (schema) => schema.regex(sha256Pattern),
+	consentSha256: (schema) => schema.regex(sha256Pattern),
+	codeChallenge: (schema) => schema.regex(/^[A-Za-z0-9_-]{43}$/),
+	tokenLifetimeDays: (schema) => schema.min(1).max(3650),
+}).omit({ ...managedColumns, redeemedAt: true })
 
 export const authorizationGrantInsertSchema = createInsertSchema(authorizationGrants, {
 	authorizationScope: authorizationScopeSchema,

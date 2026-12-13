@@ -250,6 +250,12 @@ pub struct ApplicationCore {
 
 #[uniffi::export]
 impl ApplicationCore {
+    /// The canonical origin a browser authorization may contact. Check it again when the
+    /// browser returns because the collector may have enrolled a folder in the meantime.
+    pub async fn authorization_origin(self: Arc<Self>, address: String) -> Result<String, ConnectionRefusal> {
+        blocking::unblock(move || self.checked_address(&address).map(|address| address.origin())).await
+    }
+
     /// The one connection flow for both parts. Checks an archive-origin lock before calling the
     /// network, reads `GET /api/v1/authorization` before storing anything, writes the token once,
     /// attaches the library when the token may read, and connects the collector when the token is
@@ -261,27 +267,8 @@ impl ApplicationCore {
     ) -> Result<ConnectionGrant, ConnectionRefusal> {
         blocking::unblock(move || {
             let _connect_guard = self.connect_lock.lock().unwrap_or_else(PoisonError::into_inner);
-            if self.library_announcements.is_ended() {
-                return Err(ApplicationFault::Stopped.into());
-            }
-            let address = ArchiveAddress::parse(&address).map_err(|_| ConnectionRefusal::AddressInvalid)?;
+            let address = self.checked_address(&address)?;
             let token = ArchiveToken::new(token);
-
-            // Check the collector's locked origin before hitting the network so an unreachable
-            // second archive still answers ArchiveDiffers rather than ArchiveUnreachable.
-            if self.collector.is_some() {
-                let locked_origin = with_collector_core(&self.collector_core, |core| {
-                    core.locked_archive_origin().map_err(application_fault)
-                })?;
-                if let Some(connected_origin) = locked_origin
-                    && connected_origin != address.origin()
-                {
-                    return Err(ConnectionRefusal::ArchiveDiffers {
-                        connected_host: origin_host(&connected_origin),
-                    });
-                }
-            }
-
             let authorization = (self.authorization_reader)(&address, &token)?;
             let reads = authorization.permission_level >= PermissionLevel::Read;
             let collects = self.collector.is_some() && !authorization.restricted;
@@ -392,6 +379,30 @@ impl ApplicationCore {
 }
 
 impl ApplicationCore {
+    fn checked_address(&self, address: &str) -> Result<ArchiveAddress, ConnectionRefusal> {
+        if self.library_announcements.is_ended() {
+            return Err(ApplicationFault::Stopped.into());
+        }
+        let address = ArchiveAddress::parse(address).map_err(|_| ConnectionRefusal::AddressInvalid)?;
+
+        // Check the collector's locked origin before hitting the network so an unreachable
+        // second archive still answers ArchiveDiffers rather than ArchiveUnreachable.
+        if self.collector.is_some() {
+            let locked_origin = with_collector_core(&self.collector_core, |core| {
+                core.locked_archive_origin().map_err(application_fault)
+            })?;
+            if let Some(connected_origin) = locked_origin
+                && connected_origin != address.origin()
+            {
+                return Err(ConnectionRefusal::ArchiveDiffers {
+                    connected_host: origin_host(&connected_origin),
+                });
+            }
+        }
+
+        Ok(address)
+    }
+
     fn assemble(
         started_collector: Option<(collection_core::Collector, Receiver<CollectorEvent>)>,
         started_replica: (Replica, Receiver<ReplicaEvent>),
@@ -968,6 +979,12 @@ mod tests {
         // Even when the archive fails its next request, switching to another archive is refused
         // before the network because the collector holds an enrolled folder.
         fixture.archive.fail_next(ArchiveCondition::ConnectionFailed);
+        assert_eq!(
+            pollster::block_on(Arc::clone(&fixture.core).authorization_origin("https://other.example.org".to_owned())),
+            Err(ConnectionRefusal::ArchiveDiffers {
+                connected_host: "archive.example.org".to_owned(),
+            })
+        );
         assert_eq!(
             pollster::block_on(
                 Arc::clone(&fixture.core).connect_archive("https://other.example.org".to_owned(), TOKEN.to_owned())

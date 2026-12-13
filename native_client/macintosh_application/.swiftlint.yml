@@ -3,6 +3,8 @@ included:
   - application
   - application_end_to_end_tests
   - application_interface
+  - ../application_authorization
+  - ../application_authorization_tests
   - application_presentation
   - application_presentation_tests
   - interface_renderer

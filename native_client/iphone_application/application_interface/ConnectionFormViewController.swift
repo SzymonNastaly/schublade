@@ -1,11 +1,10 @@
+import ApplicationBindings
 import LibraryPresentation
 import UIKit
 import UniformTypeIdentifiers
 
-/// The first screen a person sees: the icon, what Schublade does, the archive's address and a
-/// token, as the website's Settings issues one, the steps to that token behind a question, and the
-/// setup guide for a person without an archive. Pushed from Settings with the connected archive's
-/// address filled in, the same form replaces the token.
+/// Connect with the archive in the system browser, or enter a token from an older archive.
+/// The same form in Settings starts with the connected archive's address.
 final class ConnectionFormViewController: UIViewController, UICollectionViewDelegate {
 	enum Purpose: Equatable {
 		/// No archive is connected yet. Once one is, the root screen shows the library.
@@ -27,6 +26,7 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 		case address
 		case token
 		case connect
+		case changeMethod
 		case tokenQuestion
 		case tokenStep(Int)
 		case setupGuide
@@ -45,9 +45,11 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 		return UIPasteControl(configuration: configuration)
 	}()
 
+	private let changeMethodButton = UIButton(configuration: .plain())
+	private(set) var enteringToken = false
 	private let connectButton = UIButton(configuration: .filled())
 	/// The sentence of the last refusal, which replaces the form's footer until the next attempt.
-	private var refusal: String?
+	var refusal: String?
 	private var connecting = false
 	var dataSource: UICollectionViewDiffableDataSource<FormSection, FormRow>?
 	/// The material under the status bar once the first screen scrolls, which has no navigation bar
@@ -114,7 +116,7 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 	override func viewDidLoad() {
 		super.viewDidLoad()
 		if case .tokenReplacement = purpose {
-			title = "Replace Token"
+			title = "Reconnect Archive"
 			navigationItem.largeTitleDisplayMode = .never
 		}
 		view.backgroundColor = .systemGroupedBackground
@@ -123,6 +125,11 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 		for name in [UIApplication.didBecomeActiveNotification, UIPasteboard.changedNotification] {
 			NotificationCenter.default.addObserver(self, selector: #selector(showPasteControl), name: name, object: nil)
 		}
+		changeMethodButton.configuration?.title = ConnectionGuidance.useToken
+		changeMethodButton.configuration?.buttonSize = .large
+		changeMethodButton.configuration?.contentInsets = .init(top: 14, leading: 8, bottom: 10, trailing: 8)
+		changeMethodButton.accessibilityIdentifier = "welcome.changeMethod"
+		changeMethodButton.addAction(UIAction { [weak self] _ in self?.changeMethod() }, for: .primaryActionTriggered)
 		connectButton.configuration?.title = "Connect"
 		connectButton.configuration?.cornerStyle = .large
 		connectButton.configuration?.buttonSize = .large
@@ -229,14 +236,25 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 		}
 	}
 
-	override func viewDidAppear(_ animated: Bool) {
-		super.viewDidAppear(animated)
-		if case .tokenReplacement = purpose, tokenField.text?.isEmpty ?? true {
-			tokenField.becomeFirstResponder()
+	func changeMethod() {
+		guard !connecting else {
+			return
 		}
+		view.endEditing(true)
+		enteringToken.toggle()
+		if !enteringToken {
+			tokenField.text = nil
+		}
+		changeMethodButton.configuration?.title = enteringToken ? ConnectionGuidance.useBrowser : ConnectionGuidance
+			.useToken
+		addressField.returnKeyType = enteringToken ? .next : .go
+		applyConnectionRows()
+		show(refusal: nil)
 	}
+}
 
-	private func configureFields() {
+private extension ConnectionFormViewController {
+	func configureFields() {
 		for field in [addressField, tokenField] as [UITextField] {
 			field.autocapitalizationType = .none
 			field.autocorrectionType = .no
@@ -246,10 +264,10 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 			field.clearButtonMode = .whileEditing
 			field.delegate = self
 		}
-		addressField.placeholder = ConnectionGuidance.addressExample
+		addressField.placeholder = ConnectionGuidance.domainExample
 		addressField.keyboardType = .URL
 		addressField.textContentType = .URL
-		addressField.returnKeyType = .next
+		addressField.returnKeyType = .go
 		addressField.accessibilityLabel = "Address"
 		addressField.accessibilityIdentifier = "welcome.address"
 		if case let .tokenReplacement(origin) = purpose {
@@ -267,22 +285,9 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 		pasteControl.accessibilityIdentifier = "welcome.paste"
 	}
 
-	/// Where to issue a token, or why the archive refused the last one, in red.
-	var footerContent: UIListContentConfiguration {
-		var content = UIListContentConfiguration.footer()
-		if let refusal {
-			content.text = refusal
-			content.textProperties.color = .systemRed
-		} else if case .tokenReplacement = purpose {
-			content.text = ConnectionWording.replacementNote
-		} else {
-			content.text = ConnectionWording.firstConnectionNote
-		}
-		return content
-	}
-
-	private func configure(_ cell: UICollectionViewListCell, row: FormRow) {
-		cell.backgroundConfiguration = row == .connect ? .clear() : cell.defaultBackgroundConfiguration()
+	func configure(_ cell: UICollectionViewListCell, row: FormRow) {
+		cell.backgroundConfiguration = (row == .connect || row == .changeMethod) ? .clear() : cell
+			.defaultBackgroundConfiguration()
 		switch row {
 		case .address:
 			cell.host(FormFieldView(label: "Address", field: addressField, accessory: nil))
@@ -290,6 +295,8 @@ final class ConnectionFormViewController: UIViewController, UICollectionViewDele
 			cell.host(FormFieldView(label: "Token", field: tokenField, accessory: pasteControl))
 		case .connect:
 			cell.host(connectButton, fillingCell: true)
+		case .changeMethod:
+			cell.host(changeMethodButton, fillingCell: true)
 		case .tokenQuestion, .tokenStep, .setupGuide:
 			break
 		}
@@ -304,7 +311,7 @@ private extension ConnectionFormViewController {
 		}
 		let address = ConnectionGuidance.archiveAddress(entered: addressField.text ?? "")
 		let token = (tokenField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-		guard !address.isEmpty, !token.isEmpty else {
+		guard !address.isEmpty, !enteringToken || !token.isEmpty else {
 			refuse(address.isEmpty ? "Enter your archive's address." : "Enter the token.")
 			return
 		}
@@ -313,8 +320,28 @@ private extension ConnectionFormViewController {
 		show(refusal: nil)
 		setConnecting(true)
 		Task {
-			let refusal = await controller.connect(address: address, token: token)
-			setConnecting(false)
+			defer { setConnecting(false) }
+			let origin: String
+			let credential: String
+			if enteringToken {
+				origin = address
+				credential = token
+			} else {
+				guard let window = view.window else { return }
+				do {
+					origin = try await controller.gateway.authorizationOrigin(address: address)
+					credential = try await ApplicationAuthorization(anchor: window).token(for: origin)
+				} catch let failure as ConnectionRefusal {
+					refuse(ConnectionWording.refusalSentence(failure))
+					return
+				} catch {
+					if let sentence = ApplicationAuthorizationFailure.sentence(for: error) {
+						refuse(sentence)
+					}
+					return
+				}
+			}
+			let refusal = await controller.connect(address: origin, token: credential)
 			if let refusal {
 				refuse(refusal)
 			} else {
@@ -333,25 +360,13 @@ private extension ConnectionFormViewController {
 		addressField.isEnabled = !connecting
 		tokenField.isEnabled = !connecting
 		pasteControl.isEnabled = !connecting
+		changeMethodButton.isEnabled = !connecting
 	}
 
 	func refuse(_ sentence: String) {
 		show(refusal: sentence)
 		Haptics.connectionRefused()
 		UIAccessibility.post(notification: .announcement, argument: sentence)
-	}
-
-	func show(refusal: String?) {
-		guard refusal != self.refusal else {
-			return
-		}
-		self.refusal = refusal
-		let footer = collectionView.supplementaryView(
-			forElementKind: UICollectionView.elementKindSectionFooter,
-			at: IndexPath(item: 0, section: 0)
-		) as? UICollectionViewListCell
-		footer?.contentConfiguration = footerContent
-		collectionView.collectionViewLayout.invalidateLayout()
 	}
 }
 
@@ -372,7 +387,7 @@ extension ConnectionFormViewController: UITextFieldDelegate {
 	}
 
 	func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-		if textField === addressField {
+		if textField === addressField, enteringToken {
 			tokenField.becomeFirstResponder()
 		} else {
 			connect()

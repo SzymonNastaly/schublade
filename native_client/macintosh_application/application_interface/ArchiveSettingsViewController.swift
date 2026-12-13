@@ -13,7 +13,7 @@ public final class ArchiveSettingsViewController: NSViewController {
 	private let statusLabel = NSTextField(labelWithString: "")
 	private lazy var statusRow = NSStackView(views: [statusSymbol, statusLabel])
 	private let permissionLabel = NSTextField(wrappingLabelWithString: "")
-	private let replaceToken = NSButton(title: "Replace Token…", target: nil, action: nil)
+	private let replaceToken = NSButton(title: "Reconnect Archive…", target: nil, action: nil)
 	private let openInBrowser = NSButton(title: "Open Archive in Browser", target: nil, action: nil)
 	private var origin: URL?
 

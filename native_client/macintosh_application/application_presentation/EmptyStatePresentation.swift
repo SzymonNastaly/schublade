@@ -32,7 +32,7 @@ public enum EmptyStateAction: Equatable, Sendable {
 		case .showUploads: "Show Uploads"
 		case .resumeUploads: "Resume Uploads"
 		case .searchAllDocuments: "Search All Documents"
-		case .replaceToken: "Replace Token…"
+		case .replaceToken: "Reconnect Archive…"
 		case .tryAgain: "Try Again"
 		}
 	}

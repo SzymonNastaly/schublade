@@ -97,7 +97,7 @@ targets:
   ApplicationInterface:
     type: library.static
     platform: macOS
-    sources: [application_interface]
+    sources: [application_interface, ../application_authorization]
     dependencies:
       - target: DocumentReading
       - target: ApplicationPresentation
@@ -182,7 +182,7 @@ targets:
   ApplicationEndToEndTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [application_end_to_end_tests]
+    sources: [application_end_to_end_tests, ../application_authorization_tests]
     dependencies:
       - target: Schublade
     settings:

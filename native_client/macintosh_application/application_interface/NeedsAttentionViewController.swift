@@ -122,7 +122,7 @@ final class NeedsAttentionViewController: NSViewController {
 	private static func title(of action: AttentionAction) -> String {
 		switch action {
 		case .replaceToken:
-			"Replace Token…"
+			"Reconnect Archive…"
 		case .decideBacklog:
 			"Review…"
 		case .openFolder:

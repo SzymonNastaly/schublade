@@ -49,7 +49,7 @@ struct FirstRunPresentationTests {
 			cancellable: true
 		)
 		#expect(replacing.welcome == nil)
-		#expect(replacing.title == "Replace Token")
+		#expect(replacing.title == "Reconnect Archive")
 	}
 
 	@Test func aStartFailureSaysWhatHappenedAndWhatToDo() {

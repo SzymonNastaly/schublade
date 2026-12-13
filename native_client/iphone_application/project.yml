@@ -113,7 +113,7 @@ targets:
   ApplicationInterface:
     type: library.static
     platform: iOS
-    sources: [application_interface]
+    sources: [application_interface, ../application_authorization]
     dependencies:
       - target: SubmissionQueue
       - target: DocumentReading
@@ -262,7 +262,7 @@ targets:
   ApplicationEndToEndTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [application_end_to_end_tests, ../library_presentation_tests, ../document_reading_tests]
+    sources: [application_end_to_end_tests, ../application_authorization_tests, ../library_presentation_tests, ../document_reading_tests]
     dependencies:
       - target: Schublade
     settings:

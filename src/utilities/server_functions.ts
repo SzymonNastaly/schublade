@@ -20,7 +20,12 @@ import {
 	taxonomyRecordSchema,
 	taxonomyRenameSchema,
 } from "../archive/taxonomy_maintenance"
-import { apiTokenIssuanceSchema, issueApiToken, listApiTokens, revokeApiToken } from "../authentication/api_tokens"
+import {
+	apiTokenIssuanceSchema,
+	issueApplicationToken,
+	listApiTokens,
+	revokeApiToken,
+} from "../authentication/api_tokens"
 import { authorizeOperation } from "../authorization/caller_authorization"
 import { database } from "../database/client"
 import { retryDocumentIngestion } from "../ingestion/document_ingestion"
@@ -70,14 +75,7 @@ export const issueApiTokenRecord = createServerFn({ method: "POST" })
 	.validator(apiTokenIssuanceSchema)
 	.handler(async ({ context, data }) => {
 		const caller = authorizeOperation(context, "administerApiTokens")
-		const issued = await issueApiToken(database, { ...data, level: data.level ?? "administer" })
-		await recordAuditEvent(database, {
-			...auditActorFromCaller(caller),
-			action: "api_token_issued",
-			targetIdentifier: issued.listing.id,
-			detail: `${issued.listing.description} (${issued.listing.level})`,
-		})
-		return issued
+		return issueApplicationToken(database, caller, data)
 	})
 
 export const revokeApiTokenRecord = createServerFn({ method: "POST" })

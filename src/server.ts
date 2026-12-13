@@ -1,6 +1,7 @@
 import handler from "@tanstack/react-start/server-entry"
 import { pruneExpiredAuditEvents } from "./archive/audit_events"
 import { purgeExpiredTrashedDocuments } from "./archive/document_revision"
+import { pruneApplicationAuthorizationCodes } from "./authentication/application_authorization"
 import { startWaitingMailRendering } from "./ingestion/document_ingestion"
 import { receiveInboundMail } from "./ingestion/inbound_mail"
 import { connectDatabase } from "./database/client"
@@ -40,6 +41,7 @@ export default {
 			["search indexing", indexMissingDocumentsOnSchedule(environment)],
 			["mail rendering", startWaitingMailRendering(environment)],
 			["trash purge", purgeExpiredTrashedDocuments({ database, storage: environment.DOCUMENT_STORAGE }, scheduledTime)],
+			["application authorization code pruning", pruneApplicationAuthorizationCodes(database, scheduledTime)],
 			["audit event pruning", pruneExpiredAuditEvents(database, scheduledTime)],
 			["release check", checkReleasesOnSchedule(database, scheduledTime)],
 		]

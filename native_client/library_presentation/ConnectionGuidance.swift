@@ -4,7 +4,11 @@ import Foundation
 /// iPhone and in the words of the archive's Settings: where the address and the token come from,
 /// and where a person without an archive begins.
 public struct ConnectionGuidance: Equatable, Sendable {
-	public static let addressExample = "https://archive.example.org"
+	public static let browserNote = "You’ll approve access in your browser."
+	public static let useToken = "Use an App Token"
+	public static let useBrowser = "Use Browser"
+	public static let domainExample = "archive.example.org"
+	public static let addressExample = "https://\(domainExample)"
 	/// The deployment guide, which the website's Support page links as well.
 	public static let setupGuideAddress = "https://github.com/SzymonNastaly/schublade#deploy"
 

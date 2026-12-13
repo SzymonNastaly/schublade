@@ -32,7 +32,7 @@ final class SidebarStatusBarView: NSView {
 		statusLabel.textColor = presentation.tone == .attention ? InterfacePalette.attention : .secondaryLabelColor
 		button.isEnabled = presentation.allowsSynchronize || presentation.allowsTokenReplacement
 		button.toolTip = if presentation.allowsTokenReplacement {
-			"Replace Token…"
+			"Reconnect Archive…"
 		} else if opensUploads {
 			"Show Uploads"
 		} else if presentation.allowsSynchronize {

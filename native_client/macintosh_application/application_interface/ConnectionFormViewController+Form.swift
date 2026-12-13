@@ -71,6 +71,11 @@ extension ConnectionFormViewController {
 			[NSGridCell.emptyContentView, guidanceSteps],
 			[NSGridCell.emptyContentView, buttonRow],
 		])
+		placeFields(in: grid, buttonRow: buttonRow, notes: notes, question: question)
+		return grid
+	}
+
+	private func placeFields(in grid: NSGridView, buttonRow: NSView, notes: NSView, question: NSView) {
 		grid.rowSpacing = 10
 		grid.columnSpacing = 8
 		grid.rowAlignment = .firstBaseline
@@ -84,18 +89,20 @@ extension ConnectionFormViewController {
 		grid.row(at: 4).topPadding = 4
 		grid.row(at: 5).topPadding = -2
 		grid.row(at: 6).topPadding = 10
-		grid.cell(for: buttonRow)?.xPlacement = .trailing
+		grid.cell(for: buttonRow)?.xPlacement = .fill
 		grid.cell(for: notes)?.rowAlignment = .none
 		grid.cell(for: question)?.xPlacement = .leading
 		grid.cell(for: guidanceSteps)?.rowAlignment = .none
 		guidanceRow = grid.row(at: 5)
-		showGuidance(guidanceTriangle.state == .on)
-		return grid
+		manualRows = [grid.row(at: 1), grid.row(at: 2), grid.row(at: 4)]
+		selectMethod(enteringToken: false)
 	}
 
 	/// Connect at the trailing edge, with Cancel before it on the replace form and the spinner first.
 	func makeButtonRow() -> NSStackView {
-		var buttons: [NSView] = [progressIndicator]
+		let space = NSView()
+		space.setContentHuggingPriority(.defaultLow, for: .horizontal)
+		var buttons: [NSView] = [changeMethodButton, space, progressIndicator]
 		if purpose.cancellable {
 			buttons.append(cancelButton)
 		}
