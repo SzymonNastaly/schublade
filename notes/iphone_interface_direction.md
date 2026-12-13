@@ -358,7 +358,7 @@ One content view, `DocumentRowContentView`, draws documents and arrivals from on
 - **The scope is a token.** While a scope other than All Documents is chosen and the search is active, `searchBar.searchTextField.tokens` holds one `UISearchToken` with the scope's symbol from `LibraryScopeMenu` and its name. Deleting the token chooses All Documents. This is the only place the scope shows while the stacked search bar of iOS 18 hides the title.
 - **Suggestions offer a scope.** While the typed text is a prefix of a category's, a tag's, or a person's name, ignoring case and diacritics, `searchController.searchSuggestions` holds up to three `UISearchSuggestionItem`s, each with the name, the kind as its description ("Category", "Tag", "Person"), and the symbol. Choosing one clears the text, chooses the scope, and inserts the token. The facets hold no senders, so a sender is never suggested.
 - **The excerpt marks what matched.** In a row under "Matches in Text", each occurrence of a search term in the excerpt is drawn in `label` at semibold weight. The comparison ignores case and diacritics. The rest stays `secondaryLabel`.
-- **A text match opens on the match.** A row under "Matches in Text" opens its document's text page with the find navigator showing the search text (section 5).
+- **A text match opens on the match.** Search results open the original with the details sheet closed. The reader opens the page that supplied the excerpt and marks the matching words if the PDF has a text layer. Without a known page it opens the document at the beginning.
 - The 250 ms pause, the "Search All Documents" button of the empty result, and the hidden arrivals stay as they are.
 - No scope bar. Its segments are fixed, and the scopes are a list the household makes.
 - No recent searches.
@@ -489,10 +489,9 @@ Rows:
 
 ### The text
 
-`DocumentTextViewController`, a `UITextView`, pushed onto the page's navigation stack with the title "Text". It is reached three ways, none of them on the page itself:
+`DocumentTextViewController`, a `UITextView`, pushed onto the page's navigation stack with the title "Text". It opens only on request through either of these controls.
 
 - an "Extracted Text" row (`text.page`, with a disclosure indicator) in the details sheet, in the section with "Open in Browser"; tapping it dismisses the sheet and pushes the text, and Back returns to the original with the sheet as the person left it;
-- a row under "Matches in Text", which opens the document page and the text page above it in one push, with the find navigator on the term;
 - for VoiceOver, an accessibility custom action "Show Text" on the original, because for a VoiceOver user a scan's text is the document.
 
 The page itself:
@@ -503,7 +502,7 @@ The page itself:
 - Inline Markdown is read with `AttributedString(markdown:options:)` and `.inlineOnlyPreservingWhitespace`, a line at a time.
 - A table row, a line that starts with "|", is drawn in the monospaced system font at the `footnote` size. A separator row of dashes is dropped. No table layout is built.
 - The system sans serif stays. Invoices are numbers in columns, and a serif face would serve the three paragraphs of a letter at the cost of the figures.
-- `isFindInteractionEnabled = true`. A page opened from a row under "Matches in Text" starts in the text, sets `findInteraction.searchText` to the search text, and calls `presentFindNavigator(showingReplace: false)`.
+- `isFindInteractionEnabled = true`. Opening Extracted Text manually from a search result sets `findInteraction.searchText` to the search text, and calls `presentFindNavigator(showingReplace: false)`.
 - The custom action's name is "Show Text", and the row's hint says "Shows the text the archive read from this document."
 
 ### Arriving, failed, absent
@@ -712,7 +711,7 @@ With Reduce Motion on: no bounce, no zoom, and the cross-dissolves stay.
 1. **A letter becomes its document in one row.** The picture at once, the ring, the stages, the real title. Loop steps 1 and 2.
 2. **The camera before the library** from the control, the Action button, and the quick action. Step 1.
 3. **Haptics at the two moments that matter**: the letter is safe on the phone, and the letter is filed.
-4. **A text match opens on the match**, with the words marked in the row and found in the text. Step 3.
+4. **A text match opens on the match**, with the words marked in the row and the original in view. Step 3.
 5. **Tap a fact to copy it**, with "Copied" in its place for a second. Step 3, when a bill is paid.
 6. **Type "rec" and get the Receipt scope** as a token. Step 3.
 7. **Touch and hold Scan** for Photos and Files.
@@ -794,7 +793,7 @@ Proof:
 
 ### Unit D3: the document page
 
-1. `application_interface/DocumentPageViewController.swift`: remove the segments, the full-bleed original, the pushed text page with its three ways in, the sheet's presentation and its remembered state.
+1. `application_interface/DocumentPageViewController.swift`: remove the segments, the full-bleed original, the optional text page, the sheet's presentation and its remembered state.
 2. `application_interface/DocumentDetailsViewController.swift`: the sheet's list, tap to copy, "Open in Browser" with its footer.
 3. `application_interface/DocumentPageToolbar.swift`: the three toolbar items, without Quick Look and the browser item.
 4. `application_interface/DocumentTextViewController.swift`: the typography, the page marks, the table rows, the find navigator.
@@ -809,7 +808,7 @@ Proof:
 - `d3_details_large.png`: the sheet at the large detent, down to "Open in Browser" and its footer.
 - `d3_copied.png`: the IBAN row reading "Copied".
 - `d3_text.png`: the text page of a two-page statement with a page mark, reached from the "Extracted Text" row.
-- `d3_text_found.png`: opened from "Matches in Text", the find navigator showing the term.
+- `d3_text_found.png`: a document opened from "Matches in Text" with the matching PDF page visible.
 - `d3_details_accessibility_size.png`.
 - A sentence in the commit that says whether the zoom stayed, with what the ten pulls showed.
 

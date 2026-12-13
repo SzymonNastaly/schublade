@@ -441,7 +441,7 @@ fn main() {
             let rows = listing.rows(0, listing.row_count());
             let excerpts = rows
                 .iter()
-                .filter(|row| matches!(row, ListingRow::Document(row) if matches!(row.passage, Some(RowPassage::Excerpt(_)))))
+                .filter(|row| matches!(row, ListingRow::Document(row) if matches!(row.passage, Some(RowPassage::Excerpt { .. }))))
                 .count();
             shown = (
                 listing.document_count(),

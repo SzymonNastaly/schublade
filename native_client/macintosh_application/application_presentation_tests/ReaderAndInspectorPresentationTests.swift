@@ -48,18 +48,15 @@ struct ReaderAndInspectorPresentationTests {
 		#expect(inspector.fileFacts.map(\.label) == ["Size", "Added"])
 	}
 
-	@Test func theTextShownForAMatchHoldsForItsDocumentDuringTheSearchAlone() {
+	@Test func openingAnotherSearchResultReturnsToTheOriginal() {
 		let scan = DocumentIdentifier(value: "scan")
 		var navigation = LibraryNavigationState(searchText: "Rechnung", selectedDocument: scan)
-		navigation.textShownForMatch = scan
-		#expect(navigation.shownReaderTab == .text)
-		#expect(navigation.readerTab == .original)
+		navigation.readerTab = .text
+		navigation.selectedDocument = scan
+		#expect(navigation.readerTab == .text)
 
 		navigation.selectedDocument = DocumentIdentifier(value: "letter")
-		#expect(navigation.shownReaderTab == .original)
-		navigation.selectedDocument = scan
-		navigation.search("")
-		#expect(navigation.shownReaderTab == .original)
+		#expect(navigation.readerTab == .original)
 	}
 
 	@Test func anOriginalOffTheMacOffersToTryAgainAndARefusedTokenToReplaceIt() {

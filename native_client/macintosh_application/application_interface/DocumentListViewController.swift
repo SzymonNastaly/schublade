@@ -23,6 +23,7 @@ final class DocumentListViewController: NSViewController {
 
 	let model = DocumentListModel()
 	private(set) var activeRequest: ListingRequest?
+	private(set) var displayedRequest: ListingRequest?
 	private var activeNavigation = LibraryNavigationState()
 	private var libraryStatus: LibraryStatus?
 	private var libraryFault: ApplicationFault?
@@ -276,6 +277,7 @@ private extension DocumentListViewController {
 			listingFaultText = nil
 			let selectedBefore = tableView.numberOfSelectedRows > 1
 				? selectedDocuments : activeNavigation.selectedDocument.map { [$0] } ?? []
+			displayedRequest = request
 			let update = model.adopt(reply, preceding: preceding)
 			apply(update, previousRowCount: previousRowCount, preservedSelection: selectedBefore)
 			updateEmptyAndFooterViews()

@@ -5,6 +5,8 @@
 //! find a term anywhere inside a word, by trigrams, and the text finds it at the beginning of a
 //! word. A term shorter than three characters has no trigram, so it is found in the text only.
 
+use crate::document_listing::RowPassage;
+
 /// More terms than a person types. A pasted paragraph is cut here.
 const MAXIMUM_TERMS: usize = 12;
 const SHORTEST_DETAIL_TERM_CHARACTERS: usize = 3;
@@ -73,7 +75,7 @@ impl SearchExpression {
     /// A search of the text reads every found document up to that word, so the walk looks only
     /// for the bytes that can open a term and then asks whether a word begins there. Deciding
     /// for every byte whether it belongs to a word took four times as long.
-    pub fn excerpt(&self, text: &str) -> Option<String> {
+    pub fn excerpt(&self, text: &str) -> Option<RowPassage> {
         // A term's first letter in both cases, and every byte that begins a character beyond
         // ASCII, because an umlaut folds to its letter.
         let mut may_open = [false; 256];
@@ -95,7 +97,10 @@ impl SearchExpression {
                 .next_back()
                 .is_none_or(|before| !is_word_character(before) && !is_combining_mark(before));
             if begins_word && self.terms.iter().any(|term| term.opens(&text[offset..])) {
-                return Some(passage_around(text, offset));
+                return Some(RowPassage::Excerpt {
+                    text: passage_around(text, offset),
+                    page_number: page_at(text, offset),
+                });
             }
             searched = offset + 1;
         }
@@ -260,6 +265,18 @@ pub(crate) fn folded(character: char) -> char {
         'ź'..='ž' => 'z',
         _ => lower,
     }
+}
+
+/// The client marks pages with two hashes and the archive conversion with three. Read back
+/// from the match to its heading, even when the page is a scan with no PDF text layer.
+fn page_at(text: &str, offset: usize) -> Option<u32> {
+    let before_line = text[..offset].rsplit_once('\n')?.0;
+    before_line.lines().rev().find_map(|line| {
+        let number = line
+            .strip_prefix("## Page ")
+            .or_else(|| line.strip_prefix("### Page "))?;
+        number.trim_end().parse::<u32>().ok().filter(|page| *page > 0)
+    })
 }
 
 /// The text around the word at `found`: from the beginning of its sentence when that lies

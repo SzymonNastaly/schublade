@@ -30,7 +30,7 @@ public struct DocumentRowPresentation: Equatable, Sendable {
 
 	public static func from(_ row: DocumentRow, context: WordingContext) -> DocumentRowPresentation {
 		let passage: String? = switch row.passage {
-		case let .summary(text), let .excerpt(text): text
+		case let .summary(text), let .excerpt(text, _): text
 		case nil: nil
 		}
 		let (thirdLineText, thirdLineTone) = thirdLine(row.condition, passage: passage)

@@ -10,8 +10,8 @@ nonisolated enum DocumentOpening: Equatable {
 	case listed
 	/// From an arrival the archive named, which the copy may not have read yet.
 	case arrival
-	/// From a row under Matches in Text: the text opens above the page, finding the search's words.
-	case textMatch(searchText: String)
+	/// A result opens the original with its matching page in view.
+	case search(DocumentSearchMatch)
 }
 
 /// The original under both bars, with the details as a sheet over it and the text one page further.
@@ -29,7 +29,7 @@ final class DocumentPageViewController: UIViewController {
 	}
 
 	let document: DocumentIdentifier
-	private let opening: DocumentOpening
+	private let searchMatch: DocumentSearchMatch?
 	private let controller: ApplicationController
 	private let showScope: (NamedScope) -> Void
 	/// When the page began awaiting a document the copy has not read, nil once the copy held it or
@@ -75,7 +75,11 @@ final class DocumentPageViewController: UIViewController {
 	) {
 		self.controller = controller
 		self.document = document
-		self.opening = opening
+		searchMatch = if case let .search(match) = opening {
+			match
+		} else {
+			nil
+		}
 		self.showScope = showScope
 		awaitingSince = opening == .arrival ? Date() : nil
 		super.init(nibName: nil, bundle: nil)
@@ -112,40 +116,26 @@ final class DocumentPageViewController: UIViewController {
 		detailsSheet.dismiss(animated: animated)
 	}
 
-	/// Pushes the page, with the text above it when a search matched the text.
-	func push(onto navigationController: UINavigationController?) {
-		guard let navigationController else {
-			return
-		}
-		guard case let .textMatch(searchText) = opening else {
-			navigationController.pushViewController(self, animated: true)
-			return
-		}
-		let stack = navigationController.viewControllers + [self, makeTextPage(searchText: searchText)]
-		navigationController.setViewControllers(stack, animated: true)
-	}
-
-	/// The text page of this document, for the navigation stack. `searchText` opens it with the
-	/// find navigator on those words.
-	func makeTextPage(searchText: String?) -> DocumentTextViewController {
-		let page = DocumentTextViewController(gateway: controller.gateway, document: document, searchText: searchText)
-		text = page
-		return page
-	}
-
 	/// Pushes the text, after the sheet has gone, which comes back as it was when the person returns.
 	func showText() {
 		let push = { [weak self] in
 			guard let self else {
 				return
 			}
-			navigationController?.pushViewController(makeTextPage(searchText: nil), animated: true)
+			let page = DocumentTextViewController(
+				gateway: controller.gateway,
+				document: document,
+				searchText: searchMatch?.searchText
+			)
+			text = page
+			navigationController?.pushViewController(page, animated: true)
 		}
 		detailsSheet.dismiss(animated: true, completion: push)
 	}
 
 	private func presentRememberedDetails(animated: Bool) {
-		guard detailsSheet.remembered, case .loaded = detailState, view.window != nil,
+		// Keep a search result unobstructed without changing the preference for ordinary browsing.
+		guard searchMatch == nil, detailsSheet.remembered, case .loaded = detailState, view.window != nil,
 		      navigationController?.topViewController === self
 		else {
 			return
@@ -240,7 +230,8 @@ final class DocumentPageViewController: UIViewController {
 		let shown = DocumentOriginalViewController(
 			gateway: controller.gateway,
 			document: document,
-			kind: detail.originalKind
+			kind: detail.originalKind,
+			searchMatch: searchMatch
 		)
 		shown.show(kind: detail.originalKind, failedDocumentPage: failedDocumentPage)
 		addChild(shown)

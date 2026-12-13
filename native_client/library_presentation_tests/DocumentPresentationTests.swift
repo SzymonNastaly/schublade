@@ -26,7 +26,7 @@ struct DocumentPresentationTests {
 			documentDate: CalendarDate(year: 2026, month: 9, day: 22),
 			arrivedAt: Date(timeIntervalSince1970: 1_790_000_000),
 			amount: Amount(decimalText: "1234.5", currency: "EUR"),
-			passage: .excerpt(text: "Haftpflichtversicherung Rechnung"),
+			passage: .excerpt(text: "Haftpflichtversicherung Rechnung", pageNumber: nil),
 			contentKnown: true,
 			suggestedFileName: "document.pdf"
 		)

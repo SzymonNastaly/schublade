@@ -157,7 +157,7 @@ final class WorkspaceToolbarController: NSObject {
 		}
 		shareItem.isEnabled = hasSelectedDocument
 		readerTabGroup.isEnabled = workspace.offersReaderTabs(for: navigation)
-		readerTabGroup.selectedIndex = Self.readerTabs.firstIndex(of: navigation.shownReaderTab) ?? 0
+		readerTabGroup.selectedIndex = Self.readerTabs.firstIndex(of: navigation.readerTab) ?? 0
 	}
 
 	private func applyFilter(_ presentation: ListingFilterPresentation?) {

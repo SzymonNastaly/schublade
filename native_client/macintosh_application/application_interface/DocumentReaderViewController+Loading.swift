@@ -52,7 +52,6 @@ extension DocumentReaderViewController {
 			originalRefusal = error
 		}
 		updateDisplayedContent()
-		showTextForMatchIfNeeded()
 	}
 
 	func loadText(for document: DocumentIdentifier) {
@@ -80,6 +79,5 @@ extension DocumentReaderViewController {
 		}
 		loadedTextDocument = document
 		updateDisplayedContent()
-		showTextForMatchIfNeeded()
 	}
 }

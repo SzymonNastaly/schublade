@@ -22,7 +22,6 @@ final class DocumentReaderViewController: NSViewController {
 
 	let queries: any LibraryQueries
 	private let renderMode: InterfaceRenderMode
-	private let onShowTextForMatch: (DocumentIdentifier) -> Void
 	let onOpenOriginal: () -> Void
 	private let onReplaceToken: () -> Void
 	var onDeleteSelection: (() -> Void)?
@@ -46,7 +45,7 @@ final class DocumentReaderViewController: NSViewController {
 	private var activeTab: ReaderTab = .original
 	var activeDocument: DocumentIdentifier?
 	private var activeDetail: DocumentDetailPresentation?
-	private var activeSearchTerms: [String] = []
+	private var searchPlacement: ReaderSearchMarks.Placement?
 	var requestedOriginalKind: OriginalKind?
 	var loadedOriginal: (document: DocumentIdentifier, file: URL)?
 	var loadedPortableDocument: PDFDocument?
@@ -63,9 +62,6 @@ final class DocumentReaderViewController: NSViewController {
 	private var loadingNoticeTimer: Task<Void, Never>?
 
 	private lazy var marks = ReaderSearchMarks(pdfView: pdfView, textView: textView)
-	/// The document and search for which the reader already chose the tab that shows the matches.
-	private var tabChosenForMatches: ReaderSearchMarks.Placement?
-
 	/// The views that take the keyboard in the order Tab reaches them; only the shown one can.
 	var keyViews: [NSView] {
 		[pdfView, textView, placeholderView.actionControl]
@@ -74,13 +70,11 @@ final class DocumentReaderViewController: NSViewController {
 	init(
 		queries: any LibraryQueries,
 		renderMode: InterfaceRenderMode = .interactive,
-		onShowTextForMatch: @escaping (DocumentIdentifier) -> Void,
 		onOpenOriginal: @escaping () -> Void,
 		onReplaceToken: @escaping () -> Void
 	) {
 		self.queries = queries
 		self.renderMode = renderMode
-		self.onShowTextForMatch = onShowTextForMatch
 		self.onOpenOriginal = onOpenOriginal
 		self.onReplaceToken = onReplaceToken
 		super.init(nibName: nil, bundle: nil)
@@ -103,12 +97,12 @@ final class DocumentReaderViewController: NSViewController {
 	}
 
 	func render(
-		document: DocumentIdentifier?,
+		placement: ReaderSearchMarks.Placement?,
 		selectionCount: Int,
 		detail: DocumentDetailPresentation?,
-		tab: ReaderTab,
-		searchTerms: [String]
+		tab: ReaderTab
 	) {
+		let document = placement?.document
 		let documentChanged = document != activeDocument
 		let tabChanged = tab != activeTab
 
@@ -116,7 +110,7 @@ final class DocumentReaderViewController: NSViewController {
 		self.selectionCount = selectionCount
 		activeDetail = detail
 		activeTab = tab
-		activeSearchTerms = searchTerms
+		searchPlacement = placement
 
 		if documentChanged {
 			resetLoadedMedia()
@@ -142,7 +136,6 @@ final class DocumentReaderViewController: NSViewController {
 			view.layer?.add(dissolve, forKey: "tabDissolve")
 		}
 		updateDisplayedContent()
-		showTextForMatchIfNeeded()
 	}
 
 	/// Asks again for what the copy may now hold: an original or a text that was refused before.
@@ -188,10 +181,6 @@ final class DocumentReaderViewController: NSViewController {
 	/// Shows the next match, or the previous one for a negative step.
 	func showMatch(advancingBy step: Int) {
 		markedSurface.map { marks.step(by: step, on: $0) }
-	}
-
-	private var searchPlacement: ReaderSearchMarks.Placement? {
-		activeDocument.map { ReaderSearchMarks.Placement(document: $0, terms: activeSearchTerms) }
 	}
 
 	private func resetLoadedMedia() {
@@ -286,38 +275,6 @@ final class DocumentReaderViewController: NSViewController {
 }
 
 extension DocumentReaderViewController {
-	/// Opens a search's match in the Text tab when the original shows nothing to mark, as a scan or
-	/// a picture, and the text holds the words. It decides once per document and search, and only
-	/// while the original shows, so a person who turns back to the original stays there. The turn is
-	/// reported after the render that found it, which it changes.
-	func showTextForMatchIfNeeded() {
-		guard let placement = searchPlacement, !placement.terms.isEmpty, activeTab == .original,
-		      tabChosenForMatches != placement
-		else {
-			return
-		}
-		let document = placement.document
-		if let portableDocument = loadedPortableDocument {
-			if marks.pageHoldsMatches(of: placement, in: portableDocument) {
-				tabChosenForMatches = placement
-				return
-			}
-		} else if loadedImage == nil, originalRefusal == nil, !originalUnreadable {
-			return
-		}
-		guard loadedTextDocument == document else {
-			if requestedTextDocument != document {
-				loadText(for: document)
-			}
-			return
-		}
-		tabChosenForMatches = placement
-		if let text = loadedText, !SearchWordHighlighting.ranges(in: text, terms: activeSearchTerms).isEmpty {
-			let reportTurn = onShowTextForMatch
-			Task { reportTurn(document) }
-		}
-	}
-
 	/// Says that the document loads once it took longer than the delay, and until then keeps the
 	/// previous document's page or text, or shows nothing in place of a notice about it.
 	private func showLoadingNotice(_ presentation: EmptyStatePresentation) {

@@ -227,7 +227,7 @@ extension LibraryViewController {
 			self?.navigationController?.popToRootViewController(animated: true)
 			self?.choose(scope)
 		}
-		page.push(onto: navigationController)
+		navigationController?.pushViewController(page, animated: true)
 	}
 
 	/// A scope the search offered: the text goes, and the scope becomes the search field's token.

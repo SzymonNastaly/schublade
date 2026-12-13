@@ -11,7 +11,7 @@ import XCTest
 final class ApplicationEndToEndTests: XCTestCase {
 	/// `check_application.sh` starts `scripted-archive-server` with this token and five documents and
 	/// passes its address through `TEST_RUNNER_SCHUBLADE_SCRIPTED_ARCHIVE`.
-	private static let token = "scripted-end-to-end-token"
+	static let token = "scripted-end-to-end-token"
 	private static let seededDocuments: UInt64 = 5
 
 	@MainActor
@@ -246,7 +246,7 @@ final class ApplicationEndToEndTests: XCTestCase {
 }
 
 /// What the tests do as a person or as the archive's owner would, and what they wait for.
-private extension ApplicationEndToEndTests {
+extension ApplicationEndToEndTests {
 	/// Taps the row as a person does and waits until the page has read the document's detail.
 	@MainActor
 	static func tap(
@@ -360,23 +360,6 @@ private extension ApplicationEndToEndTests {
 		let status = try XCTUnwrap(response as? HTTPURLResponse).statusCode
 		guard status == 204 else {
 			throw ConditionNotReached(expectation: "POST /scripted/token answers 204", detail: "status \(status)")
-		}
-	}
-
-	/// Adds one archived document to the scripted archive.
-	static func addDocument() async throws {
-		let address = try XCTUnwrap(URL(string: archiveAddress()))
-		var request = URLRequest(url: address.appending(path: "scripted/documents"))
-		request.httpMethod = "POST"
-		request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-		request.httpBody = Data("""
-		{"identifier": "\(UUID().uuidString.lowercased())", "title": "Water bill", "document_date": "2026-11-01",
-		 "sender_name": "Stadtwerke", "category_name": "Invoice", "summary": "The water bill for October."}
-		""".utf8)
-		let (_, response) = try await URLSession.shared.data(for: request)
-		let status = try XCTUnwrap(response as? HTTPURLResponse).statusCode
-		guard status == 200 else {
-			throw ConditionNotReached(expectation: "POST /scripted/documents answers 200", detail: "status \(status)")
 		}
 	}
 }

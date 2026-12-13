@@ -17,6 +17,14 @@ final class ReaderSearchMarks {
 	struct Placement: Equatable {
 		let document: DocumentIdentifier
 		let terms: [String]
+		let pageNumber: UInt32?
+
+		func matchingPage(in document: PDFDocument) -> PDFPage? {
+			guard let pageNumber, pageNumber > 0, Int(pageNumber) <= document.pageCount else {
+				return nil
+			}
+			return document.page(at: Int(pageNumber) - 1)
+		}
 	}
 
 	private let pdfView: PDFView
@@ -45,13 +53,6 @@ final class ReaderSearchMarks {
 		surface == .page ? pageMatches.count : textMatches.count
 	}
 
-	/// Whether the page holds a search's words, from its marks once it is marked.
-	func pageHoldsMatches(of placement: Placement, in document: PDFDocument) -> Bool {
-		pagePlacement == placement
-			? !pageMatches.isEmpty
-			: !SearchWordHighlighting.selections(in: document, terms: placement.terms).isEmpty
-	}
-
 	/// Marks the search's words on the page and goes to the first.
 	func mark(_ document: PDFDocument, as placement: Placement) {
 		guard pagePlacement != placement else {
@@ -61,7 +62,7 @@ final class ReaderSearchMarks {
 		pageMatches = SearchWordHighlighting.selections(in: document, terms: placement.terms)
 		pdfView.highlightedSelections = pageMatches.isEmpty ? nil : pageMatches
 		position = 0
-		guard !pageMatches.isEmpty else {
+		guard !pageMatches.isEmpty || placement.pageNumber != nil else {
 			return
 		}
 		// PDFView scales the page to its width at its next layout, which would move it again.
@@ -70,6 +71,14 @@ final class ReaderSearchMarks {
 				return
 			}
 			pdfView.layoutDocumentView()
+			if let page = placement.matchingPage(in: document) {
+				guard let match = pageMatches.firstIndex(where: { $0.pages.first === page }) else {
+					// The match may come from recognition on a page without a PDF text layer.
+					reveal(page, top: page.bounds(for: pdfView.displayBox).maxY)
+					return
+				}
+				position = match
+			}
 			reveal(on: .page, selecting: false)
 		}
 	}
@@ -103,6 +112,15 @@ final class ReaderSearchMarks {
 		reveal(on: surface, selecting: true)
 	}
 
+	/// A destination at the very top of the view would be behind the toolbar.
+	private func reveal(_ page: PDFPage, top: CGFloat) {
+		let margin = (pdfView.safeAreaInsets.top + Self.matchClearance) / max(pdfView.scaleFactor, 0.01)
+		pdfView.go(to: PDFDestination(
+			page: page,
+			at: NSPoint(x: page.bounds(for: pdfView.displayBox).minX, y: top + margin)
+		))
+	}
+
 	private func reveal(on surface: Surface, selecting: Bool) {
 		switch surface {
 		case .page where pageMatches.indices.contains(position):
@@ -113,13 +131,7 @@ final class ReaderSearchMarks {
 			guard let page = match.pages.first else {
 				return
 			}
-			// `go(to:)` puts the point at the view's top edge, under the toolbar.
-			let margin = (pdfView.safeAreaInsets.top + Self.matchClearance) / max(pdfView.scaleFactor, 0.01)
-			let bounds = match.bounds(for: page)
-			pdfView.go(to: PDFDestination(
-				page: page,
-				at: NSPoint(x: page.bounds(for: pdfView.displayBox).minX, y: bounds.maxY + margin)
-			))
+			reveal(page, top: match.bounds(for: page).maxY)
 		case .text where textMatches.indices.contains(position):
 			let range = textMatches[position]
 			// AppKit draws showFindIndicator on a later run loop. A selection change can

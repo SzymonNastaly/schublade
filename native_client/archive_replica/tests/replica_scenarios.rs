@@ -556,7 +556,7 @@ fn a_follower_sees_the_fill_complete_with_every_text_and_never_an_older_revision
         });
         archive.put_text(
             &document,
-            &format!("# Abrechnung\n\nIhr Zählerstand beträgt 4821{number} kWh."),
+            &format!("## Page 1\n\n# Abrechnung\n\n## Page 2\n\nIhr Zählerstand beträgt 4821{number} kWh."),
         );
     }
     let directory = tempfile::tempdir().unwrap();
@@ -644,7 +644,10 @@ fn a_follower_sees_the_fill_complete_with_every_text_and_never_an_older_revision
             (Some(ListingHeading::TextMatched), None),
             (
                 None,
-                Some(RowPassage::Excerpt("Ihr Zählerstand beträgt 48213 kWh.".to_owned()))
+                Some(RowPassage::Excerpt {
+                    text: "Ihr Zählerstand beträgt 48213 kWh.".to_owned(),
+                    page_number: Some(2),
+                })
             )
         ]
     );

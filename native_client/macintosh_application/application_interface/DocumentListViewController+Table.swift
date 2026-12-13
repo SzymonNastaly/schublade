@@ -113,3 +113,15 @@ extension DocumentListViewController: NSTableViewDataSource, NSTableViewDelegate
 		}
 	}
 }
+
+extension DocumentListViewController {
+	/// The previous results can still be on screen while the next search is running.
+	func matchingPageNumber(for document: DocumentIdentifier) -> UInt32? {
+		guard displayedRequest == activeRequest, let position = model.position(of: document),
+		      case let .document(row) = model.row(at: position), case let .excerpt(_, number) = row.passage
+		else {
+			return nil
+		}
+		return number
+	}
+}

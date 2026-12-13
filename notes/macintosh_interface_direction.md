@@ -321,7 +321,7 @@ AppKit has no content-unavailable view. One `EmptyStateView` draws all of them: 
 - One `NSSearchToolbarItem`. Command-F focuses it and Escape clears it, as today.
 - **The placeholder names the scope.** "Search All Documents", "Search Invoice", "Search Jonas Becker". The sidebar shows the scope beside the results, so the Mac needs no token in the field. AppKit's `NSSearchField` has neither tokens nor suggestions in this SDK.
 - **The excerpt marks what matched.** In a row under "Matches in Text", each occurrence of a search term is `labelColor` at semibold weight, and the rest stays `secondaryLabelColor`. The matching is the iPhone's `LibrarySearch.matchedRanges`, which unit S1 moves to `library_presentation/`.
-- **A text match opens on the match.** Selecting a row under "Matches in Text" marks the words in the PDF, as `SearchWordHighlighting` does today, and scrolls to the first with `pdfView.go(to:)`. When the original has nothing to mark, a scan or a picture, the reader shows the Text tab with the first match scrolled into view and shown by `showFindIndicator(for:)`.
+- **A text match opens on the match.** Selecting a result opens the original. The reader goes to the excerpt's page even for a scan and highlights searchable words in the PDF. The Text tab opens only when chosen.
 - **Find Next and Find Previous** step through the marked matches of the shown tab.
 - The 250 ms pause, the two sections, and the foot of the list stay.
 
@@ -751,7 +751,7 @@ Proof:
 It needs step S1.
 
 1. `application_interface/DocumentRowView.swift`: the excerpt with its marked words.
-2. `application_interface/DocumentReaderViewController.swift`: the text of section 5 from `TextParagraph`, the marked matches, and the Text tab for a match the original cannot show.
+2. `application_interface/DocumentReaderViewController.swift`: the text of section 5 from `TextParagraph`, the marked matches, and the optional Text tab.
 3. `interface_renderer/`: a new scene `library_document_text` with a page mark and a table.
 
 Proof:

@@ -525,7 +525,7 @@ fn found(replica: &Replica, text: &str) -> Vec<String> {
         .map(|row| match row {
             ListingRow::Heading(heading) => format!("{heading:?}"),
             ListingRow::Document(row) => match (row.title.unwrap(), row.passage) {
-                (title, Some(RowPassage::Excerpt(excerpt))) => format!("{title}: {excerpt}"),
+                (title, Some(RowPassage::Excerpt { text, .. })) => format!("{title}: {text}"),
                 (title, Some(RowPassage::Summary(_)) | None) => title,
             },
         })

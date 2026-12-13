@@ -14,6 +14,7 @@ final class DocumentOriginalViewController: UIViewController {
 
 	private let gateway: ApplicationGateway
 	private let document: DocumentIdentifier
+	private let searchMatch: DocumentSearchMatch?
 	/// Read again with every detail, because the archive prints an email after the page opened.
 	private var kind: OriginalKind
 	/// The document's page in the archive while the document failed, where a person can retry it.
@@ -21,15 +22,21 @@ final class DocumentOriginalViewController: UIViewController {
 	private(set) var state = OriginalState.loading
 	private var newestRequest: UInt64 = 0
 	private var appeared = false
-	/// The document whose first page was placed below the bars.
+	/// The document already positioned at its opening page.
 	private weak var placedDocument: PDFDocument?
 	let portableDocumentView = PDFView()
 	private let pictureView = ZoomingPictureView()
 
-	init(gateway: ApplicationGateway, document: DocumentIdentifier, kind: OriginalKind) {
+	init(
+		gateway: ApplicationGateway,
+		document: DocumentIdentifier,
+		kind: OriginalKind,
+		searchMatch: DocumentSearchMatch?
+	) {
 		self.gateway = gateway
 		self.document = document
 		self.kind = kind
+		self.searchMatch = searchMatch
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -78,7 +85,7 @@ final class DocumentOriginalViewController: UIViewController {
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
 		appeared = true
-		placeFirstPageBelowBars()
+		placeOpeningPage()
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {
@@ -89,7 +96,7 @@ final class DocumentOriginalViewController: UIViewController {
 	/// PDFView leaves a new document at the offset zero, under the bars, when the bars reached the
 	/// page after it, as they do in the zoom transition. Each document is placed once, so a page the
 	/// person returns to stays where it was read.
-	private func placeFirstPageBelowBars() {
+	private func placeOpeningPage() {
 		guard appeared, let document = portableDocumentView.document, placedDocument !== document,
 		      let pages = portableDocumentView.subviews.lazy.compactMap({ $0 as? UIScrollView }).first
 		else {
@@ -97,12 +104,11 @@ final class DocumentOriginalViewController: UIViewController {
 		}
 		placedDocument = document
 		view.layoutIfNeeded()
-		pages.setContentOffset(CGPoint(x: pages.contentOffset.x, y: -pages.adjustedContentInset.top), animated: false)
+		let top = searchMatch?.openingOffset(in: portableDocumentView, pages: pages) ?? -pages.adjustedContentInset.top
+		pages.setContentOffset(CGPoint(x: pages.contentOffset.x, y: top), animated: false)
 	}
 
-	/// PDFView places a new document's first page below the bars it finds at that moment, so a page
-	/// that loads under the text page, which opened above it from a search, gets its document once
-	/// it appears.
+	/// A PDF loaded offscreen needs the bars and the window in place before PDFView lays it out.
 	private func showPortableDocumentIfAppearing() {
 		guard case let .portableDocument(document) = state, view.window != nil,
 		      portableDocumentView.document !== document
@@ -110,7 +116,7 @@ final class DocumentOriginalViewController: UIViewController {
 			return
 		}
 		portableDocumentView.document = document
-		placeFirstPageBelowBars()
+		placeOpeningPage()
 	}
 
 	/// PDFView leaves its safe area to its scroll view's top alone and ignores a raised bottom, so the
@@ -196,8 +202,8 @@ final class DocumentOriginalViewController: UIViewController {
 			contentUnavailableConfiguration = loading
 		case .portableDocument:
 			contentUnavailableConfiguration = nil
-			showPortableDocumentIfAppearing()
 			portableDocumentView.isHidden = false
+			showPortableDocumentIfAppearing()
 		case let .picture(picture):
 			contentUnavailableConfiguration = nil
 			pictureView.show(picture)

@@ -13,12 +13,16 @@ public struct LibraryNavigationState: Equatable, Sendable {
 	/// What the list keeps of its destination. A filter belongs to the place it was chosen in, so
 	/// leaving the place, by a visit or by Back and Forward, clears it.
 	public var filter: ListingFilter
-	public var selectedDocument: DocumentIdentifier?
+	public var selectedDocument: DocumentIdentifier? {
+		didSet {
+			if oldValue != selectedDocument {
+				readerTab = .original
+			}
+		}
+	}
+
 	/// The tab a person chose.
 	public var readerTab: ReaderTab
-	/// The document whose text the reader shows for a search's match that its original cannot mark.
-	/// The reader turned to it by itself, so `readerTab` keeps the person's choice.
-	public var textShownForMatch: DocumentIdentifier?
 	public var inspectorVisible: Bool
 	public var replacingTokenOrigin: String?
 
@@ -100,15 +104,6 @@ public struct LibraryNavigationState: Equatable, Sendable {
 			browseOrder: browseOrder,
 			filter: filter
 		).request
-	}
-
-	/// The tab the reader shows: the person's, or the text of the selected document while the search
-	/// matched only its text.
-	public var shownReaderTab: ReaderTab {
-		if let textShownForMatch, textShownForMatch == selectedDocument, !searchTerms.isEmpty {
-			return .text
-		}
-		return readerTab
 	}
 
 	public var searchTerms: [String] {

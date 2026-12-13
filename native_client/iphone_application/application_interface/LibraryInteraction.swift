@@ -11,7 +11,7 @@ final class LibraryInteraction: NSObject, UICollectionViewDelegate {
 	private let thumbnails: ThumbnailStore
 	private let gateway: ApplicationGateway
 	/// The document whose context menu shows, which a tap on its page opens.
-	private var menuRow: DocumentRow?
+	private var menuDestination: LibraryDestination?
 
 	init(screen: LibraryViewController, list: LibraryList, thumbnails: ThumbnailStore, gateway: ApplicationGateway) {
 		self.screen = screen
@@ -61,7 +61,7 @@ final class LibraryInteraction: NSObject, UICollectionViewDelegate {
 		let width = collectionView.bounds.inset(by: collectionView.layoutMargins).width
 		let picture = thumbnails.picture(for: document) { _ in }
 		let cell = collectionView.cellForItem(at: indexPath)
-		menuRow = row
+		menuDestination = list.destination(at: indexPath)
 		return UIContextMenuConfiguration(identifier: nil) { [gateway] in
 			DocumentPreviewViewController(gateway: gateway, document: document, picture: picture, width: width)
 		} actionProvider: { [weak self] _ in
@@ -74,11 +74,11 @@ final class LibraryInteraction: NSObject, UICollectionViewDelegate {
 		willPerformPreviewActionForMenuWith _: UIContextMenuConfiguration,
 		animator: any UIContextMenuInteractionCommitAnimating
 	) {
-		guard let row = menuRow else {
+		guard case let .document(document, title, opening) = menuDestination else {
 			return
 		}
 		animator.addCompletion { [weak self] in
-			self?.screen?.open(row.document, title: row.title, opening: .listed)
+			self?.screen?.open(document, title: title, opening: opening)
 		}
 	}
 

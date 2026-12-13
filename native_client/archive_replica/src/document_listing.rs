@@ -140,8 +140,11 @@ pub struct Amount {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowPassage {
     Summary(String),
-    /// The extracted text around the word a search found.
-    Excerpt(String),
+    /// The extracted text around the first match and its one-based page when the text marks pages.
+    Excerpt {
+        text: String,
+        page_number: Option<u32>,
+    },
 }
 
 /// What one row of the list shows of a document.

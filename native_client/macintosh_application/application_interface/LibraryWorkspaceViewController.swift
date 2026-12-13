@@ -83,7 +83,6 @@ public final class LibraryWorkspaceViewController: NSSplitViewController {
 		readerController = DocumentReaderViewController(
 			queries: queries,
 			renderMode: renderMode,
-			onShowTextForMatch: { target?.showTextForMatch(in: $0) },
 			onOpenOriginal: { target?.openSelectedDocumentDefaultApplication(nil) },
 			onReplaceToken: { target?.onReplaceTokenRequested?() }
 		)
@@ -356,9 +355,8 @@ extension LibraryWorkspaceViewController {
 
 	func handleSelectionChanged(_ document: DocumentIdentifier?) {
 		guard document != latestNavigation.selectedDocument else {
-			if document == nil {
-				renderReaderAndInspector(navigation: latestNavigation)
-			}
+			// A new search can change the matching page without changing the selection.
+			renderReaderAndInspector(navigation: latestNavigation)
 			return
 		}
 		onNavigationChange? { $0.selectedDocument = document }
@@ -373,11 +371,15 @@ extension LibraryWorkspaceViewController {
 		let detail = detailLoader.detail.flatMap { $0.document == navigation.selectedDocument ? $0 : nil }
 		let context = wordingContextProvider().library
 		readerController.render(
-			document: navigation.selectedDocument,
+			placement: navigation.selectedDocument.map { document in
+				ReaderSearchMarks.Placement(
+					document: document, terms: navigation.searchTerms,
+					pageNumber: listController.matchingPageNumber(for: document)
+				)
+			},
 			selectionCount: listController.tableView.numberOfSelectedRows,
 			detail: detail.map { DocumentDetailPresentation.from($0, context: context) },
-			tab: navigation.shownReaderTab,
-			searchTerms: navigation.searchTerms
+			tab: navigation.readerTab
 		)
 		// The inspector keeps the previous document's facts until the new detail, or its absence,
 		// arrives, so a walk through the list never blanks it.

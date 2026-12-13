@@ -203,7 +203,7 @@ pub struct Amount {
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
 pub enum RowPassage {
     Summary { text: String },
-    Excerpt { text: String },
+    Excerpt { text: String, page_number: Option<u32> },
 }
 
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
@@ -775,7 +775,7 @@ fn document_row(row: archive_replica::DocumentRow) -> DocumentRow {
         }),
         passage: passage.map(|passage| match passage {
             archive_replica::RowPassage::Summary(text) => RowPassage::Summary { text },
-            archive_replica::RowPassage::Excerpt(text) => RowPassage::Excerpt { text },
+            archive_replica::RowPassage::Excerpt { text, page_number } => RowPassage::Excerpt { text, page_number },
         }),
         content_known,
         suggested_file_name,

@@ -648,7 +648,7 @@ fn found_rows(
                 && position < EXCERPTED_DOCUMENTS
                 && let Some(excerpt) = excerpt_of(connection, document.document_row, expression)?
             {
-                row.passage = Some(RowPassage::Excerpt(excerpt));
+                row.passage = Some(excerpt);
             }
             rows.push(ListingRow::Document(row));
         }
@@ -662,7 +662,7 @@ fn excerpt_of(
     connection: &Connection,
     document_row: i64,
     expression: &SearchExpression,
-) -> rusqlite::Result<Option<String>> {
+) -> rusqlite::Result<Option<RowPassage>> {
     let mut statement = connection.prepare_cached("SELECT markdown FROM extracted_texts WHERE document_row = ?1")?;
     let mut texts = statement.query([document_row])?;
     let Some(text) = texts.next()? else {

@@ -143,13 +143,13 @@ final class LibraryList {
 	func destination(at indexPath: IndexPath) -> LibraryDestination? {
 		switch dataSource?.itemIdentifier(for: indexPath) {
 		case let .document(identifier)?:
-			let textMatched = dataSource?.sectionIdentifier(for: indexPath.section) == .listed(.textMatched)
-			let opening: DocumentOpening = if textMatched, let searchText = shown?.content.searchText {
-				.textMatch(searchText: searchText)
+			let row = shown?.rows[identifier]
+			let opening: DocumentOpening = if let searchText = shown?.content.searchText {
+				.search(DocumentSearchMatch(searchText: searchText, passage: row?.passage))
 			} else {
 				.listed
 			}
-			return .document(identifier, title: shown?.rows[identifier]?.title, opening: opening)
+			return .document(identifier, title: row?.title, opening: opening)
 		case let .arrival(identifier)?:
 			return shown?.arrivals[identifier].flatMap(ArrivalPresentation.destination)
 		case .attention?:

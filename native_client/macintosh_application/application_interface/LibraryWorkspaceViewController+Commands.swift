@@ -23,10 +23,10 @@ extension LibraryWorkspaceViewController: NSMenuItemValidation {
 		case #selector(toggleSidebar(_:)):
 			return super.validateUserInterfaceItem(menuItem)
 		case #selector(showOriginalRepresentation(_:)):
-			menuItem.state = latestNavigation.shownReaderTab == .original ? .on : .off
+			menuItem.state = latestNavigation.readerTab == .original ? .on : .off
 			return latestWorkspace?.offersReaderTabs(for: latestNavigation) ?? false
 		case #selector(showExtractedTextRepresentation(_:)):
-			menuItem.state = latestNavigation.shownReaderTab == .text ? .on : .off
+			menuItem.state = latestNavigation.readerTab == .text ? .on : .off
 			return latestWorkspace?.offersReaderTabs(for: latestNavigation) ?? false
 		case #selector(removeShownFolderAction(_:)):
 			guard case .folder? = latestWorkspace?.detailMode else {
@@ -221,19 +221,8 @@ extension LibraryWorkspaceViewController {
 		}
 	}
 
-	/// A person's choice of the original or the text, which also ends a turn the reader made itself.
 	func setReaderTab(_ tab: ReaderTab) {
-		onNavigationChange? { navigation in
-			navigation.readerTab = tab
-			navigation.textShownForMatch = nil
-		}
-	}
-
-	func showTextForMatch(in document: DocumentIdentifier) {
-		guard document == latestNavigation.selectedDocument, latestNavigation.shownReaderTab == .original else {
-			return
-		}
-		onNavigationChange? { $0.textShownForMatch = document }
+		onNavigationChange? { $0.readerTab = tab }
 	}
 
 	/// Shows the reader's next match, or its previous one for a negative step.
