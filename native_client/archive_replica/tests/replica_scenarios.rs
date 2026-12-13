@@ -658,6 +658,63 @@ fn a_follower_sees_the_fill_complete_with_every_text_and_never_an_older_revision
 }
 
 #[test]
+fn a_new_copy_after_an_application_update_follows_the_same_archive_from_the_first_page() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("replica.sqlite");
+    let archive = Arc::new(ScriptedArchive::new());
+    archive.set_permission_level(PermissionLevel::Administer);
+    archive.put_sender(SenderRecord {
+        identifier: SenderIdentifier::parse(&identifier(2, 1)).unwrap(),
+        name: "Stadtwerke Talbrück".to_owned(),
+    });
+    {
+        let mut store = ReplicaStore::open(&path).unwrap();
+        let fingerprint = ArchiveToken::new(TOKEN.to_owned()).fingerprint();
+        store
+            .attach(ARCHIVE_ORIGIN, &archive.read_authorization().unwrap(), &fingerprint)
+            .unwrap();
+        exchange_page(&mut store, archive.as_ref(), START).unwrap();
+    }
+    // Version 3 had no copy identifier. Its cursor is already at the end of the journal.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("ALTER TABLE mirror DROP COLUMN copy_identifier; PRAGMA user_version = 3;")
+        .unwrap();
+
+    // Even when the Keychain is unavailable at the first start, keep the connection for the next.
+    let (offline, _) = start_replica(&archive, directory.path(), None);
+    let status = offline.status();
+    assert_eq!(status.synchronization, SynchronizationState::Disconnected);
+    assert_eq!(
+        status.archive,
+        Some(MirroredArchive {
+            origin: ARCHIVE_ORIGIN.to_owned(),
+            permission_level: PermissionLevel::Administer,
+            restricted: false,
+            fill_complete: false,
+            synchronized_at: None,
+        })
+    );
+    offline.shutdown();
+
+    let mut settings = ReplicaSettings::new(
+        path.clone(),
+        directory.path().join("representations"),
+        Box::new(FixedCredentialStore::new(Some(TOKEN.to_owned()))),
+    );
+    settings.archive_readers = Box::new(move |address, _| {
+        assert_eq!(address.origin(), ARCHIVE_ORIGIN);
+        archive.clone()
+    });
+    let (replica, events) = Replica::start(settings).unwrap();
+    let status = status_after(&replica, &events, 0);
+    assert!(matches!(status.synchronization, SynchronizationState::Following { .. }));
+    replica.shutdown();
+    let records = ReplicaStore::open(&path).unwrap().records().unwrap();
+    assert_eq!(records.senders[0].name, "Stadtwerke Talbrück");
+}
+
+#[test]
 fn open_preserves_a_locked_database_and_coordinator_fault_reaches_status() {
     #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;

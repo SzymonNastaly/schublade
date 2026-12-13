@@ -2,8 +2,8 @@
 //! thread owns the one connection that writes, and `replica_queries.rs` reads for a window on
 //! connections of its own. `replica_schema.sql` is the schema.
 //!
-//! The copy is disposable. Everything in it comes back from the archive, so a file of another
-//! schema version, or one SQLite cannot read, is replaced by an empty one.
+//! The records are disposable. A new schema starts a fresh copy with the same archive connection,
+//! so the application still knows which token to ask the Keychain for.
 //!
 //! The two search tables have no trigger. `write_document`, `remove_record`, and the upsert of
 //! a member, sender, category, or tag name the documents whose search rows they leave stale,
@@ -93,7 +93,7 @@ impl StagedPage<'_> {
 }
 
 impl ReplicaStore {
-    /// Opens the copy, or replaces a missing, corrupt, or other-version file by an empty one.
+    /// Opens the copy, rebuilding it for a new schema or starting empty if missing or corrupt.
     /// Live database lock or permission errors are returned untouched so another process is never
     /// unlinked out from under its lock.
     pub fn open(path: &Path) -> rusqlite::Result<ReplicaStore> {
@@ -102,7 +102,10 @@ impl ReplicaStore {
             Connection::open_with_flags(path, existing).and_then(|connection| {
                 connection.busy_timeout(BUSY_TIMEOUT)?;
                 let version: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-                Ok((version == SCHEMA_VERSION).then_some(connection))
+                if version != SCHEMA_VERSION {
+                    rebuild_copy(path, &connection)?;
+                }
+                Ok(Some(connection))
             })
         } else {
             Ok(None)
@@ -540,6 +543,40 @@ fn mark_revised<'rows>(
     Ok(())
 }
 
+/// These five fields have named the connection since the first schema. The cursor, revision,
+/// and copy identifier belong to the discarded records. SQLite installs the replacement in one
+/// transaction, so an interrupted update cannot leave an empty file without the connection.
+fn rebuild_copy(path: &Path, previous: &Connection) -> rusqlite::Result<()> {
+    let replacement = Connection::open_in_memory()?;
+    create_schema(&replacement)?;
+    if previous.table_exists(None, c"mirror")? {
+        let mut statement = previous.prepare(
+            "SELECT archive_origin, journal_identifier, scope_digest, permission_level, credential_fingerprint \
+             FROM mirror WHERE singleton = 1",
+        )?;
+        if let Some(row) = statement.query([])?.next()? {
+            replacement.execute(
+                "INSERT INTO mirror (singleton, archive_origin, journal_identifier, scope_digest, permission_level, \
+                 credential_fingerprint) VALUES (1, ?1, ?2, ?3, ?4, ?5)",
+                [
+                    row.get::<_, String>(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ],
+            )?;
+        }
+    }
+    replacement.backup(rusqlite::MAIN_DB, path, rusqlite::backup::NO_PROGRESS)
+}
+
+fn create_schema(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute_batch(&format!(
+        "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+    ))
+}
+
 fn recreate_database(path: &Path) -> rusqlite::Result<Connection> {
     for suffix in ["", "-wal", "-shm"] {
         let mut file = path.as_os_str().to_owned();
@@ -552,9 +589,7 @@ fn recreate_database(path: &Path) -> rusqlite::Result<Connection> {
     // another version or none, which the next start replaces.
     connection.pragma_update(None, "synchronous", "OFF")?;
     connection.pragma_update(None, "journal_mode", "WAL")?;
-    connection.execute_batch(&format!(
-        "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-    ))?;
+    create_schema(&connection)?;
     Ok(connection)
 }
 

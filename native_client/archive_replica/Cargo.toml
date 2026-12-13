@@ -10,7 +10,7 @@ publish.workspace = true
 # Every version is an exact pin, and Cargo.lock is committed, so each machine builds the same code.
 [dependencies]
 archive_access = { path = "../archive_access" }
-rusqlite = { version = "=0.43.0", features = ["bundled"] }
+rusqlite = { version = "=0.43.0", features = ["backup", "bundled"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 # `float_roundtrip` reads a number as the nearest double, so an amount such as 72.09 is the value
 # the archive wrote. The default parser may differ in the last bit.
