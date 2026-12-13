@@ -84,6 +84,7 @@ const displayWidth = Math.min(tall ? 360 : 1160, image.width)
 	}
 	/* Keep the relevant control in the cropped phone preview. The expanded image stays whole. */
 	.screen-example--iphone_scan_shortcuts .screen-example__open :global(img) { transform: translateY(-44%); }
+	.screen-example--iphone_photo_scan .screen-example__open :global(img) { width: 52%; top: 50%; transform: translateY(-50%); }
 	.screen-example--iphone_share_sheet .screen-example__open :global(img) { transform: translateY(-37%); }
 	.screen-example--iphone_search_category .screen-example__open :global(img) { transform: translateY(-17%); }
 	/* Clip the white surround before drawing the shadow, including in the full-size view. */

@@ -1,6 +1,7 @@
 import type { ImageMetadata } from "astro"
 import iphoneDocumentDetails from "./assets/device_mockups/iphone_document_details.png"
 import iphoneLibraryArriving from "./assets/device_mockups/iphone_library_arriving.png"
+import iphonePhotoScan from "./assets/device_mockups/iphone_photo_scan.png"
 import iphoneScanShortcuts from "./assets/device_mockups/iphone_scan_shortcuts.png"
 import iphoneSearchCategory from "./assets/device_mockups/iphone_search_category.png"
 import iphoneShareSheet from "./assets/device_mockups/iphone_share_sheet.png"
@@ -40,6 +41,7 @@ export const SCREENSHOTS = {
 	iphone_library_arriving: { image: iphoneLibraryArriving, frame: "iphone" },
 	iphone_search_category: { image: iphoneSearchCategory, frame: "iphone" },
 	iphone_document_details: { image: iphoneDocumentDetails, frame: "iphone" },
+	iphone_photo_scan: { image: iphonePhotoScan, frame: "iphone" },
 	iphone_share_sheet: { image: iphoneShareSheet, frame: "iphone" },
 	iphone_scan_shortcuts: { image: iphoneScanShortcuts, frame: "iphone" },
 	mac_library_reader: { image: macLibraryReader, frame: "macbook" },

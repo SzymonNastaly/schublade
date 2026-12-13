@@ -5,7 +5,10 @@ import type { ScreenshotName } from "./screenshots.ts"
 import { APP_STORE_URL, REPOSITORY_URL } from "./site_configuration.ts"
 
 // Only versions published on the App Store belong here. The other products have their own feeds.
-const IPHONE_RELEASES = [{ version: "1.0", published: "2026-11-24T08:00:00Z" }]
+const IPHONE_RELEASES = [
+	{ version: "1.1", published: "2026-12-12T19:04:07Z" },
+	{ version: "1.0", published: "2026-11-24T08:00:00Z" },
+]
 
 export const RELEASE_PRODUCTS = ["archive", "mac", "iphone"] as const
 type Product = (typeof RELEASE_PRODUCTS)[number]
@@ -22,6 +25,11 @@ const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string> & { s
 		screenshot: "web_document_list",
 		en: "The web archive has a simpler document list and clearer icons. Connect a compatible iPhone or Mac app in your browser without copying a token. Uncheck the box before you approve to prevent category changes and deletions.",
 		de: "Im Webarchiv findest du eine übersichtlichere Dokumentliste und klarere Symbole. Verbinde kompatible Apps für iPhone und Mac im Browser, ohne ein Token zu kopieren. Entferne vor der Freigabe das Häkchen, um Kategorieänderungen und das Löschen zu verhindern.",
+	},
+	"iphone-1.1": {
+		screenshot: "iphone_photo_scan",
+		en: "Turn photos into one PDF. Schublade detects and straightens each page. Adjust the crop, rotate pages or improve contrast before saving. Imports from Files and the share sheet now accept PDFs only.",
+		de: "Erstelle aus mehreren Fotos ein PDF. Schublade erkennt die Seitenränder und richtet jede Seite gerade aus. Vor dem Speichern kannst du den Ausschnitt anpassen, Seiten drehen oder den Kontrast erhöhen. Über die Dateien-App und das Teilen-Menü kannst du nur noch PDFs importieren.",
 	},
 	"mac-1.3": {
 		screenshot: "mac_category_review",

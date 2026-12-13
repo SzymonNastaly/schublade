@@ -47,6 +47,7 @@ let mockups: [(screenshot: String, device: Device, placement: Placement)] = [
 	("iphone_library_arriving", iphone, .fullScreen),
 	("iphone_search_category", iphone, .fullScreen),
 	("iphone_document_details", iphone, .fullScreen),
+	("iphone_photo_scan", iphone, .fullScreen),
 	("iphone_share_sheet", iphone, .fullScreen),
 	("iphone_scan_shortcuts", iphone, .fullScreen),
 	("mac_library_reader", macbook, .desktopWindow),
