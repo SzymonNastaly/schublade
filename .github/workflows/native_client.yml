@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - "native_client/**"
+      - "test_fixtures/client_protocol/**"
       - "test_fixtures/collection_corpus/**"
+      - "test_fixtures/documents/**"
+      - "test_fixtures/expected_collection.json"
       # candidate_classification compares its leading-byte signatures with this file.
       - "src/ingestion/source_file.ts"
       - ".github/workflows/native_client.yml"
@@ -18,9 +21,12 @@ jobs:
   check:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, xcode-27]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     defaults:
       run:
         working-directory: native_client
@@ -32,7 +38,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: native_client
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: scripts/fetch_pdfium_library.sh
-      - run: cargo test --locked
+      - name: Check the Rust workspace
+        if: runner.os == 'Linux'
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          scripts/fetch_pdfium_library.sh
+          cargo test --locked
+      - name: Install Apple build tools
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          brew install xcodegen swiftlint
+      - name: Check the Rust workspace and Mac application
+        if: runner.os == 'macOS'
+        run: macintosh_application/scripts/check_application.sh
+      - name: Check the iPhone application
+        if: runner.os == 'macOS'
+        run: iphone_application/scripts/check_application.sh

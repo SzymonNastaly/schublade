@@ -1,11 +1,23 @@
 import AppKit
 import PDFKit
+import QuickLookUI
 import XCTest
 @testable import ApplicationInterface
 
 /// The inspector's facts and the reader's tabs, as a person reaches them.
 @MainActor
 extension ApplicationEndToEndTests {
+	func testQuickLookCanReadThePreviewOnAnotherThread() async {
+		let file = URL.temporaryDirectory.appending(path: "Invoice.pdf")
+		let item = PreviewedDocumentItem(url: file, title: "Invoice")
+		await Task.detached {
+			XCTAssertFalse(Thread.isMainThread)
+			let preview: any QLPreviewItem = item
+			XCTAssertEqual(preview.previewItemURL, file)
+			XCTAssertEqual(preview.previewItemTitle, "Invoice")
+		}.value
+	}
+
 	/// File coordination asks the row's delegate for its queue off the main thread.
 	func verifyDraggedOriginal(from tableView: NSTableView, original: URL) async throws {
 		let writer = tableView.dataSource?.tableView?(tableView, pasteboardWriterForRow: tableView.selectedRow)
