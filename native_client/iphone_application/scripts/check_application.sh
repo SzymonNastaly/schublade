@@ -43,22 +43,16 @@ if [ -z "$address" ]; then
 	exit 1
 fi
 
-simulator="$(xcrun simctl list devices available | grep -m1 -E '^\s+iPhone' | grep -oE '[A-F0-9-]{36}')"
+simulator="${APPLICATION_TEST_SIMULATOR:-}"
+if [ -z "$simulator" ]; then
+	simulator="$(xcrun simctl list devices available | grep -m1 -E '^\s+iPhone' | grep -oE '[A-F0-9-]{36}')"
+fi
 # A simulator that xcodebuild boots itself can refuse the launch while SpringBoard still starts
 # ("Busy", "Application failed preflight checks"), so the script boots it and waits until it is
-# ready, and shuts it down again at the end.
-xcrun simctl bootstatus "$simulator" -b >/dev/null
-trap 'exec 3>&- 2>/dev/null || true; rm -rf "$work"; xcrun simctl shutdown "$simulator" 2>/dev/null || true' EXIT
-# The full log stays in build/, and the filter shows the test's own result lines and every
-# diagnostic. A failure that happens before any test runs shows the log's last lines as well.
-log=build/end_to_end_test.log
-status=0
-TEST_RUNNER_SCHUBLADE_SCRIPTED_ARCHIVE="$address" \
-	xcodebuild "${project[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$simulator" \
-	-test-timeouts-enabled YES -default-test-execution-time-allowance 120 test >"$log" 2>&1 || status=$?
-grep -E "^(/.*: (error|warning)|error|warning|ld: |Test Case|[[:space:]]+Executed|\*\* TEST|Test run|Suite |Test |✔|✘)" "$log" || true
-if [ "$status" -ne 0 ]; then
-	echo "error: the end-to-end test failed; the last lines of $log:" >&2
-	grep -v "^ *export " "$log" | tail -25 >&2
-	exit "$status"
+# ready, and shuts it down again if the check started it.
+if ! xcrun simctl list devices booted | grep -Fq "($simulator)"; then
+	trap 'exec 3>&- 2>/dev/null || true; rm -rf "$work"; xcrun simctl shutdown "$simulator" 2>/dev/null || true' EXIT
 fi
+xcrun simctl bootstatus "$simulator" -b >/dev/null
+TEST_RUNNER_SCHUBLADE_SCRIPTED_ARCHIVE="$address" \
+	../scripts/run_application_tests.sh "${project[@]}" -destination "platform=iOS Simulator,id=$simulator"
