@@ -146,8 +146,7 @@ final class SubmissionQueueTests: XCTestCase {
 	}
 
 	private static func enqueueLetter(into queue: SubmissionQueue, claimedAt: Date? = nil) throws -> SubmissionEntry {
-		let letter = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
-		try Data("%PDF-1.4\nA letter answered twice \(UUID().uuidString)\n%%EOF\n".utf8).write(to: letter)
+		let letter = try TestLetter.write("A letter answered twice \(UUID().uuidString)")
 		return try queue.enqueue(
 			document: letter,
 			fileName: "Letter.pdf",

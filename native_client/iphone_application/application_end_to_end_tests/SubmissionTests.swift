@@ -49,8 +49,7 @@ final class SubmissionTests: XCTestCase {
 		try await waitUntil("five documents") { Self.documents(controller) >= 5 }
 		let before = Self.documents(controller)
 
-		let scan = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
-		try Data("%PDF-1.4\nA letter sent through the queue \(UUID().uuidString)\n%%EOF\n".utf8).write(to: scan)
+		let scan = try TestLetter.write("A letter sent through the queue \(UUID().uuidString)")
 		try controller.submissions.submit(document: scan, fileName: "Scan.pdf", kind: .pdf, origin: .scan, pageCount: 1)
 
 		try await waitUntil("the submission is archived") {
@@ -102,7 +101,7 @@ final class SubmissionTests: XCTestCase {
 		let queue = environment.sharedContainer.submissionQueue
 		let claimedAt = Date.now
 		let claimed = try queue.enqueue(
-			document: Self.letter("A letter shared from Mail"),
+			document: TestLetter.write("A letter shared from Mail \(UUID().uuidString)"),
 			fileName: "Letter.pdf",
 			kind: .pdf,
 			origin: .share,
@@ -110,7 +109,7 @@ final class SubmissionTests: XCTestCase {
 			now: claimedAt
 		)
 		let unclaimed = try queue.enqueue(
-			document: Self.letter("A letter imported from Files"),
+			document: TestLetter.write("A letter imported from Files \(UUID().uuidString)"),
 			fileName: "Receipt.pdf",
 			kind: .pdf,
 			origin: .importedFile
@@ -140,7 +139,7 @@ final class SubmissionTests: XCTestCase {
 		try await waitUntil("five documents") { Self.documents(controller) >= 5 }
 		let queue = environment.sharedContainer.submissionQueue
 		let deleted = try queue.enqueue(
-			document: Self.letter("A letter the archive deleted"),
+			document: TestLetter.write("A letter the archive deleted"),
 			fileName: "Letter.pdf",
 			kind: .pdf,
 			origin: .importedFile
@@ -168,7 +167,7 @@ final class SubmissionTests: XCTestCase {
 		controller.submissions.remove(identifier)
 		XCTAssertEqual(controller.submissions.arrivals(context: .current()), [])
 
-		let scan = try Self.letter("A letter scanned and removed at once")
+		let scan = try TestLetter.write("A letter scanned and removed at once")
 		try controller.submissions.submit(
 			document: scan,
 			fileName: "Scan.pdf",
@@ -180,12 +179,6 @@ final class SubmissionTests: XCTestCase {
 
 		XCTAssertEqual(controller.submissions.entries, [])
 		XCTAssertFalse(FileManager.default.fileExists(atPath: scan.path(percentEncoded: false)))
-	}
-
-	private static func letter(_ text: String) throws -> URL {
-		let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
-		try Data("%PDF-1.4\n\(text) \(UUID().uuidString)\n%%EOF\n".utf8).write(to: file)
-		return file
 	}
 
 	@MainActor

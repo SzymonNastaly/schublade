@@ -71,9 +71,9 @@ final class ApplicationEndToEndTests: XCTestCase {
 
 		let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
 		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-		let scan = directory.appending(path: "document.pdf")
+		defer { try? FileManager.default.removeItem(at: directory) }
 		let letter = "A letter scanned on the iPhone \(UUID().uuidString)"
-		try Data("%PDF-1.4\n\(letter)\n%%EOF\n".utf8).write(to: scan)
+		let scan = try TestLetter.write(letter, to: directory.appending(path: "document.pdf"))
 		let body = directory.appending(path: "request_body")
 		let prepared = try prepareDocumentSubmission(
 			archiveOrigin: grant.origin,
@@ -153,7 +153,7 @@ final class ApplicationEndToEndTests: XCTestCase {
 		let refused = try await controller.gateway.libraryStatusAfter(nil)
 		XCTAssertEqual(ConnectionAttention.resolve(refused.archive), .tokenRefused)
 		try controller.submissions.submit(
-			document: Self.letter("A letter scanned while the token was refused"),
+			document: TestLetter.write("A letter scanned while the token was refused \(UUID().uuidString)"),
 			fileName: "Scan.pdf",
 			kind: .pdf,
 			origin: .scan,
@@ -165,7 +165,7 @@ final class ApplicationEndToEndTests: XCTestCase {
 		// The share extension records the archive's refusal of a share as the application does.
 		let queue = controller.environment.sharedContainer.submissionQueue
 		let share = try queue.enqueue(
-			document: Self.letter("A letter shared while the token was refused"),
+			document: TestLetter.write("A letter shared while the token was refused \(UUID().uuidString)"),
 			fileName: "Letter.pdf",
 			kind: .pdf,
 			origin: .share,
@@ -342,12 +342,6 @@ extension ApplicationEndToEndTests {
 			throw ConditionNotReached(expectation: "the refresh answers within 30 seconds", detail: "\(answer)")
 		}
 		return answer
-	}
-
-	static func letter(_ text: String) throws -> URL {
-		let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
-		try Data("%PDF-1.4\n\(text) \(UUID().uuidString)\n%%EOF\n".utf8).write(to: file)
-		return file
 	}
 
 	/// Makes the scripted archive accept only this token, as when its owner revokes another.

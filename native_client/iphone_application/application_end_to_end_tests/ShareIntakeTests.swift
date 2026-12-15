@@ -8,8 +8,10 @@ final class ShareIntakeTests: XCTestCase {
 		let directory = try DocumentImport.workingDirectory()
 		defer { try? FileManager.default.removeItem(at: directory) }
 		let queue = SubmissionQueue(root: directory.appending(path: "queue", directoryHint: .isDirectory))
-		let letter = directory.appending(path: "Letter")
-		try Data("%PDF-1.4\nA letter shared from Mail\n%%EOF\n".utf8).write(to: letter)
+		let letter = try TestLetter.write(
+			"A letter from the Stadtwerke about the electricity bill shared from Mail",
+			to: directory.appending(path: "Letter")
+		)
 		let sharedAt = Date(timeIntervalSince1970: 1_795_420_800)
 
 		XCTAssertNil(DocumentImport.preferredType(among: [.heic, .png, .jpeg, .webP]))
@@ -22,6 +24,7 @@ final class ShareIntakeTests: XCTestCase {
 		XCTAssertEqual(entry.manifest.fileName, "Letter from the Stadtwerke.pdf")
 		XCTAssertEqual(entry.manifest.origin, .share)
 		XCTAssertEqual(entry.manifest.uploadClaimedAt, sharedAt)
+		XCTAssertNotNil(queue.pictureFile(of: entry.id))
 
 		let picture = directory.appending(path: "Image.pdf")
 		try Data([0xFF, 0xD8, 0xFF, 0xE0]).write(to: picture)
