@@ -114,9 +114,12 @@ public struct SubmissionQueue: Sendable {
 		Self.entry(in: directory(of: identifier))
 	}
 
+	/// A misplaced manifest would give two arrival rows the same identifier and direct writes
+	/// to another submission. Only the directory named by the manifest can own it.
 	private static func entry(in directory: URL) -> SubmissionEntry? {
 		guard let data = try? Data(contentsOf: directory.appending(path: manifestName)),
-		      let manifest = try? JSONDecoder().decode(SubmissionManifest.self, from: data)
+		      let manifest = try? JSONDecoder().decode(SubmissionManifest.self, from: data),
+		      manifest.identifier.uuidString == directory.lastPathComponent
 		else {
 			return nil
 		}

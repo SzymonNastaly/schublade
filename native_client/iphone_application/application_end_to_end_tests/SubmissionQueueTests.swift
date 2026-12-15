@@ -6,6 +6,20 @@ final class SubmissionQueueTests: XCTestCase {
 	private static let document = "0b7c4c1e-5d1f-4b8e-9a43-2f6d1c0e7a51"
 	private static let archivedAt = Date(timeIntervalSince1970: 1_795_420_800)
 
+	func testACopiedManifestCannotPresentTheSameSubmissionTwice() throws {
+		let queue = try Self.queue()
+		defer { try? FileManager.default.removeItem(at: queue.root.deletingLastPathComponent()) }
+		let entry = try Self.enqueueLetter(into: queue)
+		let directory = try XCTUnwrap(queue.documentFile(of: entry)).deletingLastPathComponent()
+		let other = UUID()
+		let duplicate = directory.deletingLastPathComponent().appending(path: other.uuidString)
+		try FileManager.default.copyItem(at: directory, to: duplicate)
+
+		let reopened = SubmissionQueue(root: queue.root)
+		XCTAssertEqual(reopened.entries().map(\.id), [entry.id])
+		XCTAssertNil(reopened.entry(other))
+	}
+
 	/// Another process may record an answer after the archived one, such as the share extension's
 	/// late upload or a body prepared after the document left.
 	func testAnArchivedAnswerStandsWhateverIsRecordedAfterIt() throws {
