@@ -16,6 +16,10 @@ type Release = { product: Product; version: string; published: string; url: stri
 
 // A new release must appear even if its editorial note has not been written yet.
 const notes: Partial<Record<`${Product}-${string}`, Record<Locale, string> & { screenshot?: ScreenshotName }>> = {
+	"mac-1.5": {
+		en: "Fixed a crash when dragging documents into other apps. Other apps can now recognize PDFs before you drop them. If an export fails, your existing file stays intact.",
+		de: "Ein Absturz beim Ziehen von Dokumenten in andere Apps wurde behoben. Andere Apps erkennen PDFs jetzt schon vor dem Ablegen. Schlägt ein Export fehl, bleibt die bisherige Datei erhalten.",
+	},
 	"mac-1.4": {
 		screenshot: "mac_archive_connection",
 		en: "With archive 6 or later, enter your archive address and approve access in your browser. Search results open the original document on the matching page when available, even for scans.",
