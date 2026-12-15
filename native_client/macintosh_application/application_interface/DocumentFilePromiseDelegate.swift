@@ -3,9 +3,10 @@ import ApplicationBindings
 import ApplicationPresentation
 import os
 
-/// Supplies promised document originals for drag-and-drop exports on a background queue.
-nonisolated class DocumentFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate {
-	private static let transferQueue: OperationQueue = {
+/// File coordination can ask for the queue and name off the main thread. Both requirements
+/// infer @MainActor even on a nonisolated class, so the callbacks opt out explicitly.
+final class DocumentFilePromiseDelegate: NSObject, nonisolated NSFilePromiseProviderDelegate {
+	nonisolated static let transferQueue: OperationQueue = {
 		let queue = OperationQueue()
 		queue.name = "org.schublade.filePromise"
 		queue.maxConcurrentOperationCount = 4
@@ -33,15 +34,15 @@ nonisolated class DocumentFilePromiseDelegate: NSObject, NSFilePromiseProviderDe
 		self.reportFailure = reportFailure
 	}
 
-	func filePromiseProvider(_: NSFilePromiseProvider, fileNameForType _: String) -> String {
+	nonisolated func filePromiseProvider(_: NSFilePromiseProvider, fileNameForType _: String) -> String {
 		fileName
 	}
 
-	func operationQueue(for _: NSFilePromiseProvider) -> OperationQueue {
+	nonisolated func operationQueue(for _: NSFilePromiseProvider) -> OperationQueue {
 		Self.transferQueue
 	}
 
-	func filePromiseProvider(
+	nonisolated func filePromiseProvider(
 		_: NSFilePromiseProvider,
 		writePromiseTo url: URL,
 		completionHandler: @escaping (Error?) -> Void

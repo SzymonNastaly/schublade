@@ -156,6 +156,7 @@ private extension ApplicationEndToEndTests {
 		) { ($0.document?.pageCount ?? 0) == 1 }
 		XCTAssertEqual(pdfView.document?.pageCount, 1)
 		try verifyShareHandsOverNamedCopy(in: window)
+		try await verifyDraggedOriginal(from: tableView, original: XCTUnwrap(pdfView.document?.documentURL))
 
 		let senderRow = try await waitForView(
 			"the inspector's sender under Filed Under",

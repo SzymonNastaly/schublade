@@ -92,7 +92,9 @@ extension DocumentListViewController: NSTableViewDataSource, NSTableViewDelegate
 			},
 			reportFailure: { [onDragFailed] refusal in onDragFailed(refusal) }
 		)
-		let provider = NSFilePromiseProvider(fileType: UTType.data.identifier, delegate: delegate)
+		let fileExtension = URL(fileURLWithPath: documentRow.suggestedFileName).pathExtension
+		let type = UTType(filenameExtension: fileExtension) ?? .data
+		let provider = NSFilePromiseProvider(fileType: type.identifier, delegate: delegate)
 		// The provider holds its delegate weakly, so the delegate rides along as its user info.
 		provider.userInfo = delegate
 		return provider

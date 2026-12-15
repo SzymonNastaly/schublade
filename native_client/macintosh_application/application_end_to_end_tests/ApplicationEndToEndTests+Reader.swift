@@ -6,6 +6,39 @@ import XCTest
 /// The inspector's facts and the reader's tabs, as a person reaches them.
 @MainActor
 extension ApplicationEndToEndTests {
+	/// File coordination asks the row's delegate for its queue off the main thread.
+	func verifyDraggedOriginal(from tableView: NSTableView, original: URL) async throws {
+		let writer = tableView.dataSource?.tableView?(tableView, pasteboardWriterForRow: tableView.selectedRow)
+		let provider = try XCTUnwrap(writer as? NSFilePromiseProvider)
+		let delegate = try XCTUnwrap(provider.delegate as? DocumentFilePromiseDelegate)
+		let type = provider.fileType
+		XCTAssertEqual(type, "com.adobe.pdf")
+		let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+		defer { try? FileManager.default.removeItem(at: folder) }
+		let expectedName = "2026-09-22 Stadtwerke Talbrück GmbH Haftpflichtversicherung Rechnung 5.pdf"
+
+		let queue = delegate.operationQueue(for: provider)
+		guard queue !== OperationQueue.main else { return XCTFail("A file promise must write off the main thread") }
+		let received = expectation(description: "the dragged PDF")
+		queue.addOperation {
+			// Only the delegate can cross queues. Give it a provider local to the write.
+			let promise = NSFilePromiseProvider(fileType: type, delegate: delegate)
+			XCTAssertEqual(delegate.operationQueue(for: promise), OperationQueue.current)
+			let name = delegate.filePromiseProvider(promise, fileNameForType: type)
+			XCTAssertEqual(name, expectedName)
+			delegate.filePromiseProvider(promise, writePromiseTo: folder.appending(path: name)) { error in
+				XCTAssertNil(error)
+				received.fulfill()
+			}
+		}
+		let result = await XCTWaiter.fulfillment(of: [received], timeout: 10)
+		XCTAssertEqual(result, .completed)
+		let file = folder.appending(path: expectedName)
+		XCTAssertEqual(try Data(contentsOf: file), try Data(contentsOf: original))
+		XCTAssertTrue(FileManager.default.isWritableFile(atPath: file.path(percentEncoded: false)))
+	}
+
 	/// A click on the amount copies its plain number and shows "Copied" in its place.
 	func verifyAmountCopies(in window: NSWindow) async throws {
 		let amountRow = try await waitForView(
