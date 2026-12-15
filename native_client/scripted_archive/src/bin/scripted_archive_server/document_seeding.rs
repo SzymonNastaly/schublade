@@ -271,7 +271,9 @@ pub fn seed_corpus(archive: &ScriptedArchive, count: usize) {
         name: "Invoice".to_owned(),
         expected_fields: vec!["amount".to_owned(), "currency".to_owned()],
     });
-    let pdf_bytes = b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer << /Size 4 /Root 1 0 R >>\nstartxref\n190\n%%EOF\n";
+    // The byte offsets of the three objects and the cross-reference table let PDFKit open
+    // the page without repairing the document.
+    let pdf_bytes = b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer << /Size 4 /Root 1 0 R >>\nstartxref\n186\n%%EOF\n";
     let digest = content_digest_of(pdf_bytes);
     for index in 1..=count {
         let id = DocumentIdentifier::parse(&format!("50000000-0000-4000-8000-{index:012x}")).unwrap();
