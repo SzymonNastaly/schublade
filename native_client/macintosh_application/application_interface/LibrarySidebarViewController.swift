@@ -176,7 +176,7 @@ final class LibrarySidebarViewController: NSViewController {
 		guard renderMode == .offscreenSnapshot else {
 			return
 		}
-		let sidebarColor = NSColor(name: nil) { appearance in
+		let sidebarColor = NSColor(name: nil) { @Sendable appearance in
 			let match = appearance.bestMatch(from: [.darkAqua, .aqua])
 			if match == .darkAqua {
 				return NSColor(calibratedWhite: 0.16, alpha: 1)

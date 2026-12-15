@@ -4,7 +4,7 @@ import UIKit
 /// Mac's: blue for the archive and orange for what needs attention. Each has a dark variant,
 /// because the website has none. Controls and text in the archive's blue take the AccentColor
 /// asset.
-enum InterfacePalette {
+nonisolated enum InterfacePalette {
 	/// The documents section of the website, for graphics only, such as the ring of an upload: as
 	/// text on white it measures 3.08:1, below the 4.5:1 that text needs.
 	static let archive = dynamic(light: 0x4A97E3, dark: 0x5CA8F0)
@@ -12,16 +12,16 @@ enum InterfacePalette {
 	/// white, for the text and the symbols of what needs a person's attention.
 	static let attentionText = dynamic(light: 0xA85A00, dark: 0xF5A03C)
 	/// Behind the picture of a page, which is white in either appearance.
-	nonisolated static let paper = UIColor.white
+	static let paper = UIColor.white
 	/// The edge drawn into a page's picture, which shows on a light row and fades on a dark one.
-	nonisolated static let pictureEdge = UIColor(white: 0.5, alpha: 0.35)
+	static let pictureEdge = UIColor(white: 0.5, alpha: 0.35)
 	/// Behind a page in the reader: the website's viewer grey, and the system's own in the dark.
-	static let readerBackdrop = UIColor { traits in
+	static let readerBackdrop = UIColor { @Sendable traits in
 		traits.userInterfaceStyle == .dark ? .secondarySystemBackground : color(0xDDE3EC)
 	}
 
 	private static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
-		UIColor { traits in
+		UIColor { @Sendable traits in
 			color(traits.userInterfaceStyle == .dark ? dark : light)
 		}
 	}

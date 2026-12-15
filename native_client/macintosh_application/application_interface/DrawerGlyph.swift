@@ -7,13 +7,10 @@ import ApplicationPresentation
 public enum DrawerGlyph {
 	/// The menu bar's glyph size, in points.
 	public static let size = NSSize(width: 18, height: 18)
-	/// The drawing's coordinates are those of the SVG's view box, 64 units from the top.
-	private static let unitsPerPoint: CGFloat = 64 / 18
-	private static let strokeWidth: CGFloat = 3.6
 
 	/// The image of a glyph, or of an upload's frame when `frame` is given.
 	public static func image(_ glyph: StatusItemGlyph, frame: Int?) -> NSImage {
-		let image = NSImage(size: size, flipped: true) { _ in
+		let image = NSImage(size: size, flipped: true) { @Sendable _ in
 			guard let context = NSGraphicsContext.current else {
 				return false
 			}
@@ -30,24 +27,36 @@ public enum DrawerGlyph {
 
 	/// The drawer pulled open with nothing in it, `width` points wide, for the page of an empty archive.
 	public static func emptyDrawer(width: CGFloat) -> NSImage {
-		let opening = sheet([(9, 39), (15, 24), (51, 24), (57, 39)])
-		opening.lineWidth = strokeWidth
-		opening.lineJoinStyle = .round
-		let bounds = drawer().bounds.union(opening.bounds.insetBy(dx: -strokeWidth / 2, dy: -strokeWidth / 2))
+		let bounds = drawer().bounds.union(opening().bounds.insetBy(dx: -strokeWidth / 2, dy: -strokeWidth / 2))
 		let scale = width / bounds.width
-		let image = NSImage(size: NSSize(width: width, height: bounds.height * scale), flipped: true) { _ in
+		let size = NSSize(width: width, height: bounds.height * scale)
+		let image = NSImage(size: size, flipped: true) { @Sendable _ in
 			guard let context = NSGraphicsContext.current else {
 				return false
 			}
 			context.cgContext.scaleBy(x: scale, y: scale)
 			context.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
 			NSColor.black.set()
-			opening.stroke()
+			opening().stroke()
 			drawer().fill()
 			return true
 		}
 		image.isTemplate = true
 		return image
+	}
+}
+
+/// AppKit draws an image on the requesting thread. Each draw owns its paths and graphics state.
+nonisolated extension DrawerGlyph {
+	/// The drawing's coordinates are those of the SVG's view box, 64 units from the top.
+	private static let unitsPerPoint: CGFloat = 64 / 18
+	private static let strokeWidth: CGFloat = 3.6
+
+	private static func opening() -> NSBezierPath {
+		let path = sheet([(9, 39), (15, 24), (51, 24), (57, 39)])
+		path.lineWidth = strokeWidth
+		path.lineJoinStyle = .round
+		return path
 	}
 
 	private static func draw(_ glyph: StatusItemGlyph, frame: Int?, in context: NSGraphicsContext) {
