@@ -4,7 +4,6 @@ import {
 	readDevelopmentParameters,
 	requireProvisioned,
 } from "./scripts/deployment_parameters.ts"
-import { VERSION_RECORD_VARIABLE, parseVersionRecord } from "./scripts/deployment_record.ts"
 import type {
 	DeploymentParameters,
 	DevelopmentParameters,
@@ -89,9 +88,13 @@ function resourceBindings(target: ConfigurationTarget) {
  * The message of the Worker version, which deployWorkerVersion hands to `cf build`, so the archive
  * knows which release it runs. A local mode and a build without it record nothing.
  */
-function versionRecord(target: ConfigurationTarget): string {
+async function versionRecord(target: ConfigurationTarget): Promise<string> {
+	if (target.kind === "local") return ""
+	// Vite blocks the Worker from importing modules loaded by the Cloudflare config.
+	// Only builds need the deployment record here. The Worker also imports its parser.
+	const { VERSION_RECORD_VARIABLE, parseVersionRecord } = await import("./scripts/deployment_record.ts")
 	const message = process.env[VERSION_RECORD_VARIABLE]
-	if (target.kind === "local" || message === undefined) return ""
+	if (message === undefined) return ""
 	if (parseVersionRecord(message) === undefined) {
 		throw new Error(`${VERSION_RECORD_VARIABLE} holds no version record: ${JSON.stringify(message)}`)
 	}
@@ -105,7 +108,7 @@ function hosting(target: ConfigurationTarget) {
 	return { domains: [target.parameters.customHostname], workersDev: false }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode }) => {
 	const target = configurationTarget(mode)
 	const { workerName: name, parameters } = target
 	const bindingValues = parameterBindingValues(parameters)
@@ -155,7 +158,7 @@ export default defineConfig(({ mode }) => {
 				DESCRIPTION_MODEL: bindings.text(parameters.descriptionModel ?? "@cf/google/gemma-4-26b-a4b-it"),
 				CLASSIFICATION_MODEL: bindings.text(parameters.classificationModel ?? "@cf/cloudflare/clairic-flash"),
 				PERSON_ASSIGNMENT_MODEL: bindings.text(parameters.personAssignmentModel ?? "@cf/cloudflare/clef-2"),
-				ARCHIVE_VERSION_RECORD: bindings.text(versionRecord(target)),
+				ARCHIVE_VERSION_RECORD: bindings.text(await versionRecord(target)),
 			},
 		},
 	}
